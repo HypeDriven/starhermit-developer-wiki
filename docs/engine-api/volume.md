@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:volume`
 
-Engine **1.54.0** (host API 1.54), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.55.0** (host API 1.55), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:volume";
@@ -661,6 +661,11 @@ export class VolumeEffect extends Mesh { … }
 ```
 
 - `constructor(options?: VolumeEffectOptions | VolumePresetName, overrides?: VolumeEffectOptions);`
+
+- `visible: boolean;`
+
+  The game's (default true) since API\_MINOR 55 (`VOLUME_VISIBLE_MINOR`): false leaves the effect, its emission probe and its shadow out of both lighting modes (its time goes on). Whether it has anything to draw is `alive` (and `VolumeEffects.ready`): the engine hides a dead or frame-lit effect's box by its `volumeMaterial.visible`. Before, `update` wrote it each frame (alive and the noise baked; false with frame lighting), so `visible = false` lasted until the next `update`: set it after `update`, or hide the group.
+
 - `readonly shape: VolumeShape;`
 - `readonly grid: VolumeGrid | null;`
 - `readonly volumeMaterial: ShaderMaterial;`

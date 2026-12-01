@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:controls`
 
-Engine **1.54.0** (host API 1.54), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.55.0** (host API 1.55), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:controls";
@@ -827,4 +827,114 @@ export function readMovement(slot?: number, target?: Movement): Movement;
 ```
 
 The movement actions for player `slot` (default 0) this frame, written into `target` when given (no allocation) or a new object: a gamepad's stick and triggers give fractions, keys whole steps. An action the manifest does not declare reads 0 (`walk`'s up and down).
+
+## TransformGizmo (since API\_MINOR 55, `TRANSFORM_GIZMO_MINOR`;
+
+undefined for older games) -------------------------------------------
+
+### TransformGizmoMode
+
+*type*
+
+```ts
+export type TransformGizmoMode = "translate" | "rotate" | "scale";
+```
+
+### TransformGizmoSpace
+
+*type*
+
+```ts
+export type TransformGizmoSpace = "world" | "local";
+```
+
+### TransformGizmoHandle
+
+*type*
+
+```ts
+export type TransformGizmoHandle = "x" | "y" | "z" | "xy" | "yz" | "xz" | "center";
+```
+
+An axis, a plane's two axes (translate only), or the centre's handle (translate: in the view's plane; scale: every axis alike).
+
+### TransformGizmo
+
+*class*
+
+Handles drawn over an object (a mesh, a light, a `VolumeEffect`, a `LevelSetSurface`: anything with a position, quaternion and scale) that the mouse's first button or a finger drags to move, turn or scale it: the same size on the screen at any distance, drawn over everything.
+
+```text
+const gizmo = new TransformGizmo(camera);
+scene.add(gizmo.helper);
+gizmo.attach(volume);
+gizmo.addEventListener("dragging-changed", (e) => (orbit.enabled = !e.value));
+onRender(() => gizmo.update());
+```
+
+Make it before the OrbitControls of the same window, so the press that takes a handle turns them off first. Picking and dragging are the pointer's ray and the handles' places on the screen: nothing in the scene is raycast, and the numbers are the same natively and in browsers. A handle that cannot be dragged is hidden (an axis toward the camera, a plane edge on). Escape, a cancelled touch, `detach`, `disconnect`, `attach` of another object and a change of `mode` or `space` end a drag with the object as it was.
+
+Events: "change" (redraw: the handle or the object changed), "objectChange" (the object was dragged), "start" and "end" (`handle`, `mode`) and "dragging-changed" (`value`).
+
+```ts
+export class TransformGizmo extends Controls { … }
+```
+
+- `constructor(camera: Camera, domElement?: unknown);`
+
+  TypeError for something that is no camera.
+
+- `readonly helper: Object3D;`
+
+  The handles: add them to the scene itself.
+
+- `readonly target: Object3D | null;`
+
+  The object it moves.
+
+- `readonly handle: TransformGizmoHandle | null;`
+
+  The handle under the mouse, or being dragged.
+
+- `readonly dragging: boolean;`
+
+- `mode: TransformGizmoMode;`
+
+  "translate" by default.
+
+- `space: TransformGizmoSpace;`
+
+  Whose axes: the world's (default) or the object's own. Scaling is always along its own.
+
+- `size: number;`
+
+  The handles' length as a share of the view's height (0.01 to 1; default 0.16).
+
+- `translationSnap: number | null;`
+
+  Steps of how far a drag moves (world units) and turns (radians), and of the scale it sets; null (default) for none.
+
+- `rotationSnap: number | null;`
+- `scaleSnap: number | null;`
+
+- `showX: boolean;`
+
+  Which axes have handles (default true).
+
+- `showY: boolean;`
+- `showZ: boolean;`
+- `attach(target: Object3D): this;`
+- `detach(): this;`
+
+- `cancel(): void;`
+
+  Ends a drag with the object as it was before it.
+
+- `update(): void;`
+
+  Places the handles: each frame, after the camera and the object moved.
+
+- `dispose(): void;`
+
+  Removes the handles and frees their materials.
 {% endraw %}

@@ -920,6 +920,101 @@ declare module "starhermit:engine" {
    * one's. */
   export const WEBGL2_RESTORE_SCENE_DEPTH_MINOR: number;
 
+  // -- Host API 1.55's minors (since API_MINOR 55) ----------------------------
+  // Each is 55 for games declaring engine.minor=55 or later and undefined
+  // for older games: feature-detect through a namespace import.
+  /** With `engine.pipelines=async`, more of a frame stops waiting for
+   * pipelines: in browsers the window pass's velocity copies and built-in
+   * normal prepass are made asynchronously and left out until made (as
+   * its lit, shadow and mask pipelines are since 1.46), and on Direct3D 12
+   * a window pass leaves out the batches whose programs' stages are still
+   * compiling (compiling them first) or whose pipelines are being made
+   * (off the frame) rather than waiting, so frames keep presenting; in
+   * browsers on WebGPU a frame whose post steps' pipelines are still being
+   * made is held (the canvas keeps the frame before) for at most two
+   * seconds in a row. Passes into render targets still make what they draw
+   * with as they draw at every minor, unless the game marks the target
+   * (`ASYNC_TARGETS_MINOR`). And, whatever `engine.pipelines` says,
+   * `renderer.compileAsync` makes everything its pass draws with in
+   * browsers and on Direct3D 12, and without a render target the window's
+   * passes' (with the passes a `SkyAtmosphere` or a `VolumeEffects` in the
+   * scene draws into its own targets). With `engine.pipelines=async` the
+   * engine modules' own passes wait for their pipelines off the frame too:
+   * a sky starts once its tables' are made (haze, a background and the
+   * environment once theirs are), the clouds take a tier once its passes'
+   * are, foliage stands still until the wind field's are, the volumes'
+   * noise bakes from then, and a member `VolumeLayer` leaves members out
+   * as the window's passes do. Older games wait for those
+   * pipelines as 1.54 did. */
+  export const PIPELINES_OFF_FRAME_MINOR: number;
+  /** `starhermit:controls` has `TransformGizmo`: handles drawn over an object
+   * that the mouse or a finger drags to move, turn or scale it. */
+  export const TRANSFORM_GIZMO_MINOR: number;
+  /** A `VolumeEffect`'s `visible` is the game's: `VolumeEffects.update` no
+   * longer writes it, and a hidden effect is drawn in neither lighting
+   * mode. Older games' `update` writes it each frame. */
+  export const VOLUME_VISIBLE_MINOR: number;
+  /** Render targets take `asyncPipelines`: with `engine.pipelines=async`,
+   * passes into a target marked so leave out the batches whose pipelines
+   * are still being made, as window passes do, rather than waiting for
+   * them. An unmarked target draws whole. */
+  export const ASYNC_TARGETS_MINOR: number;
+  /** `stats().auto`: Auto's dynamic-resolution steps, the rungs its ladder
+   * moved down and up, the bursts of hitches it set aside and when it last
+   * changed. Older games' stats have no `auto`. */
+  export const AUTO_STATS_MINOR: number;
+  /** On Windows' Direct3D 12 where NVIDIA Streamline may not start (the
+   * StarHermit client's sandbox), the Upscaler's Auto takes NVIDIA DLSS,
+   * run through NGX directly, as it takes DLSS where Streamline runs.
+   * Older games' Auto takes XeSS or FSR there; DLSS chosen by the player
+   * runs for every game with the upscalers. */
+  export const DLSS_NGX_D3D12_AUTO_MINOR: number;
+  /** 55: audio contexts have `createConvolver`, `createDynamicsCompressor`,
+   * `createAnalyser`, `createChannelSplitter` and `createChannelMerger`. */
+  export const AUDIO_EFFECTS_MINOR: number;
+  /** 55: `VideoTexture` plays WebM files of VP9 video (profile 0: 8 bits,
+   * 4:2:0) beside VP8. */
+  export const VIDEO_VP9_MINOR: number;
+  /** 55: canvas contexts have `filter` (CSS's `blur()`, `drop-shadow()` and
+   * color functions; see `starhermit:canvas`). */
+  export const CANVAS_FILTER_MINOR: number;
+  /** 55: a canvas's `imageSmoothingQuality` takes effect above `"low"`. */
+  export const CANVAS_SMOOTHING_QUALITY_MINOR: number;
+  /** 55: canvas contexts have `fontVariantCaps`, `fontStretch` and
+   * `textRendering`, and `FontFace`s a `stretch`. */
+  export const CANVAS_FONT_PROPERTIES_MINOR: number;
+  /** 55: canvas colors take `lab()`, `lch()`, `oklab()`, `oklch()` and
+   * `color()`. */
+  export const CANVAS_COLOR4_MINOR: number;
+  /** Intel XeSS frame generation (`stats().frameGeneration` is `"xess"`,
+   * Windows' Direct3D 12) also runs where the Upscaler's Auto took XeSS and
+   * the player has Frame generation on; older games have it only where the
+   * player chose XeSS. */
+  export const XESS_FRAME_GENERATION_MINOR: number;
+  /** 55: on a device slower than the graphics level, the engine holds the
+   * window's 3D scene to the level's resolution budget
+   * (`levelSettings().maxPixels`), and on one below quantum's throughput
+   * scales it further (to a quarter of the window's side at the least; on
+   * Android the window's buffers then hold quantum's pixels); faster devices and older
+   * games' scenes render at their drawing buffer's size. The game hears it in `stats().resolutionScale`, never in its
+   * drawing buffer's size. */
+  export const LEVEL_RESOLUTION_MINOR: number;
+  /** 55: at the two lowest graphics levels a scene rendered below the
+   * window's size runs its post chain (tone mapping, anti-aliasing, bloom)
+   * at its own size and is resampled into the window once; older games'
+   * frames are post-processed at the window's size. */
+  export const POST_AT_SCENE_MINOR: number;
+  /** 55: at the two lowest graphics levels a scene's environment lights it
+   * as ambient light of its mean roughest light, without image-based
+   * diffuse or specular light; older games' scenes keep the environment's
+   * light. */
+  export const ENVIRONMENT_AMBIENT_MINOR: number;
+  /** 55: at the two lowest graphics levels a `MeshPhysicalMaterial`
+   * without hooks draws as a standard material (colour, roughness,
+   * metalness, maps, clearcoat); older games' physical materials keep their
+   * program. */
+  export const PHYSICAL_STANDARD_MINOR: number;
+
   /** Removes the callback or listener it was returned for. */
   export type Unsubscribe = () => void;
   /** An sRGB color; see the conventions at the top of this file. */
@@ -1420,8 +1515,10 @@ declare module "starhermit:engine" {
       | null;
     /** The vendor generating frames between the rendered ones (since
      * API_MINOR 45; null without): `"fsr"` (AMD FSR frame generation, any
-     * GPU) or `"dlss"` (NVIDIA DLSS Frame Generation, GeForce RTX 40 and
-     * later), always the upscaler's own vendor. Only Windows' native
+     * GPU), `"dlss"` (NVIDIA DLSS Frame Generation, GeForce RTX 40 and
+     * later) or, from the 1.55 runtime, `"xess"` (Intel XeSS Frame
+     * Generation, GPUs with Shader Model 6.4; see
+     * `XESS_FRAME_GENERATION_MINOR`), always the upscaler's own vendor. Only Windows' native
      * runtime on Direct3D 12 runs it, when the player turns on Options ›
      * Graphics › Frame generation (or `STARHERMIT_FRAME_GENERATION=1`)
      * and the vendor's frame-generation DLLs ship beside the runtime. The
@@ -1430,10 +1527,10 @@ declare module "starhermit:engine" {
      * interpolates the overlay too, apart from the scene (Streamline's
      * user-interface recomposition), so overlay text that changes between
      * two rendered frames (a frame counter) shows both values blended on
-     * the generated frame between them; AMD's FSR shows the newer
-     * overlay as it is. The game's own frame rate and `dt` are the
+     * the generated frame between them; AMD's FSR and Intel's XeSS show
+     * the newer overlay as it is. The game's own frame rate and `dt` are the
      * rendered frames'; the display shows about twice as many. */
-    readonly frameGeneration?: "fsr" | "dlss" | null;
+    readonly frameGeneration?: "fsr" | "dlss" | "xess" | null;
     /** Frames the generator presented since it started on this device
      * (since API_MINOR 45; 0 without frame generation). */
     readonly generatedFrames?: number;
@@ -1493,6 +1590,28 @@ declare module "starhermit:engine" {
      * are not listed. Since API_MINOR 46 (`WASM_STATS_MINOR`); absent
      * before, and in browsers, which run WebAssembly themselves. */
     readonly wasm?: Readonly<Record<string, "native" | "interpreted">>;
+    /** Auto's changes since the game started (since API_MINOR 55,
+     * `AUTO_STATS_MINOR`; absent before), natively and in browsers. They
+     * move only under the player's Auto graphics (dynamic resolution's
+     * steps also under a chosen level with Adaptive resolution on). */
+    readonly auto?: AutoStats;
+  }
+  /** `stats().auto` (since API_MINOR 55): how Auto has moved. */
+  export interface AutoStats {
+    /** Times dynamic resolution's scale changed (each one a new size for
+     * the scene's buffers). */
+    readonly scaleChanges: number;
+    /** Rungs Auto's ladder moved down (lighter) and up. A rung is a
+     * graphics level or one of Auto's reductions within it. */
+    readonly rungsDown: number;
+    readonly rungsUp: number;
+    /** Bursts of hitches (shader compiles, uploads, collections) whose
+     * frames Auto set aside rather than judge. */
+    readonly stalls: number;
+    /** When Auto last changed its scale or rung, in milliseconds since the
+     * runtime started (the clock of `?render-debug=auto`'s and
+     * `STARHERMIT_AUTO_LOG=1`'s lines); null before any change. */
+    readonly lastChangeMs: number | null;
   }
   /** GPU pass times (`stats().gpu`, since API_MINOR 34): each kind of
    * pass's mean time a frame in milliseconds over about the latest 60
@@ -5566,18 +5685,23 @@ declare module "starhermit:scene" {
    * `src` is a package file or one of the game's remote files
    * (`engine.remote.files`; it plays once its bytes are all on the
    * device, `files.fetch` makes them so ahead of time): a **WebM file of
-   * VP8 video** with Opus or Vorbis sound, or none. MP4, H.264, AAC, VP9
-   * and AV1 are not played (patent-encumbered or not yet decoded;
-   * `cargo starhermit package` refuses them in a game at 46). Convert a
+   * VP8 video** with Opus or Vorbis sound, or none. Since API_MINOR 55
+   * (`VIDEO_VP9_MINOR`) VP9 video too, profile 0 (8 bits, 4:2:0), of one
+   * size throughout (`-c:v libvpx-vp9 -pix_fmt yuv420p`): about half VP8's
+   * size for the same picture and up to twice its decoding time. Older
+   * games' VP9 files, MP4, H.264, AAC and AV1 are not played
+   * (patent-encumbered or not decoded; `cargo starhermit package` refuses
+   * them in a game at 46). Convert a
    * clip with `ffmpeg -i in.mp4 -c:v libvpx -b:v 2M -c:a libopus out.webm`
    * (add `-auto-alt-ref 0` for live-encoded clips; 1080p30 at 2 to 4 Mbit/s
    * plays everywhere). Up to 4096 pixels a side, 4 videos at once, files
    * up to 512 MiB.
    *
-   * Natively the engine's own VP8 decoder plays it off the game's thread
+   * Natively the engine's own decoder plays it off the game's thread
    * (bit-exact with libvpx; a 1080p30 frame takes a few milliseconds on a
    * desktop core); in browsers the browser's decoder (WebCodecs, in the
-   * game's worker; the engine's own where the browser has none). The
+   * game's worker; for VP8 the engine's own where the browser has none, for
+   * VP9 `error` says the browser does not decode it). The
    * texture shows nothing until the first frame is decoded, then, as each
    * frame begins, the newest frame due by the video's clock: the frame
    * time scaled by `playbackRate` while it plays, held to its sound's
@@ -6170,6 +6294,9 @@ declare module "starhermit:scene" {
     /** Since API_MINOR 35: its depth as a texture (`DepthTexture`), which
      * makes `depthBuffer` true. */
     depthTexture?: DepthTexture | null;
+    /** Since API_MINOR 55 (`ASYNC_TARGETS_MINOR`; ignored before):
+     * `RenderTarget.asyncPipelines`. */
+    asyncPipelines?: boolean;
     /** `UnsignedByteType` (default): RGBA8 holding what the window would
      * show (tone mapped, sRGB-encoded). `HalfFloatType` (or `FloatType`,
      * taken as half floats before API_MINOR 34): linear light, not tone
@@ -6296,6 +6423,20 @@ declare module "starhermit:scene" {
      * makes it again, cleared, its depth buffer the texture's; `dispose()`
      * disposes it with the target. */
     depthTexture: DepthTexture | null;
+    /** Since API_MINOR 55 (`ASYNC_TARGETS_MINOR`; absent before): whether
+     * passes into it, in a game declaring `engine.pipelines=async`, leave
+     * out the batches whose pipelines are still being made, as the window's
+     * passes do, rather than waiting for them (in browsers and on
+     * Direct3D 12; the other backends draw such passes whole). False by
+     * default: a pass into an unmarked target always draws whole, so what
+     * is drawn once (a baked map, a photograph) is never lost. Mark a
+     * target drawn again every frame (a mirror, a minimap). A pass leaving
+     * batches out still clears; one into a target with `generateMipmaps`
+     * whose mip pipeline is being made leaves the target as it was.
+     * `renderer.compileAsync(scene, camera, target)` resolves once a pass
+     * of the scene into it draws whole. Set it at any time (it holds for
+     * the passes after), or as a constructor option. */
+    asyncPipelines?: boolean;
     /** Where `renderer.render` draws once it is set as the render target
      * (three.js): x, y from the bottom left, width, height, in its pixels;
      * the whole target by default and after `setSize`. */
@@ -8015,7 +8156,12 @@ declare module "starhermit:scene" {
   // replaced by 1 - v), so sampling with them shows a texture as a
   // built-in map does; coordinates a hook computes itself (an atlas cell, a
   // texel of data) count rows from the first. Ported three.js GLSL that
-  // computes v upward from the bottom (or reads vUv.y) uses 1 - v.
+  // computes v upward from the bottom (or reads vUv.y) uses 1 - v. A
+  // render target's first row is the top of what was drawn into it, so
+  // an area drawn through `renderer.setViewport(x, y, w, h)` (from the
+  // bottom left, as three.js) into a target H high lies at v from
+  // (H - y - h) / H to (H - y) / H; the 1 - v of a three.js port's atlas
+  // region counted from the bottom (`v0 = y / H`) puts it there.
   // Porting three.js GLSL, two differences to watch:
   //   - vUv.y is 1.0 - uv.y here (uv.x is the same): a gradient, stripe or
   //     mask over vUv.y reads `let v = 1.0 - f.uv.y;` (Vertex, Surface and
@@ -12239,14 +12385,32 @@ declare module "starhermit:scene" {
      * target holds: decals added over many frames, drawing only the new
      * ones. */
     autoClear: boolean;
-    /** The area of the render target `render` and `clear` draw into, from
-     * its bottom left, in its pixels (three.js); `setRenderTarget` sets it
-     * to the target's `viewport`. A pass into an area clears and draws only
-     * there (the area also scissors), the rest of the target kept: icons
-     * rendered into the cells of one atlas target. The camera's aspect is
-     * the game's (three.js's `camera.aspect`); a perspective camera here
-     * takes the area's. A RangeError at `render` for an area that does not
-     * lie within the target. */
+    /** The area of the render target `render` and `clear` draw into: x, y
+     * from the target's bottom left, width, height, in its pixels (three.js
+     * r185, on every backend and at every API_MINOR since 8, 1.54 and
+     * 1.55 alike); `setRenderTarget` sets it to the target's `viewport`. It
+     * is for render-target passes only: the window's scene always draws
+     * over the whole window through `renderer.camera`, whatever this holds.
+     * A pass into an area clears and draws only there (the area also
+     * scissors; there is no `setScissor`), the rest of the target kept:
+     * icons rendered into the cells of one atlas target. The camera's
+     * aspect is the game's (three.js's `camera.aspect`); a perspective
+     * camera here takes the area's. A RangeError at `render` for an area
+     * that does not lie within the target.
+     *
+     * How the target shows what an area drew: a built-in map (`map`,
+     * `emissiveMap`, ...), a ShaderMaterial's `f.uv`/`s.uv` and
+     * `draw.image` show it upright as three.js does (three's uv (0, 0) at
+     * the bottom left of what viewport y 0 drew), and
+     * `readRenderTargetPixelsAsync` counts rows from the bottom. A
+     * ShaderMaterial's or hook's WGSL sampling at coordinates it computes
+     * itself counts v from the texture's first row, as for every texture
+     * (ShaderMaterial's "Texture coordinates are WGSL's"): a target's
+     * first row is the top of what was drawn, so an area at viewport (x,
+     * y, w, h) in a target `W` × `H` lies at u x/W to (x + w)/W and v
+     * (H − y − h)/H to (H − y)/H. three.js GLSL that computes v upward
+     * from the bottom (an atlas region at y/H) takes 1 − v there, as it
+     * does for images. */
     setViewport(x: number, y: number, width: number, height: number): void;
     setViewport(viewport: Vector4): void;
     getViewport(target: Vector4): Vector4;
@@ -12637,14 +12801,33 @@ declare module "starhermit:scene" {
      * with `scene` once they are made: Vulkan makes them on a background
      * thread and WebGPU with `createRenderPipelineAsync` (frames keep
      * coming meanwhile, and the first `render` into the target then makes
-     * none); Direct3D 12, Metal and OpenGL ES make them as the pass draws,
-     * as before, and it resolves within two frames, as it does without a
-     * GPU. It settles in a frame at least two after the call, so when
+     * none); Direct3D 12 from API_MINOR 55 (`PIPELINES_OFF_FRAME_MINOR`)
+     * compiles the pass's programs' stages first and makes its pipelines
+     * on background threads; Metal, OpenGL ES and Direct3D 12
+     * before 55 make them as the pass draws, as before, and it resolves
+     * within two frames, as it does without a GPU. From 55 a pass of the
+     * scene into the target drawn once it has resolved is whole, with
+     * `target.asyncPipelines` too (objects and materials added meanwhile
+     * take another call). It settles in a frame at least two after the call, so when
      * depends on how long the GPU's driver takes, not on the frames alone.
-     * Without a render target (the window's passes, made by the frames as
-     * before) it resolves at once. A TypeError for an object that is not
+     * Without a render target (the window's passes) it resolves at once
+     * before API_MINOR 55; from 55 in browsers and on Direct3D 12 it makes
+     * the pipelines the window's passes draw `scene`'s objects with (in the
+     * scene yet or not; with the lights, shadows and effects of the next
+     * frame the window draws, or as they are set where it draws no scene,
+     * a loading screen's), and those of the passes a `SkyAtmosphere`
+     * or a `VolumeEffects` under it draws into its own targets, and
+     * resolves once they are made (elsewhere within two frames). The
+     * ray-traced tier's pipelines, and Direct3D 12's post steps', are made
+     * as the window draws; on the browsers' WebGL 2 fallback the built-in
+     * programs and the game's material programs are linked, and the post
+     * steps' as the window first draws them (its frame held meanwhile).
+     * From 55 a compile asked while meshes or images wait to upload (past
+     * a frame's bound) waits for them. A backend answers once it makes
+     * nothing more: compiles made together resolve together. A TypeError for an object that is not
      * an Object3D or a camera that is not a Camera; a RangeError past 16
-     * compiles waiting at once. */
+     * compiles waiting at once (from 55, 22, the engine modules' passes
+     * among them). */
     compileAsync?(scene: Object3D, camera: Camera, target?: RenderTarget | Object3D | null): Promise<Object3D>;
   }
   export const renderer: Renderer;
@@ -13048,6 +13231,12 @@ declare module "starhermit:volume" {
   /** One effect from a preset or options (overrides on top). TypeError for an unknown preset or shape, or a "grid" without a VolumeGrid. */
   export class VolumeEffect extends Mesh {
     constructor(options?: VolumeEffectOptions | VolumePresetName, overrides?: VolumeEffectOptions);
+    /** The game's (default true) since API_MINOR 55 (`VOLUME_VISIBLE_MINOR`): false leaves the effect, its emission
+     * probe and its shadow out of both lighting modes (its time goes on). Whether it has anything to draw is
+     * `alive` (and `VolumeEffects.ready`): the engine hides a dead or frame-lit effect's box by its
+     * `volumeMaterial.visible`. Before, `update` wrote it each frame (alive and the noise baked; false with frame
+     * lighting), so `visible = false` lasted until the next `update`: set it after `update`, or hide the group. */
+    visible: boolean;
     readonly shape: VolumeShape;
     readonly grid: VolumeGrid | null;
     readonly volumeMaterial: ShaderMaterial;
@@ -14237,10 +14426,22 @@ declare module "starhermit:canvas" {
   // and repeat it (`texture.wrapS = wrapT = RepeatWrapping` with
   // `texture.repeat`), or split a large surface into several meshes, each
   // with its own canvas of at most 2048 pixels a side.
-  // Not supported: `filter`, `imageSmoothingQuality` above "low" (it is
-  // recorded only), `fontStretch`, `fontVariantCaps`, `textRendering`,
-  // `lab()`/`lch()`/`oklab()`/`oklch()`/`color()` colors, `currentcolor`
-  // (black), focus rings, `isContextLost`, blobs and transfers.
+  // - Filters (API_MINOR 55): what a call paints is drawn into a layer, the
+  //   shape's box grown by how far the functions spread (3 times a blur's
+  //   deviation, and a shadow's offset) within the canvas's grown alike,
+  //   which costs 14 a pixel, plus 50 for each blur() or drop-shadow() (and
+  //   for the context's own shadow) and 12 for each color function.
+  // - Smoothing (API_MINOR 55): at `imageSmoothingQuality` `medium` or
+  //   `high` an image drawn smaller costs 4 a pixel of the whole image (its
+  //   mipmaps) and 64 a pixel drawn, drawn larger 32, or 100 bicubically.
+  // Not supported: before API_MINOR 55 `filter` (`CANVAS_FILTER_MINOR`),
+  // `imageSmoothingQuality` above "low" (recorded only:
+  // `CANVAS_SMOOTHING_QUALITY_MINOR`), `fontStretch`, `fontVariantCaps` and
+  // `textRendering` (`CANVAS_FONT_PROPERTIES_MINOR`) and `lab()`/`lch()`/
+  // `oklab()`/`oklch()`/`color()` colors (`CANVAS_COLOR4_MINOR`); ever:
+  // `url()` filters, `calc()`, `color-mix()` and relative colors,
+  // `currentcolor` (black), focus rings, `isContextLost`, blobs and
+  // transfers.
 
   /** A drawable image: `drawImage`, patterns and `ImageBitmap` sources. */
   export type CanvasImageSource = OffscreenCanvas | ImageBitmap;
@@ -14359,6 +14560,9 @@ declare module "starhermit:canvas" {
   export type CanvasTextBaseline = "top" | "hanging" | "middle" | "alphabetic" | "ideographic" | "bottom";
   export type CanvasDirection = "ltr" | "rtl" | "inherit";
   export type CanvasFontKerning = "auto" | "normal" | "none";
+  export type CanvasFontStretch = "ultra-condensed" | "extra-condensed" | "condensed" | "semi-condensed" | "normal" | "semi-expanded" | "expanded" | "extra-expanded" | "ultra-expanded";
+  export type CanvasFontVariantCaps = "normal" | "small-caps" | "all-small-caps" | "petite-caps" | "all-petite-caps" | "unicase" | "titling-caps";
+  export type CanvasTextRendering = "auto" | "optimizeSpeed" | "optimizeLegibility" | "geometricPrecision";
   export type PatternRepetition = "repeat" | "repeat-x" | "repeat-y" | "no-repeat" | "";
 
   export interface TextMetrics {
@@ -14478,6 +14682,20 @@ declare module "starhermit:canvas" {
     letterSpacing: string;
     wordSpacing: string;
     fontKerning: CanvasFontKerning;
+    /** Since API_MINOR 55 (`CANVAS_FONT_PROPERTIES_MINOR`): which of a
+     * family's `FontFace`s draws, by width (a part of the font value:
+     * setting `font` sets it). */
+    fontStretch: CanvasFontStretch;
+    /** Since API_MINOR 55 (`CANVAS_FONT_PROPERTIES_MINOR`): the font's
+     * capitals for its letters, or, where the face has none, capitals at
+     * 0.7 of the size as browsers synthesize them (left-to-right text). A
+     * part of the font value: setting `font` sets it (its `small-caps` is
+     * this one; before 55 that was the face's own feature or nothing). */
+    fontVariantCaps: CanvasFontVariantCaps;
+    /** Since API_MINOR 55 (`CANVAS_FONT_PROPERTIES_MINOR`):
+     * `"optimizeSpeed"` draws without optional ligatures, as Chrome does;
+     * the others draw alike. */
+    textRendering: CanvasTextRendering;
     fillText(text: string, x: number, y: number, maxWidth?: number): void;
     strokeText(text: string, x: number, y: number, maxWidth?: number): void;
     measureText(text: string): TextMetrics;
@@ -14487,7 +14705,20 @@ declare module "starhermit:canvas" {
     drawImage(image: CanvasImageSource, dx: number, dy: number, dw: number, dh: number): void;
     drawImage(image: CanvasImageSource, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number): void;
     imageSmoothingEnabled: boolean;
+    /** Since API_MINOR 55 (`CANVAS_SMOOTHING_QUALITY_MINOR`; recorded only
+     * before) images and patterns drawn smaller are sampled between their
+     * mipmaps at `"medium"` and `"high"`, and drawImage enlarging on both
+     * axes bicubically (Mitchell) at `"high"`: Chrome's pixels. */
     imageSmoothingQuality: "low" | "medium" | "high";
+    /** Since API_MINOR 55 (`CANVAS_FILTER_MINOR`; no such property before):
+     * CSS filter functions over what each fill, stroke, text or drawImage
+     * call paints (its global alpha applied), before its shadow and
+     * compositing: `blur()`, `drop-shadow()`, `brightness()`, `contrast()`,
+     * `grayscale()`, `hue-rotate()`, `invert()`, `opacity()`, `saturate()`
+     * and `sepia()`, in a list, or `"none"` (the default). Lengths are
+     * canvas pixels whatever the transform. At most 32 functions and 1,024
+     * characters, deviations at most 256; any other value is ignored. */
+    filter: string;
     // pixels
     /** `IndexSizeError` for a zero size. */
     createImageData(width: number, height: number): ImageData;
@@ -14502,6 +14733,9 @@ declare module "starhermit:canvas" {
 
   /** A font from the package (TTF, OTF, TTC or OTC), as the web's FontFace. */
   export class FontFace {
+    /** `stretch` (a keyword or a percentage of 50 to 200) is used since
+     * API_MINOR 55 (`CANVAS_FONT_PROPERTIES_MINOR`): CSS font matching
+     * picks a family's faces by width first. */
     constructor(family: string, source: string | Uint8Array | ArrayBuffer, descriptors?: { style?: string; weight?: string; stretch?: string });
     readonly family: string;
     readonly status: "unloaded" | "loading" | "loaded" | "error";
@@ -15301,7 +15535,14 @@ declare module "starhermit:ui" {
    * wide as that option (within the window). Before, it was always as wide
    * as its widest option whatever its style said, as older games keep it.
    * The open list's options scrolled out of it are offscreen to assistive
-   * technology, not part of a scroll area the select is in. */
+   * technology, not part of a scroll area the select is in. Since
+   * API_MINOR 55 the open list shows every option that fits between the
+   * control and the window's edge (below it, else above it, else the
+   * roomier side) and scrolls only when they do not all fit, with a scroll
+   * bar at its end edge styled by the `track` and `bar` parts (as a scroll
+   * area's): arrows at the ends that have more, a draggable thumb, and a
+   * finger's drag over the options scrolls too. Before, it showed at most
+   * eight options with no bar, as older games keep it. */
   export function select(label: string, index: number, options: readonly (string | SelectOption)[], extra?: WidgetOptions): number;
   /** Left/right arrows through the options; returns the index. */
   export function cycle(label: string, index: number, options: readonly string[], extra?: WidgetOptions): number;
@@ -17316,9 +17557,10 @@ declare module "starhermit:audio" {
   // press), but events at different future times still fill the budget
   // meanwhile. Not supported: channel count settings (buffers are mono or
   // stereo), wave shapers before API_MINOR 45 (`WaveShaperNode`),
-  // convolvers, compressors, analysers, 3D panners
+  // convolvers, compressors, analysers, channel splitters and mergers before
+  // API_MINOR 55 (`AUDIO_EFFECTS_MINOR`), 3D panners
   // and listeners before API_MINOR 37 (`PannerNode`, `context.listener`;
-  // HRTF renders as equal-power), IIR filters, channel splitters and mergers, worklets
+  // HRTF renders as equal-power), IIR filters before API_MINOR 41, worklets
   // and media nodes; offline contexts before API_MINOR 37
   // (`OfflineAudioContext`); `AudioParam.value` reads the last value set,
   // not the automation's progress.
@@ -17361,18 +17603,22 @@ declare module "starhermit:audio" {
     /** Fan-in sums; connecting twice does nothing. Into a source node is
      * `IndexSizeError`; a cycle not passing through a delay is
      * `NotSupportedError` (Web Audio would silence it instead). */
-    connect<T extends AudioNode | AudioBusNode>(destination: T): T;
+    connect<T extends AudioNode | AudioBusNode>(destination: T, output?: number, input?: number): T;
     /** Adds the output (down-mixed to mono) to a parameter's value. */
-    connect(destination: AudioParam): void;
-    /** All connections, or one; `InvalidAccessError` if not connected. */
-    disconnect(destination?: AudioNode | AudioParam | AudioBusNode): void;
+    connect(destination: AudioParam, output?: number): void;
+    /** All connections, or one; `InvalidAccessError` if not connected.
+     * Since API_MINOR 55 (`AUDIO_EFFECTS_MINOR`) `connect` and
+     * `disconnect` take a splitter's output and a merger's input
+     * (`IndexSizeError` for one the node does not have), and a number
+     * disconnects that output; before, both are ignored. */
+    disconnect(destination?: AudioNode | AudioParam | AudioBusNode | number, output?: number, input?: number): void;
     /** Disconnects the node and frees it now (non-standard): it stops
      * counting toward the graph's bounds and any later use throws
      * `InvalidStateError`. Without it, Web Audio's lifetime rules hold: a
      * source that ended is freed by itself, and any other node is freed
      * once nothing connects into it (or only freed nodes do) and the
      * script holds no reference to it (it was garbage collected). */
-    release(): void;
+    readonly release: () => void;
   }
   export abstract class AudioScheduledSourceNode extends AudioNode {
     /** Once (`InvalidStateError` twice). */
@@ -17465,6 +17711,74 @@ declare module "starhermit:audio" {
      * values. */
     oversample: "none" | "2x" | "4x";
   }
+  /** Since API_MINOR 55 (`AUDIO_EFFECTS_MINOR`; contexts have no
+   * `createConvolver` before): Web Audio's ConvolverNode, a reverb from an
+   * impulse response, without latency. Mono or stereo responses of at most
+   * 1,048,576 frames at the context's rate (about 22 s; RangeError), at
+   * another rate resampled to it. Charged 300 rendering units, and past
+   * 2,048 frames 900 more and 12 for each further 1,024 (a 2 s stereo hall
+   * about 2,300); its transforms count toward the 32 MiB of buffers (about
+   * twice the response's bytes) and its state toward the 32 MiB of delay
+   * lines. Setting `buffer` transforms the response then (charged by its
+   * frames): set it while loading, not in play. */
+  export abstract class ConvolverNode extends AudioNode {
+    /** Null (silence) by default. */
+    buffer: AudioBuffer | null;
+    /** Scales responses to an even loudness (the specification's scale;
+     * true by default); takes effect as `buffer` is next set. */
+    normalize: boolean;
+  }
+  /** Since API_MINOR 55 (`AUDIO_EFFECTS_MINOR`): Web Audio's
+   * DynamicsCompressorNode, with its 6 ms look-ahead (Chromium's curve and
+   * envelopes). Its parameters are k-rate. Charged 700 rendering units. */
+  export abstract class DynamicsCompressorNode extends AudioNode {
+    /** dB, default −24, −100..0. */
+    readonly threshold: AudioParam;
+    /** dB, default 30, 0..40. */
+    readonly knee: AudioParam;
+    /** Default 12, 1..20. */
+    readonly ratio: AudioParam;
+    /** Seconds, default 0.003, 0..1. */
+    readonly attack: AudioParam;
+    /** Seconds, default 0.25, 0..1: Web Audio's parameter, which called
+     * (`compressor.release()`) frees the node as every node's does. */
+    readonly release: AudioParam & (() => void);
+    /** The gain reduction in dB (0 or less), as the audio thread last
+     * reported it. */
+    readonly reduction: number;
+  }
+  /** Since API_MINOR 55 (`AUDIO_EFFECTS_MINOR`): Web Audio's AnalyserNode.
+   * Its input passes through; its last `fftSize` frames (down-mixed to
+   * mono) come back with the audio thread's reports, a few frames late (an
+   * offline context's as it completes). All of a context's analysers'
+   * windows hold at most 65,536 frames (RangeError). */
+  export abstract class AnalyserNode extends AudioNode {
+    /** A power of two from 32 to 32,768 (`IndexSizeError`), default 2,048. */
+    fftSize: number;
+    readonly frequencyBinCount: number;
+    /** Default −100 and −30 (`getByteFrequencyData`'s 0 and 255). */
+    minDecibels: number;
+    maxDecibels: number;
+    /** 0..1, default 0.8. */
+    smoothingTimeConstant: number;
+    getFloatTimeDomainData(array: Float32Array): void;
+    getByteTimeDomainData(array: Uint8Array | Uint8ClampedArray): void;
+    /** dB (a Blackman window's spectrum, smoothed over the last reads). */
+    getFloatFrequencyData(array: Float32Array): void;
+    getByteFrequencyData(array: Uint8Array | Uint8ClampedArray): void;
+  }
+  /** Since API_MINOR 55 (`AUDIO_EFFECTS_MINOR`): Web Audio's
+   * ChannelSplitterNode, each output one channel of its input
+   * (`splitter.connect(node, output)`). Signals are mono or stereo, so
+   * outputs after the second are silent. It counts as 3 nodes (4 with more
+   * than two outputs). */
+  export abstract class ChannelSplitterNode extends AudioNode {}
+  /** Since API_MINOR 55 (`AUDIO_EFFECTS_MINOR`): Web Audio's
+   * ChannelMergerNode: what connects into input 0 (down-mixed to mono)
+   * becomes the left channel, into input 1 the right
+   * (`node.connect(merger, 0, input)`); into a further one is
+   * `NotSupportedError`. It counts as 3 nodes. */
+  export abstract class ChannelMergerNode extends AudioNode {}
   export abstract class StereoPannerNode extends AudioNode {
     /** −1..1, default 0. */
     readonly pan: AudioParam;
@@ -17606,6 +17920,15 @@ declare module "starhermit:audio" {
     createIIRFilter(feedforward: Iterable<number>, feedback: Iterable<number>): IIRFilterNode;
     /** Since API_MINOR 45 (see `WaveShaperNode`). */
     createWaveShaper(): WaveShaperNode;
+    /** Since API_MINOR 55 (`AUDIO_EFFECTS_MINOR`; absent before), as the
+     * four below (see `ConvolverNode`). */
+    createConvolver(): ConvolverNode;
+    createDynamicsCompressor(): DynamicsCompressorNode;
+    createAnalyser(): AnalyserNode;
+    /** 1 to 32 outputs (`IndexSizeError`), 6 by default. */
+    createChannelSplitter(numberOfOutputs?: number): ChannelSplitterNode;
+    /** 1 to 32 inputs (`IndexSizeError`), 6 by default. */
+    createChannelMerger(numberOfInputs?: number): ChannelMergerNode;
     createStereoPanner(): StereoPannerNode;
     /** Since API_MINOR 37 (`SPATIAL_AUDIO_MINOR`; a TypeError before). */
     createPanner(): PannerNode;
@@ -17704,6 +18027,15 @@ declare module "starhermit:audio" {
     createIIRFilter(feedforward: Iterable<number>, feedback: Iterable<number>): IIRFilterNode;
     /** Since API_MINOR 45 (see `WaveShaperNode`). */
     createWaveShaper(): WaveShaperNode;
+    /** Since API_MINOR 55 (`AUDIO_EFFECTS_MINOR`; absent before), as the
+     * four below (see `ConvolverNode`). */
+    createConvolver(): ConvolverNode;
+    createDynamicsCompressor(): DynamicsCompressorNode;
+    createAnalyser(): AnalyserNode;
+    /** 1 to 32 outputs (`IndexSizeError`), 6 by default. */
+    createChannelSplitter(numberOfOutputs?: number): ChannelSplitterNode;
+    /** 1 to 32 inputs (`IndexSizeError`), 6 by default. */
+    createChannelMerger(numberOfInputs?: number): ChannelMergerNode;
     createStereoPanner(): StereoPannerNode;
     /** Since API_MINOR 37 (`SPATIAL_AUDIO_MINOR`). */
     createPanner(): PannerNode;
@@ -21719,6 +22051,74 @@ declare module "starhermit:controls" {
    * stick and triggers give fractions, keys whole steps. An action the
    * manifest does not declare reads 0 (`walk`'s up and down). */
   export function readMovement(slot?: number, target?: Movement): Movement;
+
+  // -- TransformGizmo (since API_MINOR 55, `TRANSFORM_GIZMO_MINOR`;
+  // undefined for older games) -------------------------------------------
+  export type TransformGizmoMode = "translate" | "rotate" | "scale";
+  export type TransformGizmoSpace = "world" | "local";
+  /** An axis, a plane's two axes (translate only), or the centre's handle
+   * (translate: in the view's plane; scale: every axis alike). */
+  export type TransformGizmoHandle = "x" | "y" | "z" | "xy" | "yz" | "xz" | "center";
+  /** Handles drawn over an object (a mesh, a light, a `VolumeEffect`, a
+   * `LevelSetSurface`: anything with a position, quaternion and scale) that
+   * the mouse's first button or a finger drags to move, turn or scale it:
+   * the same size on the screen at any distance, drawn over everything.
+   *
+   *     const gizmo = new TransformGizmo(camera);
+   *     scene.add(gizmo.helper);
+   *     gizmo.attach(volume);
+   *     gizmo.addEventListener("dragging-changed", (e) => (orbit.enabled = !e.value));
+   *     onRender(() => gizmo.update());
+   *
+   * Make it before the OrbitControls of the same window, so the press that
+   * takes a handle turns them off first. Picking and dragging are the
+   * pointer's ray and the handles' places on the screen: nothing in the
+   * scene is raycast, and the numbers are the same natively and in
+   * browsers. A handle that cannot be dragged is hidden (an axis toward the
+   * camera, a plane edge on). Escape, a cancelled touch, `detach`,
+   * `disconnect`, `attach` of another object and a change of `mode` or
+   * `space` end a drag with the object as it was.
+   *
+   * Events: "change" (redraw: the handle or the object changed),
+   * "objectChange" (the object was dragged), "start" and "end" (`handle`,
+   * `mode`) and "dragging-changed" (`value`). */
+  export class TransformGizmo extends Controls {
+    /** TypeError for something that is no camera. */
+    constructor(camera: Camera, domElement?: unknown);
+    /** The handles: add them to the scene itself. */
+    readonly helper: Object3D;
+    /** The object it moves. */
+    readonly target: Object3D | null;
+    /** The handle under the mouse, or being dragged. */
+    readonly handle: TransformGizmoHandle | null;
+    readonly dragging: boolean;
+    /** "translate" by default. */
+    mode: TransformGizmoMode;
+    /** Whose axes: the world's (default) or the object's own. Scaling is
+     * always along its own. */
+    space: TransformGizmoSpace;
+    /** The handles' length as a share of the view's height (0.01 to 1;
+     * default 0.16). */
+    size: number;
+    /** Steps of how far a drag moves (world units) and turns (radians), and
+     * of the scale it sets; null (default) for none. */
+    translationSnap: number | null;
+    rotationSnap: number | null;
+    scaleSnap: number | null;
+    /** Which axes have handles (default true). */
+    showX: boolean;
+    showY: boolean;
+    showZ: boolean;
+    attach(target: Object3D): this;
+    detach(): this;
+    /** Ends a drag with the object as it was before it. */
+    cancel(): void;
+    /** Places the handles: each frame, after the camera and the object
+     * moved. */
+    update(): void;
+    /** Removes the handles and frees their materials. */
+    dispose(): void;
+  }
 }
 
 declare module "starhermit:nav" {

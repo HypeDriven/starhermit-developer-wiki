@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:audio`
 
-Engine **1.54.0** (host API 1.54), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.55.0** (host API 1.55), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:audio";
@@ -738,7 +738,7 @@ Streams a package or remote file (a `NotFoundError` for one the package does not
 
 ## The synthesis graph (Web Audio subset)
 
-Names and semantics follow Web Audio for the supported subset. Times are seconds of `context.currentTime` (the mixer's clock, rendered in 128-frame quanta); times before now act now; negative times throw a RangeError, non-finite values a TypeError. Bounds: min(`voices`, 256) nodes, 1,024 connections, 1,024 automation events per parameter and 16,384 in all, curves of at most 65,536 values, 32 MiB of buffers (4,096 at most) and 32 MiB of delay lines, 256 periodic waves, and an estimated render cost of 20,000 units at 48 kHz (less above): a node costs gain 5, constant source 4, stereo panner 5, oscillator 20, buffer source 40, biquad 28, delay 25 (since API\_MINOR 37 panner 12 and the listener 2), and from its first ramp, target, curve or parameter connection on 20, 14, 75, 210, 42, 280 and 42 (40 and 20); each connection 2: past one a RangeError. An automation event counts until the clock passes it, except that a setValue or setTarget (`value =` included) supersedes a setValue or setTarget right before it at the same time, which could no longer affect any value: so `setTargetAtTime(v, currentTime, tc)` once a frame holds one event while the clock stands still (a browser's audio before the page's first press), but events at different future times still fill the budget meanwhile. Not supported: channel count settings (buffers are mono or stereo), wave shapers before API\_MINOR 45 (`WaveShaperNode`), convolvers, compressors, analysers, 3D panners and listeners before API\_MINOR 37 (`PannerNode`, `context.listener`; HRTF renders as equal-power), IIR filters, channel splitters and mergers, worklets and media nodes; offline contexts before API\_MINOR 37 (`OfflineAudioContext`); `AudioParam.value` reads the last value set, not the automation's progress.
+Names and semantics follow Web Audio for the supported subset. Times are seconds of `context.currentTime` (the mixer's clock, rendered in 128-frame quanta); times before now act now; negative times throw a RangeError, non-finite values a TypeError. Bounds: min(`voices`, 256) nodes, 1,024 connections, 1,024 automation events per parameter and 16,384 in all, curves of at most 65,536 values, 32 MiB of buffers (4,096 at most) and 32 MiB of delay lines, 256 periodic waves, and an estimated render cost of 20,000 units at 48 kHz (less above): a node costs gain 5, constant source 4, stereo panner 5, oscillator 20, buffer source 40, biquad 28, delay 25 (since API\_MINOR 37 panner 12 and the listener 2), and from its first ramp, target, curve or parameter connection on 20, 14, 75, 210, 42, 280 and 42 (40 and 20); each connection 2: past one a RangeError. An automation event counts until the clock passes it, except that a setValue or setTarget (`value =` included) supersedes a setValue or setTarget right before it at the same time, which could no longer affect any value: so `setTargetAtTime(v, currentTime, tc)` once a frame holds one event while the clock stands still (a browser's audio before the page's first press), but events at different future times still fill the budget meanwhile. Not supported: channel count settings (buffers are mono or stereo), wave shapers before API\_MINOR 45 (`WaveShaperNode`), convolvers, compressors, analysers, channel splitters and mergers before API\_MINOR 55 (`AUDIO_EFFECTS_MINOR`), 3D panners and listeners before API\_MINOR 37 (`PannerNode`, `context.listener`; HRTF renders as equal-power), IIR filters before API\_MINOR 41, worklets and media nodes; offline contexts before API\_MINOR 37 (`OfflineAudioContext`); `AudioParam.value` reads the last value set, not the automation's progress.
 
 ### AutomationRate
 
@@ -818,19 +818,19 @@ export abstract class AudioNode { … }
 - `readonly numberOfInputs: number;`
 - `readonly numberOfOutputs: number;`
 
-- `connect<T extends AudioNode | AudioBusNode>(destination: T): T;`
+- `connect<T extends AudioNode | AudioBusNode>(destination: T, output?: number, input?: number): T;`
 
   Fan-in sums; connecting twice does nothing. Into a source node is `IndexSizeError`; a cycle not passing through a delay is `NotSupportedError` (Web Audio would silence it instead).
 
-- `connect(destination: AudioParam): void;`
+- `connect(destination: AudioParam, output?: number): void;`
 
   Adds the output (down-mixed to mono) to a parameter's value.
 
-- `disconnect(destination?: AudioNode | AudioParam | AudioBusNode): void;`
+- `disconnect(destination?: AudioNode | AudioParam | AudioBusNode | number, output?: number, input?: number): void;`
 
-  All connections, or one; `InvalidAccessError` if not connected.
+  All connections, or one; `InvalidAccessError` if not connected. Since API\_MINOR 55 (`AUDIO_EFFECTS_MINOR`) `connect` and `disconnect` take a splitter's output and a merger's input (`IndexSizeError` for one the node does not have), and a number disconnects that output; before, both are ignored.
 
-- `release(): void;`
+- `readonly release: () => void;`
 
   Disconnects the node and frees it now (non-standard): it stops counting toward the graph's bounds and any later use throws `InvalidStateError`. Without it, Web Audio's lifetime rules hold: a source that ended is freed by itself, and any other node is freed once nothing connects into it (or only freed nodes do) and the script holds no reference to it (it was garbage collected).
 
@@ -982,6 +982,113 @@ export abstract class WaveShaperNode extends AudioNode { … }
 - `oversample: "none" | "2x" | "4x";`
 
   `"none"` (default), `"2x"` or `"4x"`: the curve applied at twice or four times the rate, so its harmonics above the rate's Nyquist do not fold back as aliases. Each 2x stage upsamples (each sample doubled, then a zero) and downsamples (every other output) through a 63-tap halfband lowpass (a windowed sinc, 64-point Blackman window: flat to 0.2% below 0.2 of the doubled rate, −79 dB from 0.3 on), the same binary64 sums natively, offline and in browsers; it delays the sound by 31 samples of the doubled rate a stage. Another value is ignored, as Web Audio ignores an enumeration's unknown values.
+
+### ConvolverNode
+
+*class*
+
+Since API\_MINOR 55 (`AUDIO_EFFECTS_MINOR`; contexts have no `createConvolver` before): Web Audio's ConvolverNode, a reverb from an impulse response, without latency. Mono or stereo responses of at most 1,048,576 frames at the context's rate (about 22 s; RangeError), at another rate resampled to it. Charged 300 rendering units, and past 2,048 frames 900 more and 12 for each further 1,024 (a 2 s stereo hall about 2,300); its transforms count toward the 32 MiB of buffers (about twice the response's bytes) and its state toward the 32 MiB of delay lines. Setting `buffer` transforms the response then (charged by its frames): set it while loading, not in play.
+
+```ts
+export abstract class ConvolverNode extends AudioNode { … }
+```
+
+- `buffer: AudioBuffer | null;`
+
+  Null (silence) by default.
+
+- `normalize: boolean;`
+
+  Scales responses to an even loudness (the specification's scale; true by default); takes effect as `buffer` is next set.
+
+### DynamicsCompressorNode
+
+*class*
+
+Since API\_MINOR 55 (`AUDIO_EFFECTS_MINOR`): Web Audio's DynamicsCompressorNode, with its 6 ms look-ahead (Chromium's curve and envelopes). Its parameters are k-rate. Charged 700 rendering units.
+
+```ts
+export abstract class DynamicsCompressorNode extends AudioNode { … }
+```
+
+- `readonly threshold: AudioParam;`
+
+  dB, default −24, −100..0.
+
+- `readonly knee: AudioParam;`
+
+  dB, default 30, 0..40.
+
+- `readonly ratio: AudioParam;`
+
+  Default 12, 1..20.
+
+- `readonly attack: AudioParam;`
+
+  Seconds, default 0.003, 0..1.
+
+- `readonly release: AudioParam & (() => void);`
+
+  Seconds, default 0.25, 0..1: Web Audio's parameter, which called (`compressor.release()`) frees the node as every node's does.
+
+- `readonly reduction: number;`
+
+  The gain reduction in dB (0 or less), as the audio thread last reported it.
+
+### AnalyserNode
+
+*class*
+
+Since API\_MINOR 55 (`AUDIO_EFFECTS_MINOR`): Web Audio's AnalyserNode. Its input passes through; its last `fftSize` frames (down-mixed to mono) come back with the audio thread's reports, a few frames late (an offline context's as it completes). All of a context's analysers' windows hold at most 65,536 frames (RangeError).
+
+```ts
+export abstract class AnalyserNode extends AudioNode { … }
+```
+
+- `fftSize: number;`
+
+  A power of two from 32 to 32,768 (`IndexSizeError`), default 2,048.
+
+- `readonly frequencyBinCount: number;`
+
+- `minDecibels: number;`
+
+  Default −100 and −30 (`getByteFrequencyData`'s 0 and 255).
+
+- `maxDecibels: number;`
+
+- `smoothingTimeConstant: number;`
+
+  0..1, default 0.8.
+
+- `getFloatTimeDomainData(array: Float32Array): void;`
+- `getByteTimeDomainData(array: Uint8Array | Uint8ClampedArray): void;`
+
+- `getFloatFrequencyData(array: Float32Array): void;`
+
+  dB (a Blackman window's spectrum, smoothed over the last reads).
+
+- `getByteFrequencyData(array: Uint8Array | Uint8ClampedArray): void;`
+
+### ChannelSplitterNode
+
+*class*
+
+Since API\_MINOR 55 (`AUDIO_EFFECTS_MINOR`): Web Audio's ChannelSplitterNode, each output one channel of its input (`splitter.connect(node, output)`). Signals are mono or stereo, so outputs after the second are silent. It counts as 3 nodes (4 with more than two outputs).
+
+```ts
+export abstract class ChannelSplitterNode extends AudioNode { … }
+```
+
+### ChannelMergerNode
+
+*class*
+
+Since API\_MINOR 55 (`AUDIO_EFFECTS_MINOR`): Web Audio's ChannelMergerNode: what connects into input 0 (down-mixed to mono) becomes the left channel, into input 1 the right (`node.connect(merger, 0, input)`); into a further one is `NotSupportedError`. It counts as 3 nodes.
+
+```ts
+export abstract class ChannelMergerNode extends AudioNode { … }
+```
 
 ### StereoPannerNode
 
@@ -1207,6 +1314,21 @@ export class AudioContext { … }
 
   Since API\_MINOR 45 (see `WaveShaperNode`).
 
+- `createConvolver(): ConvolverNode;`
+
+  Since API\_MINOR 55 (`AUDIO_EFFECTS_MINOR`; absent before), as the four below (see `ConvolverNode`).
+
+- `createDynamicsCompressor(): DynamicsCompressorNode;`
+- `createAnalyser(): AnalyserNode;`
+
+- `createChannelSplitter(numberOfOutputs?: number): ChannelSplitterNode;`
+
+  1 to 32 outputs (`IndexSizeError`), 6 by default.
+
+- `createChannelMerger(numberOfInputs?: number): ChannelMergerNode;`
+
+  1 to 32 inputs (`IndexSizeError`), 6 by default.
+
 - `createStereoPanner(): StereoPannerNode;`
 
 - `createPanner(): PannerNode;`
@@ -1316,6 +1438,21 @@ export class OfflineAudioContext { … }
 - `createWaveShaper(): WaveShaperNode;`
 
   Since API\_MINOR 45 (see `WaveShaperNode`).
+
+- `createConvolver(): ConvolverNode;`
+
+  Since API\_MINOR 55 (`AUDIO_EFFECTS_MINOR`; absent before), as the four below (see `ConvolverNode`).
+
+- `createDynamicsCompressor(): DynamicsCompressorNode;`
+- `createAnalyser(): AnalyserNode;`
+
+- `createChannelSplitter(numberOfOutputs?: number): ChannelSplitterNode;`
+
+  1 to 32 outputs (`IndexSizeError`), 6 by default.
+
+- `createChannelMerger(numberOfInputs?: number): ChannelMergerNode;`
+
+  1 to 32 inputs (`IndexSizeError`), 6 by default.
 
 - `createStereoPanner(): StereoPannerNode;`
 

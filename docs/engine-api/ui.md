@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:ui`
 
-Engine **1.54.0** (host API 1.54), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.55.0** (host API 1.55), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:ui";
@@ -502,7 +502,7 @@ export interface SelectOptionFields { … }
 export function select(label: string, index: number, options: readonly (string | SelectOption)[], extra?: WidgetOptions): number;
 ```
 
-A dropdown; returns the chosen index. Styled as `select`, its parts `field` (the closed control), `list` (the open list) and `option` (each option: `hovered` under the highlight, `selected` the current choice). Since API\_MINOR 33 a styled select lays out by its style as CSS sizes a `select`: `width` (or `"fill"`, or a percentage of its container), `minWidth`, `maxWidth`, `height` and `minHeight` (CSS `width`, `max-width` and the rest); narrower than its widest option, the shown option is cut at its content box and the open list stays as wide as that option (within the window). Before, it was always as wide as its widest option whatever its style said, as older games keep it. The open list's options scrolled out of it are offscreen to assistive technology, not part of a scroll area the select is in.
+A dropdown; returns the chosen index. Styled as `select`, its parts `field` (the closed control), `list` (the open list) and `option` (each option: `hovered` under the highlight, `selected` the current choice). Since API\_MINOR 33 a styled select lays out by its style as CSS sizes a `select`: `width` (or `"fill"`, or a percentage of its container), `minWidth`, `maxWidth`, `height` and `minHeight` (CSS `width`, `max-width` and the rest); narrower than its widest option, the shown option is cut at its content box and the open list stays as wide as that option (within the window). Before, it was always as wide as its widest option whatever its style said, as older games keep it. The open list's options scrolled out of it are offscreen to assistive technology, not part of a scroll area the select is in. Since API\_MINOR 55 the open list shows every option that fits between the control and the window's edge (below it, else above it, else the roomier side) and scrolls only when they do not all fit, with a scroll bar at its end edge styled by the `track` and `bar` parts (as a scroll area's): arrows at the ends that have more, a draggable thumb, and a finger's drag over the options scrolls too. Before, it showed at most eight options with no bar, as older games keep it.
 
 ### cycle
 

@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:canvas`
 
-Engine **1.54.0** (host API 1.54), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.55.0** (host API 1.55), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:canvas";
@@ -25,7 +25,12 @@ A call the frame's budget cannot cover draws nothing and throws a RangeError, "c
 
 GPU images: a canvas takes one of the game's images (120 unless `engine.limits.images` raises it, up to 1,024 since API\_MINOR 21) and its pixels' bytes of the image budget only once the overlay draws it or a CanvasTexture shows it; drawn onto other canvases it costs neither (see `engine.Budgets`).
 
-Large textures: a canvas is at most 8,388,608 pixels (4096 × 2048) and a game's images share 56 MiB of GPU memory unless its manifest raises the budget (`engine.limits.image_mib`, up to 512 MiB since API\_MINOR 9), mipmaps adding a third; a 4096 × 4096 image with mipmaps alone would take 85 MiB. Draw repeating detail (line markings, grass, tiles) once on a small canvas and repeat it (`texture.wrapS = wrapT = RepeatWrapping` with `texture.repeat`), or split a large surface into several meshes, each with its own canvas of at most 2048 pixels a side. Not supported: `filter`, `imageSmoothingQuality` above "low" (it is recorded only), `fontStretch`, `fontVariantCaps`, `textRendering`, `lab()`/`lch()`/`oklab()`/`oklch()`/`color()` colors, `currentcolor` (black), focus rings, `isContextLost`, blobs and transfers.
+Large textures: a canvas is at most 8,388,608 pixels (4096 × 2048) and a game's images share 56 MiB of GPU memory unless its manifest raises the budget (`engine.limits.image_mib`, up to 512 MiB since API\_MINOR 9), mipmaps adding a third; a 4096 × 4096 image with mipmaps alone would take 85 MiB. Draw repeating detail (line markings, grass, tiles) once on a small canvas and repeat it (`texture.wrapS = wrapT = RepeatWrapping` with `texture.repeat`), or split a large surface into several meshes, each with its own canvas of at most 2048 pixels a side.
+
+- Filters (API\_MINOR 55): what a call paints is drawn into a layer, the shape's box grown by how far the functions spread (3 times a blur's deviation, and a shadow's offset) within the canvas's grown alike, which costs 14 a pixel, plus 50 for each blur() or drop-shadow() (and for the context's own shadow) and 12 for each color function.
+- Smoothing (API\_MINOR 55): at `imageSmoothingQuality` `medium` or `high` an image drawn smaller costs 4 a pixel of the whole image (its mipmaps) and 64 a pixel drawn, drawn larger 32, or 100 bicubically.
+
+Not supported: before API\_MINOR 55 `filter` (`CANVAS_FILTER_MINOR`), `imageSmoothingQuality` above "low" (recorded only: `CANVAS_SMOOTHING_QUALITY_MINOR`), `fontStretch`, `fontVariantCaps` and `textRendering` (`CANVAS_FONT_PROPERTIES_MINOR`) and `lab()`/`lch()`/ `oklab()`/`oklch()`/`color()` colors (`CANVAS_COLOR4_MINOR`); ever: `url()` filters, `calc()`, `color-mix()` and relative colors, `currentcolor` (black), focus rings, `isContextLost`, blobs and transfers.
 
 ### CanvasImageSource
 
@@ -277,6 +282,30 @@ export type CanvasDirection = "ltr" | "rtl" | "inherit";
 export type CanvasFontKerning = "auto" | "normal" | "none";
 ```
 
+### CanvasFontStretch
+
+*type*
+
+```ts
+export type CanvasFontStretch = "ultra-condensed" | "extra-condensed" | "condensed" | "semi-condensed" | "normal" | "semi-expanded" | "expanded" | "extra-expanded" | "ultra-expanded";
+```
+
+### CanvasFontVariantCaps
+
+*type*
+
+```ts
+export type CanvasFontVariantCaps = "normal" | "small-caps" | "all-small-caps" | "petite-caps" | "all-petite-caps" | "unicase" | "titling-caps";
+```
+
+### CanvasTextRendering
+
+*type*
+
+```ts
+export type CanvasTextRendering = "auto" | "optimizeSpeed" | "optimizeLegibility" | "geometricPrecision";
+```
+
 ### PatternRepetition
 
 *type*
@@ -445,6 +474,19 @@ text
 
 - `wordSpacing: string;`
 - `fontKerning: CanvasFontKerning;`
+
+- `fontStretch: CanvasFontStretch;`
+
+  Since API\_MINOR 55 (`CANVAS_FONT_PROPERTIES_MINOR`): which of a family's `FontFace`s draws, by width (a part of the font value: setting `font` sets it).
+
+- `fontVariantCaps: CanvasFontVariantCaps;`
+
+  Since API\_MINOR 55 (`CANVAS_FONT_PROPERTIES_MINOR`): the font's capitals for its letters, or, where the face has none, capitals at 0.7 of the size as browsers synthesize them (left-to-right text). A part of the font value: setting `font` sets it (its `small-caps` is this one; before 55 that was the face's own feature or nothing).
+
+- `textRendering: CanvasTextRendering;`
+
+  Since API\_MINOR 55 (`CANVAS_FONT_PROPERTIES_MINOR`): `"optimizeSpeed"` draws without optional ligatures, as Chrome does; the others draw alike.
+
 - `fillText(text: string, x: number, y: number, maxWidth?: number): void;`
 - `strokeText(text: string, x: number, y: number, maxWidth?: number): void;`
 - `measureText(text: string): TextMetrics;`
@@ -458,7 +500,14 @@ images
 - `drawImage(image: CanvasImageSource, dx: number, dy: number, dw: number, dh: number): void;`
 - `drawImage(image: CanvasImageSource, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number): void;`
 - `imageSmoothingEnabled: boolean;`
+
 - `imageSmoothingQuality: "low" | "medium" | "high";`
+
+  Since API\_MINOR 55 (`CANVAS_SMOOTHING_QUALITY_MINOR`; recorded only before) images and patterns drawn smaller are sampled between their mipmaps at `"medium"` and `"high"`, and drawImage enlarging on both axes bicubically (Mitchell) at `"high"`: Chrome's pixels.
+
+- `filter: string;`
+
+  Since API\_MINOR 55 (`CANVAS_FILTER_MINOR`; no such property before): CSS filter functions over what each fill, stroke, text or drawImage call paints (its global alpha applied), before its shadow and compositing: `blur()`, `drop-shadow()`, `brightness()`, `contrast()`, `grayscale()`, `hue-rotate()`, `invert()`, `opacity()`, `saturate()` and `sepia()`, in a list, or `"none"` (the default). Lengths are canvas pixels whatever the transform. At most 32 functions and 1,024 characters, deviations at most 256; any other value is ignored.
 
 pixels
 
@@ -492,6 +541,9 @@ export class FontFace { … }
 ```
 
 - `constructor(family: string, source: string | Uint8Array | ArrayBuffer, descriptors?: { style?: string; weight?: string; stretch?: string });`
+
+  `stretch` (a keyword or a percentage of 50 to 200) is used since API\_MINOR 55 (`CANVAS_FONT_PROPERTIES_MINOR`): CSS font matching picks a family's faces by width first.
+
 - `readonly family: string;`
 - `readonly status: "unloaded" | "loading" | "loaded" | "error";`
 

@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:engine`
 
-Engine **1.54.0** (host API 1.54), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.55.0** (host API 1.55), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:engine";
@@ -1323,6 +1323,180 @@ export const WEBGL2_RESTORE_SCENE_DEPTH_MINOR: number;
 
 The WebGL 2 fallback links the scene depth's program again on a restored context; older games' restored contexts keep the lost one's.
 
+## Host API 1.55's minors (since API\_MINOR 55)
+
+Each is 55 for games declaring engine.minor=55 or later and undefined for older games: feature-detect through a namespace import.
+
+### PIPELINES\_OFF\_FRAME\_MINOR
+
+*const*
+
+```ts
+export const PIPELINES_OFF_FRAME_MINOR: number;
+```
+
+With `engine.pipelines=async`, more of a frame stops waiting for pipelines: in browsers the window pass's velocity copies and built-in normal prepass are made asynchronously and left out until made (as its lit, shadow and mask pipelines are since 1.46), and on Direct3D 12 a window pass leaves out the batches whose programs' stages are still compiling (compiling them first) or whose pipelines are being made (off the frame) rather than waiting, so frames keep presenting; in browsers on WebGPU a frame whose post steps' pipelines are still being made is held (the canvas keeps the frame before) for at most two seconds in a row. Passes into render targets still make what they draw with as they draw at every minor, unless the game marks the target (`ASYNC_TARGETS_MINOR`). And, whatever `engine.pipelines` says, `renderer.compileAsync` makes everything its pass draws with in browsers and on Direct3D 12, and without a render target the window's passes' (with the passes a `SkyAtmosphere` or a `VolumeEffects` in the scene draws into its own targets). With `engine.pipelines=async` the engine modules' own passes wait for their pipelines off the frame too: a sky starts once its tables' are made (haze, a background and the environment once theirs are), the clouds take a tier once its passes' are, foliage stands still until the wind field's are, the volumes' noise bakes from then, and a member `VolumeLayer` leaves members out as the window's passes do. Older games wait for those pipelines as 1.54 did.
+
+### TRANSFORM\_GIZMO\_MINOR
+
+*const*
+
+```ts
+export const TRANSFORM_GIZMO_MINOR: number;
+```
+
+`starhermit:controls` has `TransformGizmo`: handles drawn over an object that the mouse or a finger drags to move, turn or scale it.
+
+### VOLUME\_VISIBLE\_MINOR
+
+*const*
+
+```ts
+export const VOLUME_VISIBLE_MINOR: number;
+```
+
+A `VolumeEffect`'s `visible` is the game's: `VolumeEffects.update` no longer writes it, and a hidden effect is drawn in neither lighting mode. Older games' `update` writes it each frame.
+
+### ASYNC\_TARGETS\_MINOR
+
+*const*
+
+```ts
+export const ASYNC_TARGETS_MINOR: number;
+```
+
+Render targets take `asyncPipelines`: with `engine.pipelines=async`, passes into a target marked so leave out the batches whose pipelines are still being made, as window passes do, rather than waiting for them. An unmarked target draws whole.
+
+### AUTO\_STATS\_MINOR
+
+*const*
+
+```ts
+export const AUTO_STATS_MINOR: number;
+```
+
+`stats().auto`: Auto's dynamic-resolution steps, the rungs its ladder moved down and up, the bursts of hitches it set aside and when it last changed. Older games' stats have no `auto`.
+
+### DLSS\_NGX\_D3D12\_AUTO\_MINOR
+
+*const*
+
+```ts
+export const DLSS_NGX_D3D12_AUTO_MINOR: number;
+```
+
+On Windows' Direct3D 12 where NVIDIA Streamline may not start (the StarHermit client's sandbox), the Upscaler's Auto takes NVIDIA DLSS, run through NGX directly, as it takes DLSS where Streamline runs. Older games' Auto takes XeSS or FSR there; DLSS chosen by the player runs for every game with the upscalers.
+
+### AUDIO\_EFFECTS\_MINOR
+
+*const*
+
+```ts
+export const AUDIO_EFFECTS_MINOR: number;
+```
+
+55: audio contexts have `createConvolver`, `createDynamicsCompressor`, `createAnalyser`, `createChannelSplitter` and `createChannelMerger`.
+
+### VIDEO\_VP9\_MINOR
+
+*const*
+
+```ts
+export const VIDEO_VP9_MINOR: number;
+```
+
+55: `VideoTexture` plays WebM files of VP9 video (profile 0: 8 bits, 4:2:0) beside VP8.
+
+### CANVAS\_FILTER\_MINOR
+
+*const*
+
+```ts
+export const CANVAS_FILTER_MINOR: number;
+```
+
+55: canvas contexts have `filter` (CSS's `blur()`, `drop-shadow()` and color functions; see `starhermit:canvas`).
+
+### CANVAS\_SMOOTHING\_QUALITY\_MINOR
+
+*const*
+
+```ts
+export const CANVAS_SMOOTHING_QUALITY_MINOR: number;
+```
+
+55: a canvas's `imageSmoothingQuality` takes effect above `"low"`.
+
+### CANVAS\_FONT\_PROPERTIES\_MINOR
+
+*const*
+
+```ts
+export const CANVAS_FONT_PROPERTIES_MINOR: number;
+```
+
+55: canvas contexts have `fontVariantCaps`, `fontStretch` and `textRendering`, and `FontFace`s a `stretch`.
+
+### CANVAS\_COLOR4\_MINOR
+
+*const*
+
+```ts
+export const CANVAS_COLOR4_MINOR: number;
+```
+
+55: canvas colors take `lab()`, `lch()`, `oklab()`, `oklch()` and `color()`.
+
+### XESS\_FRAME\_GENERATION\_MINOR
+
+*const*
+
+```ts
+export const XESS_FRAME_GENERATION_MINOR: number;
+```
+
+Intel XeSS frame generation (`stats().frameGeneration` is `"xess"`, Windows' Direct3D 12) also runs where the Upscaler's Auto took XeSS and the player has Frame generation on; older games have it only where the player chose XeSS.
+
+### LEVEL\_RESOLUTION\_MINOR
+
+*const*
+
+```ts
+export const LEVEL_RESOLUTION_MINOR: number;
+```
+
+55: on a device slower than the graphics level, the engine holds the window's 3D scene to the level's resolution budget (`levelSettings().maxPixels`), and on one below quantum's throughput scales it further (to a quarter of the window's side at the least; on Android the window's buffers then hold quantum's pixels); faster devices and older games' scenes render at their drawing buffer's size. The game hears it in `stats().resolutionScale`, never in its drawing buffer's size.
+
+### POST\_AT\_SCENE\_MINOR
+
+*const*
+
+```ts
+export const POST_AT_SCENE_MINOR: number;
+```
+
+55: at the two lowest graphics levels a scene rendered below the window's size runs its post chain (tone mapping, anti-aliasing, bloom) at its own size and is resampled into the window once; older games' frames are post-processed at the window's size.
+
+### ENVIRONMENT\_AMBIENT\_MINOR
+
+*const*
+
+```ts
+export const ENVIRONMENT_AMBIENT_MINOR: number;
+```
+
+55: at the two lowest graphics levels a scene's environment lights it as ambient light of its mean roughest light, without image-based diffuse or specular light; older games' scenes keep the environment's light.
+
+### PHYSICAL\_STANDARD\_MINOR
+
+*const*
+
+```ts
+export const PHYSICAL_STANDARD_MINOR: number;
+```
+
+55: at the two lowest graphics levels a `MeshPhysicalMaterial` without hooks draws as a standard material (colour, roughness, metalness, maps, clearcoat); older games' physical materials keep their program.
+
 ### Unsubscribe
 
 *type*
@@ -1914,9 +2088,9 @@ export interface FrameStats { … }
 
   The upscaler's mode (since API\_MINOR 45; null without one): `"native"` (anti-aliasing at the window's size; DLAA under DLSS), `"quality"` (1.5× per axis), `"balanced"` (1.7×; DLSS's 1.72×), `"performance"` (2×) or `"ultraPerformance"` (3×), as FSR names them (XeSS's own: quality 1.7×, balanced 2×, performance 2.3×).
 
-- `readonly frameGeneration?: "fsr" | "dlss" | null;`
+- `readonly frameGeneration?: "fsr" | "dlss" | "xess" | null;`
 
-  The vendor generating frames between the rendered ones (since API\_MINOR 45; null without): `"fsr"` (AMD FSR frame generation, any GPU) or `"dlss"` (NVIDIA DLSS Frame Generation, GeForce RTX 40 and later), always the upscaler's own vendor. Only Windows' native runtime on Direct3D 12 runs it, when the player turns on Options › Graphics › Frame generation (or `STARHERMIT_FRAME_GENERATION=1`) and the vendor's frame-generation DLLs ship beside the runtime. The game's overlay is kept out of the generated frames (the generator gets the scene without it). With `"dlss"`, NVIDIA's generator interpolates the overlay too, apart from the scene (Streamline's user-interface recomposition), so overlay text that changes between two rendered frames (a frame counter) shows both values blended on the generated frame between them; AMD's FSR shows the newer overlay as it is. The game's own frame rate and `dt` are the rendered frames'; the display shows about twice as many.
+  The vendor generating frames between the rendered ones (since API\_MINOR 45; null without): `"fsr"` (AMD FSR frame generation, any GPU), `"dlss"` (NVIDIA DLSS Frame Generation, GeForce RTX 40 and later) or, from the 1.55 runtime, `"xess"` (Intel XeSS Frame Generation, GPUs with Shader Model 6.4; see `XESS_FRAME_GENERATION_MINOR`), always the upscaler's own vendor. Only Windows' native runtime on Direct3D 12 runs it, when the player turns on Options › Graphics › Frame generation (or `STARHERMIT_FRAME_GENERATION=1`) and the vendor's frame-generation DLLs ship beside the runtime. The game's overlay is kept out of the generated frames (the generator gets the scene without it). With `"dlss"`, NVIDIA's generator interpolates the overlay too, apart from the scene (Streamline's user-interface recomposition), so overlay text that changes between two rendered frames (a frame counter) shows both values blended on the generated frame between them; AMD's FSR and Intel's XeSS show the newer overlay as it is. The game's own frame rate and `dt` are the rendered frames'; the display shows about twice as many.
 
 - `readonly generatedFrames?: number;`
 
@@ -1947,6 +2121,38 @@ export interface FrameStats { … }
 - `readonly wasm?: Readonly<Record<string, "native" | "interpreted">>;`
 
   Each WebAssembly module the game's script instantiated so far, by its package path (`"wasm/sim.wasm"`; `"module:<hash>"` for bytes no package file holds), and how its latest instance runs: `"native"` on the platform's ahead-of-time compiled code, `"interpreted"` on the runtime's interpreter (no artefact for this platform yet, still arriving, or refused; the runtime's log says why). Workers' modules are not listed. Since API\_MINOR 46 (`WASM_STATS_MINOR`); absent before, and in browsers, which run WebAssembly themselves.
+
+- `readonly auto?: AutoStats;`
+
+  Auto's changes since the game started (since API\_MINOR 55, `AUTO_STATS_MINOR`; absent before), natively and in browsers. They move only under the player's Auto graphics (dynamic resolution's steps also under a chosen level with Adaptive resolution on).
+
+### AutoStats
+
+*interface*
+
+`stats().auto` (since API\_MINOR 55): how Auto has moved.
+
+```ts
+export interface AutoStats { … }
+```
+
+- `readonly scaleChanges: number;`
+
+  Times dynamic resolution's scale changed (each one a new size for the scene's buffers).
+
+- `readonly rungsDown: number;`
+
+  Rungs Auto's ladder moved down (lighter) and up. A rung is a graphics level or one of Auto's reductions within it.
+
+- `readonly rungsUp: number;`
+
+- `readonly stalls: number;`
+
+  Bursts of hitches (shader compiles, uploads, collections) whose frames Auto set aside rather than judge.
+
+- `readonly lastChangeMs: number | null;`
+
+  When Auto last changed its scale or rung, in milliseconds since the runtime started (the clock of `?render-debug=auto`'s and `STARHERMIT_AUTO_LOG=1`'s lines); null before any change.
 
 ### GpuStats
 
