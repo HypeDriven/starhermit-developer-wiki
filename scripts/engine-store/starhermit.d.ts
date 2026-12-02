@@ -1015,6 +1015,74 @@ declare module "starhermit:engine" {
    * program. */
   export const PHYSICAL_STANDARD_MINOR: number;
 
+  // -- Host API 1.56's minors (since API_MINOR 56) ----------------------------
+  // Each is 56 for games declaring engine.minor=56 or later and undefined
+  // for older games: feature-detect through a namespace import.
+  /** Where the GPU's time is unknown, Auto's dynamic resolution steps down
+   * on missed frames only while a lower scale measurably cuts them; misses
+   * it cannot cut (the compositor's) hold the scale. Untimed frames'
+   * deadlines count whole refreshes of the display, and in browsers
+   * WebGPU's `timestamp-query` times Auto's GPU work where the device has
+   * it. Older games' Auto is 1.55's. */
+  export const AUTO_STEADY_SCALE_MINOR: number;
+  /** 56: the effect budget (shadow maps and post buffers together)
+   * follows the graphics level (512 MiB to stellar, 1,024 galactic, 1,536
+   * cosmic, 2,048 infinite) or `engine.limits.effect_mib`, held to the
+   * device's share of its memory; `levelSettings().effectMib` and
+   * `stats().effectBudgetBytes` say it. Older games keep 512 MiB. */
+  export const EFFECT_BUDGET_MINOR: number;
+  /** 56: Options' Graphics category offers two modes, Auto and Custom,
+   * in place of the graphics levels, which stay the engine's own ladder.
+   * Custom shows its settings (shadows, anti-aliasing, ambient occlusion,
+   * bloom, color grading, render scale, adaptive resolution), starting
+   * from what Auto ran when the player chose it, and lowers what the
+   * scene asks for to them; its base level is the game's
+   * (`frame().graphics` and `frame().level` name it, `levelSettings()`
+   * gives its budgets). Auto starts where the StarHermit platform's
+   * recommendation for devices like this one asks, held to the device,
+   * else where local detection does. Older games keep 1.55's levels and
+   * Auto. */
+  export const GRAPHICS_MODES_MINOR: number;
+  /** 56: the runtime sends the StarHermit platform anonymous
+   * performance data (the device's processor, GPU and memory, the
+   * graphics settings, frame times), which the player can turn off in
+   * Options › Online; nothing the game sees changes. Older games send
+   * none. */
+  export const PERFORMANCE_TELEMETRY_MINOR: number;
+  /** 56: a window pass whose batches sample no scene depth makes it from
+   * its own depth buffer even where a material has `receiveDecals` false,
+   * so contact shadows, a post program, the depth of field and the
+   * underwater light no longer draw every opaque batch a second time;
+   * older games keep that prepass. */
+  export const SCENE_DEPTH_UNREAD_DECALS_MINOR: number;
+  /** 56: in browsers a `starhermit:script` worker runs on a thread of
+   * its own (a nested Web Worker of the game's), as natively: its long
+   * entries no longer hold up the game's frames, and what it sends
+   * arrives as it is sent. Older games' workers run in slices on the
+   * game's thread. */
+  export const WORKER_THREAD_MINOR: number;
+  /** 56: a `starhermit:volume` effect takes a field of its own (`field`,
+   * `setField`), which may return its medium and light with its density
+   * and heat (`vfx_field4(p, lod)`: a mix of the albedo toward `albedoB`,
+   * a self-light times `selfLightColor`). Older games' fields are their
+   * shapes'. */
+  export const VOLUME_FIELD_MEDIUM_MINOR: number;
+  /** 56: the box march evaluates a volume field once a view step (1.55
+   * evaluated it for the density and again for the heat). */
+  export const VOLUME_FIELD_ONCE_MINOR: number;
+  /** 56: a volume field takes a level of detail (`vfx_field_lod(p, lod)`
+   * or `vfx_field4(p, lod)`), 0 at the view ray's steps and 1 along shadow
+   * and light rays, to leave out fine detail there. */
+  export const VOLUME_FIELD_LOD_MINOR: number;
+  /** 56: a volume effect's own point and spot lights (`punctual`,
+   * `punctualShadowSteps`), unshadowed lights (`shadow: false`), and
+   * `VolumeEffects.maxPunctual`, which keeps the light programs whether
+   * lights come or go. */
+  export const VOLUME_PUNCTUAL_EFFECT_MINOR: number;
+  /** 56: a volume effect's `emissionProbeHeat` gives its emission probe's
+   * heat (older games' probes take the grid's mean heat). */
+  export const VOLUME_PROBE_HEAT_MINOR: number;
+
   /** Removes the callback or listener it was returned for. */
   export type Unsubscribe = () => void;
   /** An sRGB color; see the conventions at the top of this file. */
@@ -1357,6 +1425,12 @@ declare module "starhermit:engine" {
      * quantum, 60 to galactic, 90 cosmic, 120 infinite; never above the
      * display's or the frame limit). */
     readonly targetFps: number;
+    /** The effect budget the level asks for, in MiB (since API_MINOR 56,
+     * `EFFECT_BUDGET_MINOR`; absent before): 512 up to stellar, 1,024 at
+     * galactic, 1,536 at cosmic and 2,048 at infinite (its 8× MSAA,
+     * screen-space reflections and illumination at 4K). The budget in use
+     * is `stats().effectBudgetBytes`. */
+    readonly effectMib?: number;
   }
   /** A level's settings, the frame's level by default (since API_MINOR
    * 14): the same frozen object each call. A RangeError for a name that
@@ -1581,6 +1655,20 @@ declare module "starhermit:engine" {
      * render scale). It can change while the game runs (the Ray traced
      * tier moving to another API, a browser's renderer made again). */
     readonly backend?: "vulkan" | "gles" | "d3d12" | "metal" | "webgpu" | "webgl2" | null;
+    /** The effect budget the frames are drawn with, in bytes (since
+     * API_MINOR 56, `EFFECT_BUDGET_MINOR`; absent before, when it is
+     * 512 MiB at every level; null until the runtime knows): the GPU
+     * memory the shadow maps and post buffers may use together, past which
+     * multisampling halves and then screen-space illumination,
+     * reflections, ambient occlusion and bloom are left out. It is the
+     * graphics level's (`levelSettings().effectMib`) or the manifest's
+     * `engine.limits.effect_mib=` (1 to 8,192 MiB, lower or higher), held
+     * to the device's share of its memory: natively a quarter of its
+     * dedicated video memory or an eighth of unified memory (1 GiB where
+     * the graphics API says nothing), in browsers a quarter of
+     * `navigator.deviceMemory` (1 GiB without it) and at most 2 GiB;
+     * never held below 512 MiB. Read-only: it changes with the level. */
+    readonly effectBudgetBytes?: number | null;
     /** Each WebAssembly module the game's script instantiated so far, by
      * its package path (`"wasm/sim.wasm"`; `"module:<hash>"` for bytes no
      * package file holds), and how its latest instance runs: `"native"`
@@ -12961,6 +13049,22 @@ declare module "starhermit:volume" {
     emissionProbe?: boolean;
     emissionProbeIntensity?: number;
     emissionProbeDistance?: number;
+    /** Since API_MINOR 56 (`VOLUME_PROBE_HEAT_MINOR`): the emission probe's heat 0.. (1 is `temperature`'s top) in
+     * place of the grid's mean heat, which a procedural field on a 1 x 1 x 1 grid does not have; null (default) the
+     * grid's. Set it each frame as the effect cools. */
+    emissionProbeHeat?: number | null;
+    /** Since API_MINOR 56 (`VOLUME_FIELD_MEDIUM_MINOR`): WGSL of the effect's own field in place of its shape's
+     * (see `VolumeEffect.field`); null (default) the shape's. */
+    field?: string | null;
+    /** Since API_MINOR 56: the albedo a `vfx_field4` field mixes toward by its third value (default `albedo`). */
+    albedoB?: ColorInput;
+    /** Since API_MINOR 56: the colour of a `vfx_field4` field's self-light, its fourth value (default white). */
+    selfLightColor?: ColorInput;
+    /** Since API_MINOR 56 (`VOLUME_PUNCTUAL_EFFECT_MINOR`): the effect's own point and spot lights (see
+     * `VolumeEffect.punctual`). */
+    punctual?: readonly VolumePunctualLight[] | null;
+    /** Since API_MINOR 56: steps of each shadowed point/spot light's shadow march, 0..32 (null: `shadowSteps`). */
+    punctualShadowSteps?: number | null;
     /** Scalar density mask and separate emission grid. */
     maskGrid?: VolumeGrid | null;
     emissiveGrid?: VolumeGrid | null;
@@ -13211,6 +13315,11 @@ declare module "starhermit:volume" {
     readonly cosOuter: number;
     readonly cosInner: number;
     readonly spot: boolean;
+    /** Since API_MINOR 56 (`VOLUME_PUNCTUAL_EFFECT_MINOR`): false lights without a shadow march: the box march
+     * takes one tap of the density halfway along `shadowLength` for the light's transmittance, frame lighting no
+     * shadow map. Undefined or true: shadowed, as before. `VolumeEffects`' scene lights take it from
+     * `light.userData.volumeShadow === false`. */
+    readonly shadow?: boolean;
   }
   /** The light an effect is shaded with (linear colours times intensity; the sun direction points toward the sun). */
   export interface VolumeLighting {
@@ -13222,6 +13331,10 @@ declare module "starhermit:volume" {
     environmentUnshadowed?: Color;
     /** At most four point/spot lights. */
     punctual?: readonly VolumePunctualLight[];
+    /** Since API_MINOR 56 (`VOLUME_PUNCTUAL_EFFECT_MINOR`): 1..4 keeps the point/spot light programs (the box
+     * march's and the froxels') whether lights come or go, and lights an effect with at most this many; 0 or
+     * undefined: as before. `VolumeEffects.update` writes its `maxPunctual` here. RangeError outside 0..4. */
+    maxPunctual?: number;
     ambientSkyColor?: Color;
     ambientGroundColor?: Color;
     hemisphereSkyColor?: Color;
@@ -13275,6 +13388,10 @@ declare module "starhermit:volume" {
     emissionProbe: boolean;
     emissionProbeIntensity: number;
     emissionProbeDistance: number;
+    /** Since API_MINOR 56 (`VOLUME_PROBE_HEAT_MINOR`): the emission probe's heat (0..; 1 is `temperatureMax`) in place
+     * of the grid's mean heat; null (default) the grid's. Its colour and intensity follow it as they follow the mean.
+     * RangeError at `update` for a negative or non-finite value. */
+    emissionProbeHeat: number | null;
     mipmaps: boolean | null;
     castShadows: boolean | null;
     volumeShadowResolution: number;
@@ -13283,6 +13400,42 @@ declare module "starhermit:volume" {
     baseColorGrid: VolumeColorGrid | null;
     emissiveScale: number | null;
     lights: number;
+    /** Since API_MINOR 56 (`VOLUME_FIELD_MEDIUM_MINOR`): the WGSL of the effect's own field (`field` option,
+     * `setField`), or null for its shape's. `p` is the point in the box's 0..1 (y up). It declares one of
+     *
+     * - `fn vfx_field(p: vec3f) -> vec2f`: density and heat 0..1, as the shapes;
+     * - `fn vfx_field_lod(p: vec3f, lod: f32) -> vec2f` (`VOLUME_FIELD_LOD_MINOR`): the same at a level of detail,
+     *   `lod` 0 at the view ray's steps and 1 along shadow and light rays (the sun's, the environment's, point and
+     *   spot lights', the sky's tap), so it can leave out its fine octaves and domain warps there;
+     * - `fn vfx_field4(p: vec3f, lod: f32) -> vec4f`: density, heat, then the medium (at `lod` 1 only `xy` is
+     *   read): `z` 0..1 mixes the albedo toward `albedoB` (`albedo = mix(albedo, albedoB, z)`: soot inside a
+     *   soil-coloured cloud), `w` (≥ 0) a self-light added to the scattered light (`scatter += albedo * w *
+     *   selfLightColor`: fire lighting its own smoke).
+     *
+     * A field may also declare `vfx_field` beside `vfx_field_lod` or `vfx_field4`: shadow and light rays then take
+     * it in their place (a cheaper field). The field reads `uniforms.*` (the effect's and any the game adds to
+     * `volumeMaterial.uniforms`) and `vfx_noise(q)` (the shared 64³ noise: r Perlin–Worley, g, b, a Worley fBm at
+     * 4, 8, 16 cells, tiling at 1); game programs declare no module-scope variables. It is evaluated once a view
+     * step (`VOLUME_FIELD_ONCE_MINOR`; 1.55 evaluated it for the density and again for the heat) and kept when the
+     * light program changes. Frame lighting stamps it (once a texel, at `lod` 0), the medium into its world grid's
+     * albedo and the self-light into its emission; a field effect's stamp follows its time as a shape's does. A
+     * field that does not compile shows in `shaderError`. */
+    readonly field: string | null;
+    /** Since API_MINOR 56: replaces the effect's field (null: its shape's), made at the next `update`. TypeError
+     * for text declaring none of `vfx_field`, `vfx_field_lod` and `vfx_field4`. */
+    setField(field: string | null): void;
+    /** Since API_MINOR 56: the albedo a `vfx_field4` field mixes toward (linear; default the `albedo` option). */
+    readonly albedoB: Color;
+    /** Since API_MINOR 56: the colour (linear, times intensity) of a `vfx_field4` field's self-light (default white). */
+    readonly selfLightColor: Color;
+    /** Since API_MINOR 56 (`VOLUME_PUNCTUAL_EFFECT_MINOR`): the effect's own point and spot lights in place of its
+     * lighting's (its group's, gathered from the scene or set by the game), e.g. the one or two flashes nearest a
+     * burst; null (default) the lighting's. Filtered by `lights` and at most four, or the lighting's `maxPunctual`.
+     * Volume (box) lighting only: frame lighting's froxels take the group's lights. */
+    punctual: readonly VolumePunctualLight[] | null;
+    /** Since API_MINOR 56: steps of each shadowed point/spot light's shadow march, 0..32, scaled by Graphics as
+     * `shadowSteps` (0: no shadow march at all); null (default) `shadowSteps`'. RangeError at `update` otherwise. */
+    punctualShadowSteps: number | null;
     /** Alias of `albedo`, matching FrameVolume's baseColor. */
     readonly baseColor: Color;
     phaseG: number;
@@ -13435,6 +13588,12 @@ declare module "starhermit:volume" {
     sceneFog: boolean;
     /** Noise slices baked a frame until ready (16). */
     bakeSlices: number;
+    /** Since API_MINOR 56 (`VOLUME_PUNCTUAL_EFFECT_MINOR`): 1..4 declares that the group's effects may be lit by
+     * up to this many point/spot lights: their box march programs and frame lighting's froxel program keep the
+     * light code whether lights come or go (no program is made again mid-battle), and each effect takes at most
+     * this many lights. 0 (default): the programs follow whether any light is there, as before. `update` writes it
+     * to `lighting.maxPunctual`; RangeError outside 0..4. */
+    maxPunctual: number;
     /** The shared noise is baked; effects show from then on. */
     readonly ready: boolean;
     readonly shaderError: string | null;

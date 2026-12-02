@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:engine`
 
-Engine **1.55.0** (host API 1.55), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.56.0** (host API 1.56), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:engine";
@@ -1497,6 +1497,120 @@ export const PHYSICAL_STANDARD_MINOR: number;
 
 55: at the two lowest graphics levels a `MeshPhysicalMaterial` without hooks draws as a standard material (colour, roughness, metalness, maps, clearcoat); older games' physical materials keep their program.
 
+## Host API 1.56's minors (since API\_MINOR 56)
+
+Each is 56 for games declaring engine.minor=56 or later and undefined for older games: feature-detect through a namespace import.
+
+### AUTO\_STEADY\_SCALE\_MINOR
+
+*const*
+
+```ts
+export const AUTO_STEADY_SCALE_MINOR: number;
+```
+
+Where the GPU's time is unknown, Auto's dynamic resolution steps down on missed frames only while a lower scale measurably cuts them; misses it cannot cut (the compositor's) hold the scale. Untimed frames' deadlines count whole refreshes of the display, and in browsers WebGPU's `timestamp-query` times Auto's GPU work where the device has it. Older games' Auto is 1.55's.
+
+### EFFECT\_BUDGET\_MINOR
+
+*const*
+
+```ts
+export const EFFECT_BUDGET_MINOR: number;
+```
+
+56: the effect budget (shadow maps and post buffers together) follows the graphics level (512 MiB to stellar, 1,024 galactic, 1,536 cosmic, 2,048 infinite) or `engine.limits.effect_mib`, held to the device's share of its memory; `levelSettings().effectMib` and `stats().effectBudgetBytes` say it. Older games keep 512 MiB.
+
+### GRAPHICS\_MODES\_MINOR
+
+*const*
+
+```ts
+export const GRAPHICS_MODES_MINOR: number;
+```
+
+56: Options' Graphics category offers two modes, Auto and Custom, in place of the graphics levels, which stay the engine's own ladder. Custom shows its settings (shadows, anti-aliasing, ambient occlusion, bloom, color grading, render scale, adaptive resolution), starting from what Auto ran when the player chose it, and lowers what the scene asks for to them; its base level is the game's (`frame().graphics` and `frame().level` name it, `levelSettings()` gives its budgets). Auto starts where the StarHermit platform's recommendation for devices like this one asks, held to the device, else where local detection does. Older games keep 1.55's levels and Auto.
+
+### PERFORMANCE\_TELEMETRY\_MINOR
+
+*const*
+
+```ts
+export const PERFORMANCE_TELEMETRY_MINOR: number;
+```
+
+56: the runtime sends the StarHermit platform anonymous performance data (the device's processor, GPU and memory, the graphics settings, frame times), which the player can turn off in Options › Online; nothing the game sees changes. Older games send none.
+
+### SCENE\_DEPTH\_UNREAD\_DECALS\_MINOR
+
+*const*
+
+```ts
+export const SCENE_DEPTH_UNREAD_DECALS_MINOR: number;
+```
+
+56: a window pass whose batches sample no scene depth makes it from its own depth buffer even where a material has `receiveDecals` false, so contact shadows, a post program, the depth of field and the underwater light no longer draw every opaque batch a second time; older games keep that prepass.
+
+### WORKER\_THREAD\_MINOR
+
+*const*
+
+```ts
+export const WORKER_THREAD_MINOR: number;
+```
+
+56: in browsers a `starhermit:script` worker runs on a thread of its own (a nested Web Worker of the game's), as natively: its long entries no longer hold up the game's frames, and what it sends arrives as it is sent. Older games' workers run in slices on the game's thread.
+
+### VOLUME\_FIELD\_MEDIUM\_MINOR
+
+*const*
+
+```ts
+export const VOLUME_FIELD_MEDIUM_MINOR: number;
+```
+
+56: a `starhermit:volume` effect takes a field of its own (`field`, `setField`), which may return its medium and light with its density and heat (`vfx_field4(p, lod)`: a mix of the albedo toward `albedoB`, a self-light times `selfLightColor`). Older games' fields are their shapes'.
+
+### VOLUME\_FIELD\_ONCE\_MINOR
+
+*const*
+
+```ts
+export const VOLUME_FIELD_ONCE_MINOR: number;
+```
+
+56: the box march evaluates a volume field once a view step (1.55 evaluated it for the density and again for the heat).
+
+### VOLUME\_FIELD\_LOD\_MINOR
+
+*const*
+
+```ts
+export const VOLUME_FIELD_LOD_MINOR: number;
+```
+
+56: a volume field takes a level of detail (`vfx_field_lod(p, lod)` or `vfx_field4(p, lod)`), 0 at the view ray's steps and 1 along shadow and light rays, to leave out fine detail there.
+
+### VOLUME\_PUNCTUAL\_EFFECT\_MINOR
+
+*const*
+
+```ts
+export const VOLUME_PUNCTUAL_EFFECT_MINOR: number;
+```
+
+56: a volume effect's own point and spot lights (`punctual`, `punctualShadowSteps`), unshadowed lights (`shadow: false`), and `VolumeEffects.maxPunctual`, which keeps the light programs whether lights come or go.
+
+### VOLUME\_PROBE\_HEAT\_MINOR
+
+*const*
+
+```ts
+export const VOLUME_PROBE_HEAT_MINOR: number;
+```
+
+56: a volume effect's `emissionProbeHeat` gives its emission probe's heat (older games' probes take the grid's mean heat).
+
 ### Unsubscribe
 
 *type*
@@ -1927,6 +2041,10 @@ export interface LevelSettings { … }
 
   The frame rate Auto holds at the level before stepping down (30 at quantum, 60 to galactic, 90 cosmic, 120 infinite; never above the display's or the frame limit).
 
+- `readonly effectMib?: number;`
+
+  The effect budget the level asks for, in MiB (since API\_MINOR 56, `EFFECT_BUDGET_MINOR`; absent before): 512 up to stellar, 1,024 at galactic, 1,536 at cosmic and 2,048 at infinite (its 8× MSAA, screen-space reflections and illumination at 4K). The budget in use is `stats().effectBudgetBytes`.
+
 ### levelSettings
 
 *function*
@@ -2117,6 +2235,10 @@ export interface FrameStats { … }
 - `readonly backend?: "vulkan" | "gles" | "d3d12" | "metal" | "webgpu" | "webgl2" | null;`
 
   The graphics API drawing the frames (since API\_MINOR 51, `STATS_BACKEND_MINOR`; null until the runtime knows): natively `"vulkan"`, `"gles"` (OpenGL ES), `"d3d12"` or `"metal"`; in browsers `"webgpu"`, or `"webgl2"` on the WebGL 2 fallback (the 1.49 runtime's, where the browser has no WebGPU), which draws the same effects at a higher cost on most phones: a game may choose lighter settings there (fewer post effects, no motion blur, a lower render scale). It can change while the game runs (the Ray traced tier moving to another API, a browser's renderer made again).
+
+- `readonly effectBudgetBytes?: number | null;`
+
+  The effect budget the frames are drawn with, in bytes (since API\_MINOR 56, `EFFECT_BUDGET_MINOR`; absent before, when it is 512 MiB at every level; null until the runtime knows): the GPU memory the shadow maps and post buffers may use together, past which multisampling halves and then screen-space illumination, reflections, ambient occlusion and bloom are left out. It is the graphics level's (`levelSettings().effectMib`) or the manifest's `engine.limits.effect_mib=` (1 to 8,192 MiB, lower or higher), held to the device's share of its memory: natively a quarter of its dedicated video memory or an eighth of unified memory (1 GiB where the graphics API says nothing), in browsers a quarter of `navigator.deviceMemory` (1 GiB without it) and at most 2 GiB; never held below 512 MiB. Read-only: it changes with the level.
 
 - `readonly wasm?: Readonly<Record<string, "native" | "interpreted">>;`
 

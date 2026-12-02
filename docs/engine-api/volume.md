@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:volume`
 
-Engine **1.55.0** (host API 1.55), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.56.0** (host API 1.56), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:volume";
@@ -141,6 +141,30 @@ export interface VolumeAdvancedOptions { … }
 
 - `emissionProbeIntensity?: number;`
 - `emissionProbeDistance?: number;`
+
+- `emissionProbeHeat?: number | null;`
+
+  Since API\_MINOR 56 (`VOLUME_PROBE_HEAT_MINOR`): the emission probe's heat 0.. (1 is `temperature`'s top) in place of the grid's mean heat, which a procedural field on a 1 x 1 x 1 grid does not have; null (default) the grid's. Set it each frame as the effect cools.
+
+- `field?: string | null;`
+
+  Since API\_MINOR 56 (`VOLUME_FIELD_MEDIUM_MINOR`): WGSL of the effect's own field in place of its shape's (see `VolumeEffect.field`); null (default) the shape's.
+
+- `albedoB?: ColorInput;`
+
+  Since API\_MINOR 56: the albedo a `vfx_field4` field mixes toward by its third value (default `albedo`).
+
+- `selfLightColor?: ColorInput;`
+
+  Since API\_MINOR 56: the colour of a `vfx_field4` field's self-light, its fourth value (default white).
+
+- `punctual?: readonly VolumePunctualLight[] | null;`
+
+  Since API\_MINOR 56 (`VOLUME_PUNCTUAL_EFFECT_MINOR`): the effect's own point and spot lights (see `VolumeEffect.punctual`).
+
+- `punctualShadowSteps?: number | null;`
+
+  Since API\_MINOR 56: steps of each shadowed point/spot light's shadow march, 0..32 (null: `shadowSteps`).
 
 - `maskGrid?: VolumeGrid | null;`
 
@@ -624,6 +648,10 @@ export interface VolumePunctualLight { … }
 - `readonly cosInner: number;`
 - `readonly spot: boolean;`
 
+- `readonly shadow?: boolean;`
+
+  Since API\_MINOR 56 (`VOLUME_PUNCTUAL_EFFECT_MINOR`): false lights without a shadow march: the box march takes one tap of the density halfway along `shadowLength` for the light's transmittance, frame lighting no shadow map. Undefined or true: shadowed, as before. `VolumeEffects`' scene lights take it from `light.userData.volumeShadow === false`.
+
 ### VolumeLighting
 
 *interface*
@@ -644,6 +672,10 @@ export interface VolumeLighting { … }
 - `punctual?: readonly VolumePunctualLight[];`
 
   At most four point/spot lights.
+
+- `maxPunctual?: number;`
+
+  Since API\_MINOR 56 (`VOLUME_PUNCTUAL_EFFECT_MINOR`): 1..4 keeps the point/spot light programs (the box march's and the froxels') whether lights come or go, and lights an effect with at most this many; 0 or undefined: as before. `VolumeEffects.update` writes its `maxPunctual` here. RangeError outside 0..4.
 
 - `ambientSkyColor?: Color;`
 - `ambientGroundColor?: Color;`
@@ -722,6 +754,11 @@ export class VolumeEffect extends Mesh { … }
 - `emissionProbe: boolean;`
 - `emissionProbeIntensity: number;`
 - `emissionProbeDistance: number;`
+
+- `emissionProbeHeat: number | null;`
+
+  Since API\_MINOR 56 (`VOLUME_PROBE_HEAT_MINOR`): the emission probe's heat (0..; 1 is `temperatureMax`) in place of the grid's mean heat; null (default) the grid's. Its colour and intensity follow it as they follow the mean. RangeError at `update` for a negative or non-finite value.
+
 - `mipmaps: boolean | null;`
 - `castShadows: boolean | null;`
 - `volumeShadowResolution: number;`
@@ -730,6 +767,36 @@ export class VolumeEffect extends Mesh { … }
 - `baseColorGrid: VolumeColorGrid | null;`
 - `emissiveScale: number | null;`
 - `lights: number;`
+
+- `readonly field: string | null;`
+
+  Since API\_MINOR 56 (`VOLUME_FIELD_MEDIUM_MINOR`): the WGSL of the effect's own field (`field` option, `setField`), or null for its shape's. `p` is the point in the box's 0..1 (y up). It declares one of
+
+  - `fn vfx_field(p: vec3f) -> vec2f`: density and heat 0..1, as the shapes;
+  - `fn vfx_field_lod(p: vec3f, lod: f32) -> vec2f` (`VOLUME_FIELD_LOD_MINOR`): the same at a level of detail, `lod` 0 at the view ray's steps and 1 along shadow and light rays (the sun's, the environment's, point and spot lights', the sky's tap), so it can leave out its fine octaves and domain warps there;
+  - `fn vfx_field4(p: vec3f, lod: f32) -> vec4f`: density, heat, then the medium (at `lod` 1 only `xy` is read): `z` 0..1 mixes the albedo toward `albedoB` (`albedo = mix(albedo, albedoB, z)`: soot inside a soil-coloured cloud), `w` (≥ 0) a self-light added to the scattered light (`scatter += albedo * w * selfLightColor`: fire lighting its own smoke).
+
+  A field may also declare `vfx_field` beside `vfx_field_lod` or `vfx_field4`: shadow and light rays then take it in their place (a cheaper field). The field reads `uniforms.*` (the effect's and any the game adds to `volumeMaterial.uniforms`) and `vfx_noise(q)` (the shared 64³ noise: r Perlin–Worley, g, b, a Worley fBm at 4, 8, 16 cells, tiling at 1); game programs declare no module-scope variables. It is evaluated once a view step (`VOLUME_FIELD_ONCE_MINOR`; 1.55 evaluated it for the density and again for the heat) and kept when the light program changes. Frame lighting stamps it (once a texel, at `lod` 0), the medium into its world grid's albedo and the self-light into its emission; a field effect's stamp follows its time as a shape's does. A field that does not compile shows in `shaderError`.
+
+- `setField(field: string | null): void;`
+
+  Since API\_MINOR 56: replaces the effect's field (null: its shape's), made at the next `update`. TypeError for text declaring none of `vfx_field`, `vfx_field_lod` and `vfx_field4`.
+
+- `readonly albedoB: Color;`
+
+  Since API\_MINOR 56: the albedo a `vfx_field4` field mixes toward (linear; default the `albedo` option).
+
+- `readonly selfLightColor: Color;`
+
+  Since API\_MINOR 56: the colour (linear, times intensity) of a `vfx_field4` field's self-light (default white).
+
+- `punctual: readonly VolumePunctualLight[] | null;`
+
+  Since API\_MINOR 56 (`VOLUME_PUNCTUAL_EFFECT_MINOR`): the effect's own point and spot lights in place of its lighting's (its group's, gathered from the scene or set by the game), e.g. the one or two flashes nearest a burst; null (default) the lighting's. Filtered by `lights` and at most four, or the lighting's `maxPunctual`. Volume (box) lighting only: frame lighting's froxels take the group's lights.
+
+- `punctualShadowSteps: number | null;`
+
+  Since API\_MINOR 56: steps of each shadowed point/spot light's shadow march, 0..32, scaled by Graphics as `shadowSteps` (0: no shadow march at all); null (default) `shadowSteps`'. RangeError at `update` otherwise.
 
 - `readonly baseColor: Color;`
 
@@ -991,6 +1058,10 @@ export class VolumeEffects extends Group { … }
 - `bakeSlices: number;`
 
   Noise slices baked a frame until ready (16).
+
+- `maxPunctual: number;`
+
+  Since API\_MINOR 56 (`VOLUME_PUNCTUAL_EFFECT_MINOR`): 1..4 declares that the group's effects may be lit by up to this many point/spot lights: their box march programs and frame lighting's froxel program keep the light code whether lights come or go (no program is made again mid-battle), and each effect takes at most this many lights. 0 (default): the programs follow whether any light is there, as before. `update` writes it to `lighting.maxPunctual`; RangeError outside 0..4.
 
 - `readonly ready: boolean;`
 
