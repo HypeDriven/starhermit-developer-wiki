@@ -622,7 +622,7 @@ starhermit package --web star-catcher --out upload
 ```
 
 ```text
-Web package: upload (5 files, 8620 bytes to upload; the platform takes at most 50 MiB)
+Web package: upload (5 files, 8620 bytes to upload; the platform takes at most 150 MiB)
 Left out (not part of the package): tsconfig.json (default rule tsconfig.json)
 Engine 1.56.0 from https://engine.starhermit.com/engine (manifest sha384-OhamEEtTtsV3T/20E+xno76uMA/t8bhed728F5Dpl1dp039R5YtLcXBr8UEmXwJf)
 Not checked against versions.json (read offline): https://engine.starhermit.com/engine/versions.json says whether 1.56.0 is still current
@@ -638,7 +638,7 @@ Not checked against versions.json (read offline): https://engine.starhermit.com/
   engine reads the package by it, and the client installs and updates the game by it.
 
 It checks the package against the platform's upload rules (no `api/` or `ws/` folders, at most
-9,998 paths and 50 MiB) and the release your game pins, which must be published with a web runtime
+9,998 paths and 150 MiB) and the release your game pins, which must be published with a web runtime
 and not revoked. The runtime checks its own release offline; `--engine-version X.Y.Z --manifest <a copy of that
 release>` packages for another one. A game must not have its own `index.html`; the command refuses to
 replace it. Without `--out`, `package --web` writes the two files into the game's own folder.
@@ -733,7 +733,7 @@ long work across frames (`fuelLeft()` says what is left of this call's fuel), or
 
 The other limits: a 256 MiB script heap and 1,024 call frames, 64 MiB of storage, canvases of at most
 4,096 pixels a side and 8,388,608 pixels (4096 × 2048), 128 actions, BigInts of at most 2<sup>20</sup> bits,
-at most 512 MiB and 65,536 files in a package and, for uploads, the platform's 50 MiB and 9,998 paths
+at most 512 MiB and 65,536 files in a package and, for uploads, the platform's 150 MiB and 9,998 paths
 (a game the platform allows more passes `--max-upload-mib` and `--max-upload-paths` to the packaging
 commands, or `--game-id` to read its limits). Large assets can stay off the upload as **remote files**:
 `engine.remote.files=` and `engine.remote.urls=` in `starhermit.txt` name files your own HTTPS hosts serve
