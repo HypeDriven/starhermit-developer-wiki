@@ -538,7 +538,7 @@ All upload routes — both HTTP endpoints and the WebSocket — share the same r
 |---|---|
 | Disk allowance per game | **2 GB** on starhermit.com (allowance may vary by game/deployment) |
 | Hosted files per account | **20 GB** across all of an account's games (operator-tunable per account) |
-| Repository deploy | **50 MB** archive |
+| Repository deploy | **150 MiB** archive (157,286,400 bytes) |
 | `starhermit.txt` / `remove.txt` | **256 KB** each; `remove.txt` lists at most 10,000 paths (`422`) |
 | Enforcement | applied **while streaming**, so an oversized push is cut off mid-flight |
 
