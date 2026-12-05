@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:volume`
 
-Engine **1.56.0** (host API 1.56), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.57.0** (host API 1.57), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:volume";
@@ -165,6 +165,14 @@ export interface VolumeAdvancedOptions { … }
 - `punctualShadowSteps?: number | null;`
 
   Since API\_MINOR 56: steps of each shadowed point/spot light's shadow march, 0..32 (null: `shadowSteps`).
+
+- `softDepth?: number | null;`
+
+  Since API\_MINOR 57 (`VOLUME_FIELD_FADE_MINOR`): see `VolumeEffect.softDepth`.
+
+- `nearFade?: readonly [number, number] | null;`
+
+  Since API\_MINOR 57 (`VOLUME_FIELD_FADE_MINOR`): see `VolumeEffect.nearFade`.
 
 - `maskGrid?: VolumeGrid | null;`
 
@@ -797,6 +805,14 @@ export class VolumeEffect extends Mesh { … }
 - `punctualShadowSteps: number | null;`
 
   Since API\_MINOR 56: steps of each shadowed point/spot light's shadow march, 0..32, scaled by Graphics as `shadowSteps` (0: no shadow march at all); null (default) `shadowSteps`'. RangeError at `update` otherwise.
+
+- `softDepth: number | null;`
+
+  Since API\_MINOR 57 (`VOLUME_FIELD_FADE_MINOR`): metres over which the box march's density (and heat) thins to nothing before the scene's depth along each view ray, `smoothstep(0, softDepth, sceneExit - t)` (`t` the step's distance from the eye): smoke ends soft where it meets the ground, a hull or a hedge, never in a hard cut. Null or 0 (default) none; it needs `depthAware`. RangeError at `update` for a negative or non-finite value.
+
+- `nearFade: readonly [number, number] | null;`
+
+  Since API\_MINOR 57 (`VOLUME_FIELD_FADE_MINOR`): `[from, to]` metres from the eye over which the box march's density (and heat) grows from nothing, `smoothstep(from, to, t)`: a cloud at the camera's height thins before the lens. Null (default) none. RangeError at `update` unless 0 &lt;= from &lt; to, both finite. Both fades are the view ray's alone (shadow and light rays, and frame lighting's froxels, are as before); an effect setting neither keeps its 1.56 program and uniforms, and one setting either holds a `viewFade` uniform.
 
 - `readonly baseColor: Color;`
 

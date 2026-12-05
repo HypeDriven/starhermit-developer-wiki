@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:storage`
 
-Engine **1.56.0** (host API 1.56), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.57.0** (host API 1.57), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:storage";
@@ -89,7 +89,7 @@ Makes \{@link localStorage\} the global `localStorage` (since API\_MINOR 37, `LO
 
 *interface*
 
-The game's own settings (difficulty, camera options), kept with the player's engine settings: on this device, and in the player's account when signed in (the platform's per-game settings, as `game.<key>`: keys match `[A-Za-z0-9._:-]{1,128}`, those past 123 characters stay on the device, within the platform's key and byte limits). The account is read once as the session starts; its values arrive through `onChange` for keys the game did not set since, and edits go up 800 ms after the last. Engine settings (audio, graphics, bindings) are the runtime's and not visible here.
+The game's own settings (difficulty, camera options), kept with the player's engine settings: on this device, and in the player's account when signed in (the platform's per-game settings, as `game.<key>`: keys match `[A-Za-z0-9._:-]{1,128}`, those past 123 characters stay on the device, within the platform's key and byte limits, of which the engine's own settings may take up to 32 keys and 64 KiB). The account is read once as the session starts; its values arrive through `onChange` for keys the game did not set since, and edits go up 800 ms after the last. Engine settings (audio, graphics, bindings) are the runtime's and not visible here.
 
 ```ts
 export interface GameSettings { … }

@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:engine`
 
-Engine **1.56.0** (host API 1.56), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.57.0** (host API 1.57), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:engine";
@@ -1610,6 +1610,70 @@ export const VOLUME_PROBE_HEAT_MINOR: number;
 ```
 
 56: a volume effect's `emissionProbeHeat` gives its emission probe's heat (older games' probes take the grid's mean heat).
+
+## Host API 1.57's minors (since API\_MINOR 57)
+
+Each is 57 for games declaring engine.minor=57 or later and undefined for older games: feature-detect through a namespace import.
+
+### VOLUME\_LAYER\_OCCLUSION\_MINOR
+
+*const*
+
+```ts
+export const VOLUME_LAYER_OCCLUSION_MINOR: number;
+```
+
+57: a `VolumeLayer`'s composite veils the screen-space light under it: ambient occlusion (`renderer.ao`) and screen-space reflections and global illumination, and `renderer.contactShadows`, apply where it composites by how much of the pixel it leaves showing (one minus its alpha), so an alpha-tested hedge under ground smoke no longer darkens or speckles the smoke at its shape. Older games' frames are unchanged.
+
+### VOLUME\_FIELD\_FADE\_MINOR
+
+*const*
+
+```ts
+export const VOLUME_FIELD_FADE_MINOR: number;
+```
+
+57: a `starhermit:volume` effect's view-ray fades for its box march, `softDepth` (metres over which the density thins to nothing before the scene's depth) and `nearFade` (`[from, to]` metres from the eye over which it grows from nothing). Effects setting neither draw as before.
+
+### VOLUME\_LAYER\_SPRITES\_MINOR
+
+*const*
+
+```ts
+export const VOLUME_LAYER_SPRITES_MINOR: number;
+```
+
+57: a member `VolumeLayer` (`new VolumeLayer(width, height)`, as `VolumeEffects.createLayer` makes it) dims the blended draws after its composite (sprites, points and transparent materials of a higher render order, or farther in the same one) by what its medium lets through up to their depth: untouched in front of its cover, one minus its alpha behind it, part of that inside it (an even medium between its nearest and farthest members, cut at the opaque scene). Its `veilTexture` holds the cover per pixel for custom programs; `veilsTransparent` false turns the dimming off. Older games' layers and frames are unchanged.
+
+### DISTORTION\_SCREEN\_LIGHT\_MINOR
+
+*const*
+
+```ts
+export const DISTORTION_SCREEN_LIGHT_MINOR: number;
+```
+
+57: a material that distorts what lies behind it (`distortion`: `DistortionMaterial`, GPU emitters' `distortion`, a game's ShaderMaterial) but is not a water surface (no `refractTransparents`) leaves the screen-space light under it alone: `renderer.ao`, `renderer.ssr`, `renderer.ssgi` and subsurface scattering apply to the scene it shows as they do around it, and it takes no reactive mask (temporal anti-aliasing and motion blur treat its pixels as that scene). Before it such a material covered them across its whole triangles, alpha 0 or not: a hard-edged, darker, blurred rectangle on the ground under a heat-haze quad. Water surfaces (`WaterMaterial`, or a game's water ShaderMaterial with `refractTransparents = true`) still cover them. Older games' frames are unchanged.
+
+### SCENE\_COLOR\_CAPABILITY\_MINOR
+
+*const*
+
+```ts
+export const SCENE_COLOR_CAPABILITY_MINOR: number;
+```
+
+57: `renderer.capabilities.sceneColor`, whether `renderer.sceneColor` holds the scene on this device and backend.
+
+### WEB\_PIPELINES\_HELD\_MINOR
+
+*const*
+
+```ts
+export const WEB_PIPELINES_HELD_MINOR: number;
+```
+
+57: in browsers more pipeline creation stays off the frame. With `engine.pipelines=async` a frame whose window pass waits on pipelines still being made (its post steps', its scene depth's, and on WebGL 2 its programs' links) is held, the canvas keeping the frame before, for up to 10 s in a row (2 s on WebGPU and 250 ms on WebGL 2 before; the pass then made the rest on the frame), and a 2D batch drawn on the canvas whose blend pipeline is still being made is left out until it is made. `renderer.compileAsync(scene, camera)` without a target links the window pass's post-step, scene-depth and variant programs on the WebGL 2 fallback too. Older games' frames are unchanged.
 
 ### Unsubscribe
 

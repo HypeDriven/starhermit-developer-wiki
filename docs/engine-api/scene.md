@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:scene`
 
-Engine **1.56.0** (host API 1.56), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.57.0** (host API 1.57), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:scene";
@@ -3422,6 +3422,15 @@ export class VolumeLayer extends Mesh { … }
 - `historyWeight: number;`
 - `readonly historyFrames: number;`
 - `readonly shaderError: string | null;`
+
+- `veilsTransparent: boolean;`
+
+  Since API\_MINOR 57 (`VOLUME_LAYER_SPRITES_MINOR`), a layer of materials': whether the blended draws after its composite (sprites, points and transparent materials of a higher render order, or farther in the same one) are dimmed by what its medium lets through up to each fragment's depth (default true; it needs `depthTest`). Draws with an environment map (their own or the scene's), and custom materials binding twelve textures, are left as they were. Undefined before 57.
+
+- `readonly veilTexture: Texture | null;`
+
+  Since API\_MINOR 57 (`VOLUME_LAYER_SPRITES_MINOR`), a layer of materials': its veil, drawn each frame it renders with `depthTest` (null for a batch layer): half floats at the layer's size, red the view depth (metres along the camera's forward axis) where its cover starts (its members' nearest surface), green where it ends (their farthest, or the opaque scene), blue where an even medium between them reaches half its cover (`1 - (1 - a)^k = a / 2`), alpha the cover `a`; zero where it covers nothing. A custom program may sample it at `screen_uv(f.coord)` to dim (or soften) itself in its own way; set `veilsTransparent` false then, or the engine dims it as well. Its target (8 bytes per pixel) is made on the first frame that dims with it or when this is first read (null while it does not fit among the game's render targets). Undefined before 57.
+
 - `constructor(batch: VolumeBatch, width: number, height: number);`
 
 - `constructor(width: number, height: number, options?: VolumeLayerOptions);`
@@ -3655,6 +3664,10 @@ export interface RendererCapabilities { … }
 - `readonly compressedFormats?: readonly string[];`
 
   Engine extension since API\_MINOR 40 (`COMPRESSED_TEXTURES_MINOR`; absent before): the block-compressed formats this device holds as their blocks, of `"BC1"`, `"BC3"`, `"BC4"`, `"BC5"` and `"BC7"`; textures of other formats are unpacked to RGBA8 as they load. Empty until the runtime knows the device (the first frame or two).
+
+- `readonly sceneColor?: boolean;`
+
+  Engine extension since API\_MINOR 57 (`SCENE_COLOR_CAPABILITY_MINOR`; absent before): whether `renderer.sceneColor` holds the scene here, so a game can pick a fallback for what reads it (`DistortionMaterial`, refraction, its own scene-colour shaders). True where the window's half-float post buffers render: Vulkan, Direct3D 12, Metal and WebGPU always, OpenGL ES and the WebGL 2 fallback where the device renders half- or full-float colour; false where it stays transparent black. No graphics level turns it off, but a frame past the effect budget may still draw without its post buffers (noted in Options). True until the runtime knows the device.
 
 ### SSRSettings
 
@@ -5311,7 +5324,7 @@ export abstract class Material { … }
 
 - `distortion: boolean;`
 
-  Since API\_MINOR 43 (`DISTORTION_MINOR`; absent before), ENGINE EXTENSION: the material distorts what lies behind it (default false). For a transparent material sampling `renderer.sceneColor`: when every object of a frame sampling it has `distortion`, the colour is copied before the first of them instead of before the first transparent object, so it holds the transparent objects drawn before them too (heat shimmer bending fire and smoke). Objects that sample it without `distortion` keep the older copy for all. See `DistortionMaterial`.
+  Since API\_MINOR 43 (`DISTORTION_MINOR`; absent before), ENGINE EXTENSION: the material distorts what lies behind it (default false). For a transparent material sampling `renderer.sceneColor`: when every object of a frame sampling it has `distortion`, the colour is copied before the first of them instead of before the first transparent object, so it holds the transparent objects drawn before them too (heat shimmer bending fire and smoke). Objects that sample it without `distortion` keep the older copy for all. See `DistortionMaterial`. Since API\_MINOR 57 (`DISTORTION_SCREEN_LIGHT_MINOR`) such a material leaves the screen-space light under it (ambient occlusion, reflections, global illumination) and the reactive mask alone unless it is a water surface (`refractTransparents` true); before it, it covered them across its whole triangles.
 
 - `depthFunc: DepthModes;`
 
