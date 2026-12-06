@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:engine`
 
-Engine **1.57.0** (host API 1.57), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.58.0** (host API 1.58), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:engine";
@@ -1674,6 +1674,120 @@ export const WEB_PIPELINES_HELD_MINOR: number;
 ```
 
 57: in browsers more pipeline creation stays off the frame. With `engine.pipelines=async` a frame whose window pass waits on pipelines still being made (its post steps', its scene depth's, and on WebGL 2 its programs' links) is held, the canvas keeping the frame before, for up to 10 s in a row (2 s on WebGPU and 250 ms on WebGL 2 before; the pass then made the rest on the frame), and a 2D batch drawn on the canvas whose blend pipeline is still being made is left out until it is made. `renderer.compileAsync(scene, camera)` without a target links the window pass's post-step, scene-depth and variant programs on the WebGL 2 fallback too. Older games' frames are unchanged.
+
+## Host API 1.58's minors (since API\_MINOR 58)
+
+Each is 58 for games declaring engine.minor=58 or later and undefined for older games: feature-detect through a namespace import.
+
+### RAIN\_SCATTER\_MINOR
+
+*const*
+
+```ts
+export const RAIN_SCATTER_MINOR: number;
+```
+
+58: `starhermit:weather`'s `Rain.brightness` (0 to 4, default 1) and `Rain.forwardScatter` (`{ g, strength }`, default `{ g: 0.75, strength: 0.6 }`, the sun's and moon's lobe as before), and the drops' forward lobe toward the first four punctual lights. Older games' rain is unchanged.
+
+### SKY\_SUN\_OVERRIDE\_MINOR
+
+*const*
+
+```ts
+export const SKY_SUN_OVERRIDE_MINOR: number;
+```
+
+58: `starhermit:sky`'s `SkyAtmosphere.sunOverride(direction | null)`: the sun at the game's own direction, apart from the place and date; null returns it to them.
+
+### SKY\_AERIAL\_FUNCTIONS\_MINOR
+
+*const*
+
+```ts
+export const SKY_AERIAL_FUNCTIONS_MINOR: number;
+```
+
+58: `starhermit:sky`'s `SkyAtmosphere.aerialFunctions` (`{ wgsl, uniforms }`), declaring `fn atmo_aerial(world: vec3f) -> vec4f` (in-scatter in rgb, transmittance in alpha) for a game's own fog hook.
+
+### EXPOSURE\_READBACK\_MINOR
+
+*const*
+
+```ts
+export const EXPOSURE_READBACK_MINOR: number;
+```
+
+58: `renderer.exposure.current`, the adapted automatic exposure read back one or two frames late (`{ ev100, scale }`, or null).
+
+### LENS\_FLARE\_MINOR
+
+*const*
+
+```ts
+export const LENS_FLARE_MINOR: number;
+```
+
+58: `renderer.lensFlare`, a pseudo lens flare from a low level of the bloom with a starburst and lens dirt.
+
+### BOKEH\_NEAR\_FIELD\_MINOR
+
+*const*
+
+```ts
+export const BOKEH_NEAR_FIELD_MINOR: number;
+```
+
+58: `renderer.bokeh.nearField`, the out-of-focus foreground blurred over a sharp subject behind it.
+
+### SHADOW\_ATLAS\_CASCADES\_MINOR
+
+*const*
+
+```ts
+export const SHADOW_ATLAS_CASCADES_MINOR: number;
+```
+
+58: spot lights' shadows beside a directional light's four cascades: the last shadow map becomes a 2 × 2 grid, the fourth cascade at half the map's side in one cell and up to three spots' maps in the others (before, the fourth cascade was left out while a spot cast). See `SpotLight`'s shadow atlas.
+
+### SHADOW\_PENUMBRA\_MINOR
+
+*const*
+
+```ts
+export const SHADOW_PENUMBRA_MINOR: number;
+```
+
+58: a directional light's `shadow.penumbra` (contact-hardening, PCSS, sun shadows). See `LightShadow.penumbra`.
+
+### VERTEX\_PREVIOUS\_MINOR
+
+*const*
+
+```ts
+export const VERTEX_PREVIOUS_MINOR: number;
+```
+
+58: a material's hooks may declare `fn vertex_previous(v: Vertex) -> vec3f`, the object-space position the vertex had the frame before (see the hooks' notes below): under temporal anti-aliasing, motion blur or an upscaler its velocity copies then draw with the material's own program, so motion done in the vertex hook (a rotor, a track, a crowd skinned in the hook) takes motion vectors, and a blended material declaring it a reactive mask. Without the function copies draw as before.
+
+### PREPASS\_SURFACE\_MINOR
+
+*const*
+
+```ts
+export const PREPASS_SURFACE_MINOR: number;
+```
+
+58: while `renderer.ssr` or `renderer.ssgi` run, the geometry prepass they read holds a hooked lit material's surface (its surface hook's normal, roughness and metalness, the material's maps under them) and the built-in materials' mapped normals, roughness and metalness, where it held the vertex normal and the material's factors: wetness or per-part metal written in a hook reaches the reflections.
+
+### SURFACE\_SUBSURFACE\_MINOR
+
+*const*
+
+```ts
+export const SURFACE_SUBSURFACE_MINOR: number;
+```
+
+58: a lit material's `Surface.subsurface` (1 before the surface hook) multiplies its subsurface weight per pixel: where a hook writes 0 the pixel takes no subsurface scattering (the screen pass skips it), so only skin scatters on a figure whose cloth shares its material.
 
 ### Unsubscribe
 

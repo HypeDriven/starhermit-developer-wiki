@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:sky`
 
-Engine **1.57.0** (host API 1.57), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.58.0** (host API 1.58), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:sky";
@@ -409,7 +409,15 @@ export class SkyAtmosphere extends Mesh { … }
   Changes the air (missing fields keep theirs); the tables are made again.
 
 - `setTime(day: number, hours: number, year?: number | null): this;`
+
 - `sunDirection(target?: Vector3): Vector3;`
+
+  The direction toward the sun now (unstepped); since API\_MINOR 58 the override's while `sunOverride` holds one.
+
+- `sunOverride(direction: Vector3 | null): this;`
+
+  Since API\_MINOR 58 (`SKY_SUN_OVERRIDE_MINOR`): puts the sun (its disc and glow, the sky-view and aerial tables, the environment, `positions.sun`, `sunDirection` and the light the sky drives) toward `direction` (any length above 0, a copy kept), apart from the place and date, whose moon and stars stay; null gives the sun back to the place and date. The sky moves at once; call it again whenever the game's sun moves. A zero direction is a RangeError, a missing or non-finite one a TypeError. Undefined before.
+
 - `moonDirection(target?: Vector3): Vector3;`
 - `moonPhase(): MoonPhase;`
 - `addLayer(layer: SkyLayer): this;`
@@ -426,6 +434,22 @@ export class SkyAtmosphere extends Mesh { … }
 - `readonly aerialPerspective: MaterialHooks;`
 
   The aerial perspective as material hooks (a fog hook), one object kept up to date by `update`.
+
+- `readonly aerialFunctions: { readonly wgsl: string; readonly uniforms: Record<string, ShaderUniform> };`
+
+  Since API\_MINOR 58 (`SKY_AERIAL_FUNCTIONS_MINOR`): the aerial perspective as functions for a game's own fog hook (one frozen object). `wgsl` declares `fn atmo_aerial(world: vec3f) -> vec4f`: at a world point, the air's in-scatter in rgb (in the colour space the fog mixes in, as `Fog.color`, times its amount) and the transmittance in alpha, read from the sky's aerial table as `aerialPerspective` reads it, so a surface's colour becomes `colour × a + rgb`; with the helpers it calls (`atmo_aerial_*`, which the material's other parts may not declare). `uniforms` are `aerialPerspective`'s (`skyAerial`, `skyAerialMode`, `skyAerialSun`, kept up to date by `update`), to join to the hooks' uniforms. In a fog hook:
+
+  ```text
+  fn fog(f: Fog) -> Fog {
+    var r = f;
+    let air = atmo_aerial(f.world);
+    r.amount = 1.0 - air.a;
+    r.color = air.rgb / max(r.amount, 1.0e-4);
+    return r;
+  }
+  ```
+
+  draws as `aerialPerspective` does (blend the game's own fog in between). Reading it draws the aerial table each frame, as `aerialPerspective` does. Undefined before.
 
 - `applyAerialPerspective(root: Object3D): number;`
 

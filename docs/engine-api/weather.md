@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:weather`
 
-Engine **1.57.0** (host API 1.57), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.58.0** (host API 1.58), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:weather";
@@ -490,6 +490,14 @@ export class Rain { … }
 - `ground: number;`
 
   Where drops splash where nothing was drawn (sea level; default -Infinity: none).
+
+- `brightness: number;`
+
+  Since API\_MINOR 58 (`RAIN_SCATTER_MINOR`): how bright the drops' light is, 0 to 4 (default 1); how much they cover stays. Out of range a RangeError. Undefined before.
+
+- `forwardScatter: { g?: number; strength?: number };`
+
+  Since API\_MINOR 58 (`RAIN_SCATTER_MINOR`): the drops' Henyey-Greenstein lobe, brighter looking toward a light (the cinematographer's backlit rain): toward the sun or moon (the sky's light) and the first four punctual lights after the main light (point, spot and other directional lights, in the scene's order, as `punctual_light()` gives them at the drop: unshadowed), read at each drop's head in the rain's vertex hook, never per pixel. `g` -0.99 to 0.99 (default 0.75) and `strength` 0 to 8 (default 0.6; 0 turns the lobe off, lights and all). Read, a frozen copy; set, either field (the other kept). The defaults are the sun's lobe as before (a game at 1.57 has no punctual lobe). Undefined before.
 
 - `readonly coverTarget: WebGLRenderTarget | null;`
 

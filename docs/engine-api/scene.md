@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:scene`
 
-Engine **1.57.0** (host API 1.57), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.58.0** (host API 1.58), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:scene";
@@ -2543,6 +2543,56 @@ export interface BokehSettings { … }
   Autofocus (an engine extension): true, its settings, or false (the default). The focus eases toward the nearest view depth among 13 taps of the scene's depth in a disc of `radius` (0..0.5 of the image's height, default 0.02) around `x`, `y` (0..1 from the image's top left, default the centre), clamped to `near`..`far` (default 0.1..1000), in log space with a time constant of `smoothing` seconds (0..60, default 1/3; 0 jumps), as a lens motor does. Assigning `renderer.bokeh` a new object starts it afresh (it jumps). The focus is kept on the GPU.
 
   Since API\_MINOR 51 (`AUTOFOCUS_HINT_MINOR`; ignored before) the game may name its subject: `distance` (a view depth, as `focus`; above 0) or `target` (a world point, a Vector3 or \{x, y, z\}, its view depth taken each frame, so a moving fish stays in focus), not both (a TypeError). The focus then eases toward it with the same smoothing, clamped to `near`..`far`, in place of the probe's nearest depth; a target behind the camera, or no hint, leaves it to the probe.
+
+- `nearField?: boolean;`
+
+  Since API\_MINOR 58 (`BOKEH_NEAR_FIELD_MINOR`; ignored before): default false. True gathers the near field (what lies in front of the focus) apart, after Jimenez 2014: the largest near circle over tiles of the image and their neighbours, a half-resolution gather of the near field with its coverage, and a far gather of the taps at or behind the focus with the near field laid over it, so a blurred foreground edge spreads over a sharp subject behind it (the single gather keeps it hard). Its images count against the effect budget, which leaves it out (the single gather standing in) before ambient occlusion.
+
+### LensFlareSettings
+
+*interface*
+
+`renderer.lensFlare`'s value (since API\_MINOR 58, `LENS_FLARE_MINOR`): a pseudo lens flare after John Chapman's, read from a low, blurred level of the bloom (whichever model; without bloom a chain of its own), so small lights do not flicker. It is added with the bloom before tone mapping (and automatic exposure), and both are multiplied by one plus the lens dirt. It needs half-float color (left out with a note otherwise), and its images count against the effect budget, which leaves it out before ambient occlusion.
+
+```ts
+export interface LensFlareSettings { … }
+```
+
+- `threshold?: number;`
+
+  Linear light taken off the source before the ghosts (0..65504, default 1). The source is a low, blurred level of the bloom, where a small light's peak is far below its own brightness (with bloom on, values well under 1 suit lights a few times brighter than white).
+
+- `intensity?: number;`
+
+  default 1, 0..65504.
+
+- `ghosts?: number;`
+
+  Ghosts mirrored through the image's centre, 1..8 (default 4).
+
+- `ghostDispersal?: number;`
+
+  The share of the way to the centre between ghosts, 0..1 (default 0.35).
+
+- `halo?: { radius?: number; thickness?: number } | null;`
+
+  A ring of the light at the centre: `radius` and `thickness`, each 0..1 of the image's height (defaults 0.45 and 0.1); null or absent none.
+
+- `chromatic?: number;`
+
+  Chromatic fringes, 0..1 (default 0.5).
+
+- `starburst?: { blades?: number; intensity?: number; rotation?: number } | null;`
+
+  Rays about the centre: `blades` (0..16, default 6), `intensity` (0..1, default 0.5) and `rotation` (radians, default 0), turning with the camera; null or absent none.
+
+- `dirt?: Texture | null;`
+
+  Lens dirt laid over the image as Unity URP's (covering it, centred, its aspect kept), multiplying the bloom and the flare by one plus it times `dirtIntensity`; null or absent none.
+
+- `dirtIntensity?: number;`
+
+  default 1, 0..65504.
 
 ### LensSettings
 
@@ -5411,7 +5461,12 @@ struct Surface { base_color: vec4f, emissive: vec3f, metalness: f32,
   uv: vec2f, color: vec4f, v0..v3: vec4f, front: bool }
   (A MeshPhysicalMaterial's since API_MINOR 44 also has iridescence,
   iridescence_thickness (nm), transmission and thickness: f32, its
-  settings times its maps, which the hook may change.)
+  settings times its maps, which the hook may change. Since
+  API_MINOR 58, SURFACE_SUBSURFACE_MINOR, every lit material's has
+  subsurface: f32 last, 1 before the hook: a multiplier (0..1) on a
+  MeshPhysicalMaterial's subsurface weight at the pixel; 0 leaves it
+  out of subsurface scattering, the screen pass's gather included.
+  Materials without subsurface ignore it.)
   base_color linear after the map, color, opacity and vertex colors;
   emissive linear after its intensity and map; normal in world space
   after the normal map; occlusion 0..1 (1 none). The rest describe the
@@ -5531,7 +5586,58 @@ fn frame_delta() -> f32            seconds since the frame before
                                    in them, as with any vertex hook.
                                    A caster marked static keeps its
                                    cached shadow (its hook's time is
-                                   not watched, as uniforms are not)
+                                   not watched, as uniforms are not).
+                                   Since API_MINOR 58 a hook declaring
+                                   vertex_previous puts its motion in
+                                   them (below).
+```
+
+The frame before, since API\_MINOR 58 (`VERTEX_PREVIOUS_MINOR`; older games' programs never call it):
+
+```text
+fn vertex_previous(v: Vertex) -> vec3f  (the game's, optional)
+                                   where the vertex hook would have
+                                   put `v` the frame before, in
+                                   object space as Vertex.position.
+                                   `v` is what the vertex hook takes,
+                                   its position in the previous skin
+                                   pose; while it runs frame_time()
+                                   is the frame before's (less
+                                   frame_delta()), view_projection()
+                                   the previous view projection and
+                                   model_matrix() the instance's
+                                   previous placement, so a hook
+                                   animated by frame_time() can
+                                   return vertex(v).position (one
+                                   reading a time uniform takes
+                                   `uniform - frame_delta()`). Only
+                                   the velocity copies (temporal
+                                   anti-aliasing, motion blur,
+                                   upscalers, scene velocity) run
+                                   it: they then draw with the
+                                   material's own program (two more
+                                   stages, made only for programs
+                                   declaring it), each vertex now
+                                   through the vertex hook and the
+                                   frame before at this position
+                                   through the instance's previous
+                                   placement; a blended material
+                                   takes a reactive mask from its
+                                   surface's alpha. A hook that
+                                   places v.clip itself is reprojected
+                                   from the position given. Where the
+                                   game's code reads Vertex.instance,
+                                   instance1 or instance2 the copies
+                                   keep those slots and the
+                                   instances' own previous placement
+                                   is left out (model_matrix() is
+                                   the current one): fold the
+                                   instance's motion into the
+                                   returned position there. On an
+                                   InstancedSkinnedMesh with baked
+                                   animations instance_color's rgb
+                                   reads white in the copies. It may
+                                   not read the shadow maps.
 ```
 
 The lights, since API\_MINOR 43 (`HOOK_ACCESS_MINOR`; older games' programs neither have nor reserve these names):
@@ -9503,6 +9609,8 @@ Since API\_MINOR 43 (games declaring `engine.minor=43` or later) point and spot 
 
 Spot lights' shadows (`castShadow`, `shadow.mapSize` and the rest of `SpotLightShadow`, as in three.js) go to a shadow atlas, as URP's additional-lights shadow atlas: up to 8 spots a frame, each map 64 to 1024 texels a side (`mapSize` clamped), side by side in one of the four shadow maps (a grid of cells as wide as the largest map: 1, 2×2 or 3×3). The atlas takes the map after the directional lights' (with three cascades, the fourth); point lights' maps come after it. When more spots cast than fit, 8 win: those whose reach (the cone's range) meets the camera's view, then the nearest the camera, then scene order; the others light unshadowed. `shadow.autoUpdate` false and `needsUpdate` work as in three.js: a kept spot keeps the view its map was drawn with until `needsUpdate`, and while every spot in the atlas is kept and nothing changed the whole atlas is kept (not drawn). When any spot draws (autoUpdate true, needsUpdate, a spot joining or leaving the atlas, or one moving to another cell), the whole atlas is drawn again, each kept spot from its kept view: the same map as three.js keeps unless that spot's casters moved meanwhile (three.js would still show them where they were). Lookups are three.js's PCF or basic (`receiverPlane` takes PCF). Older games' spot lights take one of the four maps each, as before.
 
+Since API\_MINOR 58 (`SHADOW_ATLAS_CASCADES_MINOR`) spots cast beside a directional light's four cascades: where the four maps are taken and the last is a cascade, it becomes a 2 × 2 grid, the cascade drawn in one cell at half the map's side (`mapSize` at least 128) and up to three spots in the others (each at most a cell's side; the three in view, then nearest, win). That cascade draws its casters every frame while it shares (`cascades.cached` waits until the spots stop casting, then draws its cache anew), the spots' maps too (`autoUpdate` false keeps their views but not the map), and the grid takes no more of the effect budget than the cascade's map alone. A game's post program reading the main light's shadow reads the cascade before it. Before 1.58 the fourth cascade is left out while a spot casts.
+
 ### Light
 
 *class*
@@ -9631,6 +9739,10 @@ export interface LightShadow { … }
 - `receiverPlane?: boolean;`
 
   ENGINE EXTENSION, not three.js (since API\_MINOR 33; three.js r185 has no receiver-plane bias): a directional or spot light's receiver-plane filter, false (the default) for the filter `renderer.shadowMap.type` gives (three.js's, which shadows a sloped surface at a near-zero `bias`). With true the map is filtered over nine lookups on a square grid `radius` texels apart (one at radius 0), each blending the four texels around it as a linear filter does but comparing each texel at the receiver's plane extended to that texel's centre (its slope from the screen derivatives of the world position), less half a texel's change of that plane on each axis; taps and texels past the map's edge are lit, as is all outside the shadow camera's volume. A sloped surface no longer shadows itself while a true occluder still shadows it fully, so `bias` need only cover depth precision and curvature. `bias`, `normalBias`, `intensity` and cascades apply as before; `renderer.shadowMap.type` does not. It costs 36 depth comparisons a lookup (4 at radius 0; three.js's PCF: five filtered). Other values are a TypeError, as is setting it true before API\_MINOR 33, as the scene syncs. See spec rendering-and-quality.html#receiver-plane.
+
+- `penumbra?: { angle: number; samples?: number; maxRadius?: number } | null;`
+
+  ENGINE EXTENSION, not three.js (since API\_MINOR 58, `SHADOW_PENUMBRA_MINOR`; null, the default, for none): a directional light's contact-hardening shadow (PCSS), sharp where a caster meets the ground and softening with the distance from caster to receiver, as the sun's do. `angle` is the light's angular diameter in degrees (the sun's and the moon's about 0.53; above 0, at most 45). Each lookup first searches a disk `maxRadius` world units wide (default 1) for the casters between the point and the light, taking their mean distance from it along the light, then filters a disk of `tan(angle) / 2` times that distance (so the penumbra is `tan(angle)` times it across), at least `radius` texels and at most `maxRadius`: world units converted to each cascade's texels, so the penumbra matches across their seams. `samples` (1 to 32, default 16) is the taps of the search and of the filter each; the graphics level holds it to its own (4 at quantum, 8 molecular, 12 terrestrial, 24 galactic, 32 cosmic and above), so its cost is two to six times `PCFShadowMap`'s. It takes the place of `receiverPlane` and `renderer.shadowMap.type`; `bias`, `normalBias`, `intensity`, cascades and `radius` (its least width) apply. Spot and point lights ignore it. Other values are a TypeError (not an object) or a RangeError, as the scene syncs; before API\_MINOR 58 it is not read.
 
 ### DirectionalLight
 
@@ -10403,9 +10515,26 @@ Render targets (since API\_MINOR 8). The scene draws itself every frame; `render
 
   Since API\_MINOR 40 (`SCREEN_EFFECTS_MINOR`; undefined before): screen-space global illumination, or null (the default). The engine's (three.js's `SSGINode` names its settings): a probe at the centre of each 16 × 16 pixel tile traces sixteen rays over its hemisphere through the depth pyramid into the last frame's light, projected to L1 spherical harmonics, blended with like neighbours, interpolated per pixel along its normal, weighted by the ambient occlusion and accumulated over frames; the light found is added by each pixel's own color (an albedo the post buffers keep none of) less metalness. Misses keep the scene's own ambient and environment light. `giIntensity` (0..16, default 1), `radius` (how far rays reach, view units, default 5), `thickness` (view units, default 0.5), `stepCount` (1..128, default 24), `aoIntensity` (the ambient occlusion's share, 0..1, default 1) and `useTemporalFiltering` (default true). It runs at the High and Ultra quality tiers' levels only, needs half-float color (off otherwise, noted in Options) and is the first effect left out over the effect budget.
 
-- `readonly exposure: { auto: AutoExposureSettings | null; hold: boolean };`
+- ```ts
+  readonly exposure: {
+      auto: AutoExposureSettings | null;
+      hold: boolean;
+      /** Since API_MINOR 58 (`EXPOSURE_READBACK_MINOR`; undefined before):
+       * the adapted exposure the window's frames applied, read back one or
+       * two frames late without waiting for the GPU: `ev100` (the eased
+       * average's EV100, as `minEv`/`maxEv`) and `scale` (the factor the
+       * light was scaled by before tone mapping, `toneMappingExposure`
+       * aside: 2^compensation × 0.18 / the average). Null while `auto` is
+       * off, no post buffers run, or before the first copy comes back. */
+      readonly current?: { ev100: number; scale: number } | null;
+    };
+  ```
 
   Since API\_MINOR 40 (`SCREEN_EFFECTS_MINOR`; undefined before): exposure settings. `auto` (null by default) meters each frame's log luminance (weighted toward the centre) and brings its average to middle grey before tone mapping (with `toneMappingExposure` on top), easing toward it at `speed` (per second toward brighter, default 2) and `speedDown` (toward darker, default 0.46 × speed) within `minEv..maxEv` (EV100 of the average, −17..15, defaults −4 and 15), times 2^`compensation` (EV, default 0). With `night` (\{ minEv, maxEv \}) the limits move toward the night's as `daylight` falls (a number 0..1, or an object with a `daylight`, such as starhermit:sky's `SkyAtmosphere`, read each frame), so night stays dark. `hold` (default false) keeps the exposure as it is and leaves the frame unmetered, for a lightning flash. Where half floats do not render it meters and scales the tone-mapped image (within 1/8..8; noted in Options).
+
+- `lensFlare?: LensFlareSettings | null;`
+
+  Since API\_MINOR 58 (`LENS_FLARE_MINOR`; undefined before): the lens flare, or null (the default).
 
 - `sharpen: number;`
 

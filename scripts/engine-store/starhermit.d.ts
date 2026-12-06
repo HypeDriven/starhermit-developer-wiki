@@ -1136,6 +1136,64 @@ declare module "starhermit:engine" {
    * WebGL 2 fallback too. Older games' frames are unchanged. */
   export const WEB_PIPELINES_HELD_MINOR: number;
 
+  // -- Host API 1.58's minors (since API_MINOR 58) ----------------------------
+  // Each is 58 for games declaring engine.minor=58 or later and undefined
+  // for older games: feature-detect through a namespace import.
+  /** 58: `starhermit:weather`'s `Rain.brightness` (0 to 4, default 1) and
+   * `Rain.forwardScatter` (`{ g, strength }`, default `{ g: 0.75,
+   * strength: 0.6 }`, the sun's and moon's lobe as before), and the drops'
+   * forward lobe toward the first four punctual lights. Older games' rain
+   * is unchanged. */
+  export const RAIN_SCATTER_MINOR: number;
+  /** 58: `starhermit:sky`'s `SkyAtmosphere.sunOverride(direction | null)`:
+   * the sun at the game's own direction, apart from the place and date;
+   * null returns it to them. */
+  export const SKY_SUN_OVERRIDE_MINOR: number;
+  /** 58: `starhermit:sky`'s `SkyAtmosphere.aerialFunctions` (`{ wgsl,
+   * uniforms }`), declaring `fn atmo_aerial(world: vec3f) -> vec4f`
+   * (in-scatter in rgb, transmittance in alpha) for a game's own fog
+   * hook. */
+  export const SKY_AERIAL_FUNCTIONS_MINOR: number;
+  /** 58: `renderer.exposure.current`, the adapted automatic exposure read
+   * back one or two frames late (`{ ev100, scale }`, or null). */
+  export const EXPOSURE_READBACK_MINOR: number;
+  /** 58: `renderer.lensFlare`, a pseudo lens flare from a low level of the
+   * bloom with a starburst and lens dirt. */
+  export const LENS_FLARE_MINOR: number;
+  /** 58: `renderer.bokeh.nearField`, the out-of-focus foreground blurred
+   * over a sharp subject behind it. */
+  export const BOKEH_NEAR_FIELD_MINOR: number;
+  /** 58: spot lights' shadows beside a directional light's four cascades:
+   * the last shadow map becomes a 2 × 2 grid, the fourth cascade at half
+   * the map's side in one cell and up to three spots' maps in the others
+   * (before, the fourth cascade was left out while a spot cast). See
+   * `SpotLight`'s shadow atlas. */
+  export const SHADOW_ATLAS_CASCADES_MINOR: number;
+  /** 58: a directional light's `shadow.penumbra` (contact-hardening,
+   * PCSS, sun shadows). See `LightShadow.penumbra`. */
+  export const SHADOW_PENUMBRA_MINOR: number;
+  /** 58: a material's hooks may declare `fn vertex_previous(v: Vertex) ->
+   * vec3f`, the object-space position the vertex had the frame before
+   * (see the hooks' notes below): under temporal anti-aliasing, motion blur
+   * or an upscaler its velocity copies then draw with the material's own
+   * program, so motion done in the vertex hook (a rotor, a track, a crowd
+   * skinned in the hook) takes motion vectors, and a blended material
+   * declaring it a reactive mask. Without the function copies draw as
+   * before. */
+  export const VERTEX_PREVIOUS_MINOR: number;
+  /** 58: while `renderer.ssr` or `renderer.ssgi` run, the geometry prepass
+   * they read holds a hooked lit material's surface (its surface hook's
+   * normal, roughness and metalness, the material's maps under them) and
+   * the built-in materials' mapped normals, roughness and metalness, where
+   * it held the vertex normal and the material's factors: wetness or
+   * per-part metal written in a hook reaches the reflections. */
+  export const PREPASS_SURFACE_MINOR: number;
+  /** 58: a lit material's `Surface.subsurface` (1 before the surface hook)
+   * multiplies its subsurface weight per pixel: where a hook writes 0 the
+   * pixel takes no subsurface scattering (the screen pass skips it), so
+   * only skin scatters on a figure whose cloth shares its material. */
+  export const SURFACE_SUBSURFACE_MINOR: number;
+
   /** Removes the callback or listener it was returned for. */
   export type Unsubscribe = () => void;
   /** An sRGB color; see the conventions at the top of this file. */
@@ -5386,6 +5444,55 @@ declare module "starhermit:scene" {
      * clamped to `near`..`far`, in place of the probe's nearest depth; a
      * target behind the camera, or no hint, leaves it to the probe. */
     autofocus?: boolean | { x?: number; y?: number; radius?: number; smoothing?: number; near?: number; far?: number; distance?: number; target?: Vector3 | { x: number; y: number; z: number } | null };
+    /** Since API_MINOR 58 (`BOKEH_NEAR_FIELD_MINOR`; ignored before):
+     * default false. True gathers the near field (what lies in front of
+     * the focus) apart, after Jimenez 2014: the largest near circle over
+     * tiles of the image and their neighbours, a half-resolution gather of
+     * the near field with its coverage, and a far gather of the taps at or
+     * behind the focus with the near field laid over it, so a blurred
+     * foreground edge spreads over a sharp subject behind it (the single
+     * gather keeps it hard). Its images count against the effect budget,
+     * which leaves it out (the single gather standing in) before ambient
+     * occlusion. */
+    nearField?: boolean;
+  }
+  /** `renderer.lensFlare`'s value (since API_MINOR 58, `LENS_FLARE_MINOR`):
+   * a pseudo lens flare after John Chapman's, read from a low, blurred
+   * level of the bloom (whichever model; without bloom a chain of its
+   * own), so small lights do not flicker. It is added with the bloom
+   * before tone mapping (and automatic exposure), and both are multiplied
+   * by one plus the lens dirt. It needs half-float color (left out with a
+   * note otherwise), and its images count against the effect budget, which
+   * leaves it out before ambient occlusion. */
+  export interface LensFlareSettings {
+    /** Linear light taken off the source before the ghosts (0..65504,
+     * default 1). The source is a low, blurred level of the bloom, where a
+     * small light's peak is far below its own brightness (with bloom on,
+     * values well under 1 suit lights a few times brighter than white). */
+    threshold?: number;
+    /** default 1, 0..65504. */
+    intensity?: number;
+    /** Ghosts mirrored through the image's centre, 1..8 (default 4). */
+    ghosts?: number;
+    /** The share of the way to the centre between ghosts, 0..1 (default
+     * 0.35). */
+    ghostDispersal?: number;
+    /** A ring of the light at the centre: `radius` and `thickness`, each
+     * 0..1 of the image's height (defaults 0.45 and 0.1); null or absent
+     * none. */
+    halo?: { radius?: number; thickness?: number } | null;
+    /** Chromatic fringes, 0..1 (default 0.5). */
+    chromatic?: number;
+    /** Rays about the centre: `blades` (0..16, default 6), `intensity`
+     * (0..1, default 0.5) and `rotation` (radians, default 0), turning with
+     * the camera; null or absent none. */
+    starburst?: { blades?: number; intensity?: number; rotation?: number } | null;
+    /** Lens dirt laid over the image as Unity URP's (covering it, centred,
+     * its aspect kept), multiplying the bloom and the flare by one plus it
+     * times `dirtIntensity`; null or absent none. */
+    dirt?: Texture | null;
+    /** default 1, 0..65504. */
+    dirtIntensity?: number;
   }
   /** `renderer.lens`'s value (since API_MINOR 44, `LENS_EFFECTS_MINOR`).
    * With `r` a point's distance from the image's centre in units of its
@@ -8064,7 +8171,12 @@ declare module "starhermit:scene" {
   //     uv: vec2f, color: vec4f, v0..v3: vec4f, front: bool }
   //     (A MeshPhysicalMaterial's since API_MINOR 44 also has iridescence,
   //     iridescence_thickness (nm), transmission and thickness: f32, its
-  //     settings times its maps, which the hook may change.)
+  //     settings times its maps, which the hook may change. Since
+  //     API_MINOR 58, SURFACE_SUBSURFACE_MINOR, every lit material's has
+  //     subsurface: f32 last, 1 before the hook: a multiplier (0..1) on a
+  //     MeshPhysicalMaterial's subsurface weight at the pixel; 0 leaves it
+  //     out of subsurface scattering, the screen pass's gather included.
+  //     Materials without subsurface ignore it.)
   //     base_color linear after the map, color, opacity and vertex colors;
   //     emissive linear after its intensity and map; normal in world space
   //     after the normal map; occlusion 0..1 (1 none). The rest describe the
@@ -8182,7 +8294,55 @@ declare module "starhermit:scene" {
   //                                      in them, as with any vertex hook.
   //                                      A caster marked static keeps its
   //                                      cached shadow (its hook's time is
-  //                                      not watched, as uniforms are not)
+  //                                      not watched, as uniforms are not).
+  //                                      Since API_MINOR 58 a hook declaring
+  //                                      vertex_previous puts its motion in
+  //                                      them (below).
+  // The frame before, since API_MINOR 58 (`VERTEX_PREVIOUS_MINOR`; older
+  // games' programs never call it):
+  //   fn vertex_previous(v: Vertex) -> vec3f  (the game's, optional)
+  //                                      where the vertex hook would have
+  //                                      put `v` the frame before, in
+  //                                      object space as Vertex.position.
+  //                                      `v` is what the vertex hook takes,
+  //                                      its position in the previous skin
+  //                                      pose; while it runs frame_time()
+  //                                      is the frame before's (less
+  //                                      frame_delta()), view_projection()
+  //                                      the previous view projection and
+  //                                      model_matrix() the instance's
+  //                                      previous placement, so a hook
+  //                                      animated by frame_time() can
+  //                                      return vertex(v).position (one
+  //                                      reading a time uniform takes
+  //                                      `uniform - frame_delta()`). Only
+  //                                      the velocity copies (temporal
+  //                                      anti-aliasing, motion blur,
+  //                                      upscalers, scene velocity) run
+  //                                      it: they then draw with the
+  //                                      material's own program (two more
+  //                                      stages, made only for programs
+  //                                      declaring it), each vertex now
+  //                                      through the vertex hook and the
+  //                                      frame before at this position
+  //                                      through the instance's previous
+  //                                      placement; a blended material
+  //                                      takes a reactive mask from its
+  //                                      surface's alpha. A hook that
+  //                                      places v.clip itself is reprojected
+  //                                      from the position given. Where the
+  //                                      game's code reads Vertex.instance,
+  //                                      instance1 or instance2 the copies
+  //                                      keep those slots and the
+  //                                      instances' own previous placement
+  //                                      is left out (model_matrix() is
+  //                                      the current one): fold the
+  //                                      instance's motion into the
+  //                                      returned position there. On an
+  //                                      InstancedSkinnedMesh with baked
+  //                                      animations instance_color's rgb
+  //                                      reads white in the copies. It may
+  //                                      not read the shadow maps.
   // The lights, since API_MINOR 43 (`HOOK_ACCESS_MINOR`; older games'
   // programs neither have nor reserve these names):
   //   struct PunctualLight { direction: vec3f, radiance: vec3f }
@@ -11601,6 +11761,19 @@ declare module "starhermit:scene" {
   // would still show them where they were). Lookups are three.js's PCF or
   // basic (`receiverPlane` takes PCF). Older games' spot lights take one
   // of the four maps each, as before.
+  //
+  // Since API_MINOR 58 (`SHADOW_ATLAS_CASCADES_MINOR`) spots cast beside a
+  // directional light's four cascades: where the four maps are taken and
+  // the last is a cascade, it becomes a 2 × 2 grid, the cascade drawn in
+  // one cell at half the map's side (`mapSize` at least 128) and up to
+  // three spots in the others (each at most a cell's side; the three in
+  // view, then nearest, win). That cascade draws its casters every frame
+  // while it shares (`cascades.cached` waits until the spots stop
+  // casting, then draws its cache anew), the spots' maps too (`autoUpdate`
+  // false keeps their views but not the map), and the grid takes no more
+  // of the effect budget than the cascade's map alone. A game's post
+  // program reading the main light's shadow reads the cascade before it.
+  // Before 1.58 the fourth cascade is left out while a spot casts.
   export abstract class Light extends Object3D {
     color: Color;
     intensity: number;
@@ -11771,6 +11944,28 @@ declare module "starhermit:scene" {
      * is setting it true before API_MINOR 33, as the scene syncs. See
      * spec rendering-and-quality.html#receiver-plane. */
     receiverPlane?: boolean;
+    /** ENGINE EXTENSION, not three.js (since API_MINOR 58,
+     * `SHADOW_PENUMBRA_MINOR`; null, the default, for none): a directional
+     * light's contact-hardening shadow (PCSS), sharp where a caster meets
+     * the ground and softening with the distance from caster to receiver,
+     * as the sun's do. `angle` is the light's angular diameter in degrees
+     * (the sun's and the moon's about 0.53; above 0, at most 45). Each
+     * lookup first searches a disk `maxRadius` world units wide (default 1)
+     * for the casters between the point and the light, taking their mean
+     * distance from it along the light, then filters a disk of `tan(angle)
+     * / 2` times that distance (so the penumbra is `tan(angle)` times it
+     * across), at least `radius` texels and at most `maxRadius`: world
+     * units converted to each cascade's texels, so the penumbra matches
+     * across their seams. `samples` (1 to 32, default 16) is the taps of
+     * the search and of the filter each; the graphics level holds it to
+     * its own (4 at quantum, 8 molecular, 12 terrestrial, 24 galactic, 32
+     * cosmic and above), so its cost is two to six times `PCFShadowMap`'s.
+     * It takes the place of `receiverPlane` and `renderer.shadowMap.type`;
+     * `bias`, `normalBias`, `intensity`, cascades and `radius` (its least
+     * width) apply. Spot and point lights ignore it. Other values are a
+     * TypeError (not an object) or a RangeError, as the scene syncs;
+     * before API_MINOR 58 it is not read. */
+    penumbra?: { angle: number; samples?: number; maxRadius?: number } | null;
   }
   /** Light from `position` toward `target`'s position (three.js); both may
    * be anywhere in the graph. */
@@ -12772,7 +12967,21 @@ declare module "starhermit:scene" {
      * the frame unmetered, for a lightning flash. Where half floats do not
      * render it meters and scales the tone-mapped image (within 1/8..8;
      * noted in Options). */
-    readonly exposure: { auto: AutoExposureSettings | null; hold: boolean };
+    readonly exposure: {
+      auto: AutoExposureSettings | null;
+      hold: boolean;
+      /** Since API_MINOR 58 (`EXPOSURE_READBACK_MINOR`; undefined before):
+       * the adapted exposure the window's frames applied, read back one or
+       * two frames late without waiting for the GPU: `ev100` (the eased
+       * average's EV100, as `minEv`/`maxEv`) and `scale` (the factor the
+       * light was scaled by before tone mapping, `toneMappingExposure`
+       * aside: 2^compensation × 0.18 / the average). Null while `auto` is
+       * off, no post buffers run, or before the first copy comes back. */
+      readonly current?: { ev100: number; scale: number } | null;
+    };
+    /** Since API_MINOR 58 (`LENS_FLARE_MINOR`; undefined before): the lens
+     * flare, or null (the default). */
+    lensFlare?: LensFlareSettings | null;
     /** Since API_MINOR 40 (`SCREEN_EFFECTS_MINOR`; undefined before):
      * contrast-adaptive sharpening of the shown image (0..1, default 0:
      * none), after the output and any anti-aliasing, clamped to each
@@ -14166,7 +14375,18 @@ declare module "starhermit:sky" {
     /** Changes the air (missing fields keep theirs); the tables are made again. */
     setAtmosphere(parameters: SkyAtmosphereParameters): this;
     setTime(day: number, hours: number, year?: number | null): this;
+    /** The direction toward the sun now (unstepped); since API_MINOR 58
+     * the override's while `sunOverride` holds one. */
     sunDirection(target?: Vector3): Vector3;
+    /** Since API_MINOR 58 (`SKY_SUN_OVERRIDE_MINOR`): puts the sun (its
+     * disc and glow, the sky-view and aerial tables, the environment,
+     * `positions.sun`, `sunDirection` and the light the sky drives) toward
+     * `direction` (any length above 0, a copy kept), apart from the place
+     * and date, whose moon and stars stay; null gives the sun back to the
+     * place and date. The sky moves at once; call it again whenever the
+     * game's sun moves. A zero direction is a RangeError, a missing or
+     * non-finite one a TypeError. Undefined before. */
+    sunOverride(direction: Vector3 | null): this;
     moonDirection(target?: Vector3): Vector3;
     moonPhase(): MoonPhase;
     addLayer(layer: SkyLayer): this;
@@ -14178,6 +14398,29 @@ declare module "starhermit:sky" {
     /** The aerial perspective as material hooks (a fog hook), one object
      * kept up to date by `update`. */
     readonly aerialPerspective: MaterialHooks;
+    /** Since API_MINOR 58 (`SKY_AERIAL_FUNCTIONS_MINOR`): the aerial
+     * perspective as functions for a game's own fog hook (one frozen
+     * object). `wgsl` declares
+     * `fn atmo_aerial(world: vec3f) -> vec4f`: at a world point, the air's
+     * in-scatter in rgb (in the colour space the fog mixes in, as
+     * `Fog.color`, times its amount) and the transmittance in alpha, read
+     * from the sky's aerial table as `aerialPerspective` reads it, so a
+     * surface's colour becomes `colour × a + rgb`; with the helpers it
+     * calls (`atmo_aerial_*`, which the material's other parts may not
+     * declare). `uniforms` are `aerialPerspective`'s (`skyAerial`,
+     * `skyAerialMode`, `skyAerialSun`, kept up to date by `update`), to
+     * join to the hooks' uniforms. In a fog hook:
+     *   fn fog(f: Fog) -> Fog {
+     *     var r = f;
+     *     let air = atmo_aerial(f.world);
+     *     r.amount = 1.0 - air.a;
+     *     r.color = air.rgb / max(r.amount, 1.0e-4);
+     *     return r;
+     *   }
+     * draws as `aerialPerspective` does (blend the game's own fog in
+     * between). Reading it draws the aerial table each frame, as
+     * `aerialPerspective` does. Undefined before. */
+    readonly aerialFunctions: { readonly wgsl: string; readonly uniforms: Record<string, ShaderUniform> };
     /** Puts it on every mesh material under `root` without hooks of its own
      * (or with hooks but no fog hook, whose uniforms it joins), not on
      * ShaderMaterials; returns how many changed. */
@@ -14506,6 +14749,22 @@ declare module "starhermit:weather" {
     /** Where drops splash where nothing was drawn (sea level; default
      * -Infinity: none). */
     ground: number;
+    /** Since API_MINOR 58 (`RAIN_SCATTER_MINOR`): how bright the drops'
+     * light is, 0 to 4 (default 1); how much they cover stays. Out of
+     * range a RangeError. Undefined before. */
+    brightness: number;
+    /** Since API_MINOR 58 (`RAIN_SCATTER_MINOR`): the drops'
+     * Henyey-Greenstein lobe, brighter looking toward a light (the
+     * cinematographer's backlit rain): toward the sun or moon (the sky's
+     * light) and the first four punctual lights after the main light
+     * (point, spot and other directional lights, in the scene's order, as
+     * `punctual_light()` gives them at the drop: unshadowed), read at each
+     * drop's head in the rain's vertex hook, never per pixel. `g` -0.99 to
+     * 0.99 (default 0.75) and `strength` 0 to 8 (default 0.6; 0 turns the lobe off,
+     * lights and all). Read, a frozen copy; set, either field (the other
+     * kept). The defaults are the sun's lobe as before (a game at 1.57 has
+     * no punctual lobe). Undefined before. */
+    forwardScatter: { g?: number; strength?: number };
     /** The cover map (heights under its top, 16 bits in red and green)
      * and the rain map made from it (height, hollow depth in blue, eave in
      * alpha), for inspection; null without one. */
