@@ -27,7 +27,7 @@ export const ui = {
   getting_started: 'Getting started', integration: 'Choose an integration', engine: 'Build with the StarHermit engine', concepts: 'Core concepts',
   credentials: 'Credentials and identifiers', manifest: 'Game manifest', sessions: 'Sessions and recovery', saves: 'Safe cloud saves',
   reference: 'Reference', all_api: 'All API areas', conventions: 'API conventions', contracts: 'REST and socket contracts', engine_releases: 'Engine releases',
-  javascript: 'JavaScript SDK', unity: 'Unity SDK', help: 'Help', troubleshooting: 'Troubleshooting', availability: 'Availability and trust',
+  javascript: 'JavaScript SDK', unity: 'Unity SDK', help: 'Help', troubleshooting: 'Troubleshooting', availability: 'Availability and trust', resources: 'Game development resources',
   outline: 'On this page', footer: 'StarHermit developer documentation', first_game: 'Build your first game',
   scroll_table: 'Scrollable documentation table',
   scroll_diagram: 'Scrollable diagram',

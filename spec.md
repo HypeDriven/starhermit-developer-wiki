@@ -45,7 +45,8 @@ patterns, not the subject of the docs.
 
 ## Structure
 
-- `README.md` — the landing page: what StarHermit is, where to start, and the API-reference index table.
+- `README.md` — the landing page: what StarHermit is, where to start, the API-reference index table, and a link to game development resources.
+- `docs/game-development-resources.md` — curated third-party game development tools, engines, and references organized by resource type (game engines, shaders and graphics, etc.), linked from the sidebar and landing page.
 - `docs/choosing-an-integration.md`, `docs/credentials.md`, `docs/troubleshooting.md`,
   `docs/session-lifecycle.md`, and `docs/availability.md` — architecture choices, credential/identifier
   compatibility, symptom-based recovery, session membership and retention (with a static accessible SVG diagram),
