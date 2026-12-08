@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:engine`
 
-Engine **1.58.0** (host API 1.58), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.59.0** (host API 1.59), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:engine";
@@ -1788,6 +1788,20 @@ export const SURFACE_SUBSURFACE_MINOR: number;
 ```
 
 58: a lit material's `Surface.subsurface` (1 before the surface hook) multiplies its subsurface weight per pixel: where a hook writes 0 the pixel takes no subsurface scattering (the screen pass skips it), so only skin scatters on a figure whose cloth shares its material.
+
+## Host API 1.59's minors (since API\_MINOR 59)
+
+Each is 59 for games declaring engine.minor=59 or later and undefined for older games: feature-detect through a namespace import.
+
+### DEVICE\_ORIENTATION\_MINOR
+
+*const*
+
+```ts
+export const DEVICE_ORIENTATION_MINOR: number;
+```
+
+59: `starhermit:input`'s `deviceOrientation()`: the device's orientation, never null (a screen-corrected quaternion, gravity in the screen's frame, the screen angle, a posture and its source): the sensors' with `engine.capabilities=motion` where they read, else a monitor standing on a desk. From 59 a granted `requestMotion()` also starts the sensors.
 
 ### Unsubscribe
 

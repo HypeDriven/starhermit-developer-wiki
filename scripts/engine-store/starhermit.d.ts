@@ -1194,6 +1194,17 @@ declare module "starhermit:engine" {
    * only skin scatters on a figure whose cloth shares its material. */
   export const SURFACE_SUBSURFACE_MINOR: number;
 
+  // -- Host API 1.59's minors (since API_MINOR 59) ----------------------------
+  // Each is 59 for games declaring engine.minor=59 or later and undefined
+  // for older games: feature-detect through a namespace import.
+  /** 59: `starhermit:input`'s `deviceOrientation()`: the device's
+   * orientation, never null (a screen-corrected quaternion, gravity in the
+   * screen's frame, the screen angle, a posture and its source): the
+   * sensors' with `engine.capabilities=motion` where they read, else a
+   * monitor standing on a desk. From 59 a granted `requestMotion()` also
+   * starts the sensors. */
+  export const DEVICE_ORIENTATION_MINOR: number;
+
   /** Removes the callback or listener it was returned for. */
   export type Unsubscribe = () => void;
   /** An sRGB color; see the conventions at the top of this file. */
@@ -3551,6 +3562,53 @@ declare module "starhermit:input" {
   }
   /** Sets tilt's options from the next frame (RangeError outside them). */
   export const setTiltOptions: ((options: TiltOptions) => void) | undefined;
+
+  // -- Device orientation (since API_MINOR 59) --------------------------------
+  // How the device is held, as one value that is never null. With
+  // `engine.capabilities=motion` and a reading of the sensors (this frame's
+  // `motion()`) it follows the device: on Android, natively and in
+  // browsers, the first call starts the sensors (no prompt is needed
+  // there); on iOS it is assumed until `requestMotion()` is granted. Without
+  // a reading (desktops, natively and in browsers without sensors; before
+  // the first reading; while the runtime's interface is open; or without
+  // the capability) it is the assumed pose of a monitor standing on a desk:
+  // the screen vertical and facing the player, its content upright,
+  // `{ quaternion: [0, 0, 0, 1], gravity: [0, -1, 0], screenAngle: 0,
+  // posture: "upright", source: "assumed" }`. From API_MINOR 59 a granted
+  // `requestMotion()` also starts the sensors (before, where no prompt was
+  // needed, it resolved "granted" with none read unless actions were bound
+  // to tilt). Like `motion()` it is frame data (a play script's `motion`
+  // steps stand in for the sensors and replay exactly). Undefined before
+  // API_MINOR 59.
+  /** How the screen is held, as its content shows: "faceUp" or "faceDown"
+   * while it lies within 30° of horizontal, else the edge of the content
+   * gravity pulls toward most ("upright": the bottom edge; "leftSideDown":
+   * the left edge). */
+  export type DevicePosture = "upright" | "upsideDown" | "leftSideDown" | "rightSideDown" | "faceUp" | "faceDown";
+  export interface DeviceOrientation {
+    /** [x, y, z, w] as `MotionReading.quaternion`: a camera looking out of
+     * the back of the device, its image upright on the screen as turned, Y
+     * up (`camera.quaternion.fromArray(q)`). The identity is the assumed
+     * pose: level, looking at -z. From gravity alone (a device reporting no
+     * orientation) it is the same pose at a heading of 0. */
+    readonly quaternion: readonly [number, number, number, number];
+    /** Gravity's direction, a unit vector in the screen's frame as its
+     * content shows (x to the right, y up it, z out of it toward the
+     * player): [0, -1, 0] upright, [0, 0, -1] face up on a table. It is the
+     * quaternion's world -y in the camera's frame. */
+    readonly gravity: readonly [number, number, number];
+    /** How far the screen's content is turned from the device's natural
+     * orientation, degrees counter-clockwise: 0, 90, 180 or 270 (as
+     * `MotionReading.screenAngle`; 0 when assumed). */
+    readonly screenAngle: number;
+    readonly posture: DevicePosture;
+    /** "sensors": from this frame's reading (or a play script's standing in
+     * for it); "assumed": the standing monitor. */
+    readonly source: "sensors" | "assumed";
+  }
+  /** This frame's device orientation (frozen; the same object all frame).
+   * Never null: the assumed pose wherever no reading is. */
+  export const deviceOrientation: (() => DeviceOrientation) | undefined;
 }
 
 // ===========================================================================
