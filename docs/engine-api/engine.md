@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:engine`
 
-Engine **1.59.0** (host API 1.59), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.60.0** (host API 1.60), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:engine";
@@ -1802,6 +1802,100 @@ export const DEVICE_ORIENTATION_MINOR: number;
 ```
 
 59: `starhermit:input`'s `deviceOrientation()`: the device's orientation, never null (a screen-corrected quaternion, gravity in the screen's frame, the screen angle, a posture and its source): the sensors' with `engine.capabilities=motion` where they read, else a monitor standing on a desk. From 59 a granted `requestMotion()` also starts the sensors.
+
+## Host API 1.60's minors (since API\_MINOR 60)
+
+Each is 60 for games declaring engine.minor=60 or later and undefined for older games: feature-detect through a namespace import.
+
+### TEXTURE\_REGIONS\_MINOR
+
+*const*
+
+```ts
+export const TEXTURE_REGIONS_MINOR: number;
+```
+
+60: DataTexture partial uploads: `addUpdateRange` (three.js's `updateRanges`), `addUpdateRegion` (rectangles, a DataArrayTexture's within a layer) and a DataArrayTexture's `addLayerUpdate`, with or without mipmaps, send only what they mark at the next `needsUpdate`.
+
+### TEXTURE\_SIZE\_LIMIT\_MINOR
+
+*const*
+
+```ts
+export const TEXTURE_SIZE_LIMIT_MINOR: number;
+```
+
+60: `renderer.capabilities.maxTextureSize`, and a DataTexture past it (or a DataArrayTexture whose `height × depth` is) throws a RangeError naming it.
+
+### FUZZY\_MATCH\_MINOR
+
+*const*
+
+```ts
+export const FUZZY_MATCH_MINOR: number;
+```
+
+60: `starhermit:ui`'s `text.fuzzy`: ranked fuzzy matches of a query among strings (an exact prefix, word starts, a substring, a subsequence, one typo), with the matched ranges.
+
+### SEARCH\_LIST\_MINOR
+
+*const*
+
+```ts
+export const SEARCH_LIST_MINOR: number;
+```
+
+60: `starhermit:ui`'s `searchList`: a text field over the items its query matches, best first.
+
+### CONTEXT\_MENU\_MINOR
+
+*const*
+
+```ts
+export const CONTEXT_MENU_MINOR: number;
+```
+
+60: `starhermit:ui`'s `openContextMenu` and `contextMenu`: a menu of commands over everything else, inside the safe area.
+
+### MODEL\_RESIDENCY\_MINOR
+
+*const*
+
+```ts
+export const MODEL_RESIDENCY_MINOR: number;
+```
+
+60: `starhermit:scene`'s `assets` (prefetch, status, bounds, onReady, model, placeholderGeometry, release) and `ModelSlot`.
+
+### MODEL\_THUMBNAIL\_MINOR
+
+*const*
+
+```ts
+export const MODEL_THUMBNAIL_MINOR: number;
+```
+
+60: `starhermit:scene`'s `renderThumbnail` and `disposeThumbnail`, and `starhermit:ui`'s `modelIcon`.
+
+### ROOMS\_MINOR
+
+*const*
+
+```ts
+export const ROOMS_MINOR: number;
+```
+
+60: `starhermit:rooms`: enclosed rooms in a grid with stable ids, furniture themes and conflict rules from JSON, each room's best theme and tier, and the events between two classifications.
+
+### RUN\_MESH\_MINOR
+
+*const*
+
+```ts
+export const RUN_MESH_MINOR: number;
+```
+
+60: the built-in module `starhermit:runs`: `buildRun` lays one continuous mesh (walls, fences, hedges, kerbs, pipes) along polylines or occupied grid cells, from a cross-section or a repeated section mesh.
 
 ### Unsubscribe
 

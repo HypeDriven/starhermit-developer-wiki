@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:scene`
 
-Engine **1.59.0** (host API 1.59), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.60.0** (host API 1.60), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:scene";
@@ -3247,6 +3247,22 @@ export class DataTexture extends Texture { … }
 
   Since API\_MINOR 10 `image.data` (or `data`) may be set (three.js): null releases the pixels from the game's memory once uploaded (a `needsUpdate` still due is uploaded first). The GPU keeps its copy, which draws on, and the runtime keeps the copy it restores a lost GPU device or WebGL context from, so a released texture survives both. A released texture's `needsUpdate = true` throws a TypeError, as does making an environment from it, until new data is set: a typed array as the constructor takes (`width × height × 4` values, else TypeError), uploaded at the next `needsUpdate`. A typical release: `texture.onUpdate = () => { texture.image.data = null; }`, or right after the constructor, which uploads.
 
+- `readonly updateRanges: { start: number; count: number }[];`
+
+  Since API\_MINOR 60 (`TEXTURE_REGIONS_MINOR`; absent before, when every `needsUpdate` sends the whole texture): partial uploads. What these mark since the last upload is all the next `needsUpdate` sends: only the marked texels leave the game's heap, written into the image in place at the frame's sync (its other texels kept), on every backend natively (Vulkan, OpenGL ES, Direct3D 12, Metal) and in browsers (WebGPU, and the WebGL 2 fallback), as bytes, half floats or 32-bit floats as the texture holds them. Then the lists are cleared and `onUpdate` runs. With nothing marked, or when the marks cover more than half the image, the whole texture goes as before; more than 64 rectangles go as their bounding box. Marks count once `needsUpdate` is set, before or after it (until the frame's sync). A DataArrayTexture with mipmaps takes `addLayerUpdate` alone (its ranges and regions are not read).
+
+  `updateRanges` / `addUpdateRange(start, count)` / `clearUpdateRanges()` are three.js r185's: `start` and `count` are elements of `image.data` (the format's channels a texel: 4, 2 or 1); a range within one row sends those texels, a range spanning rows sends those whole rows.
+
+- `addUpdateRange(start: number, count: number): void;`
+- `clearUpdateRanges(): void;`
+
+- `readonly updateRegions: { x: number; y: number; width: number; height: number; layer: number }[];`
+
+  Since API\_MINOR 60 (an engine extension): a rectangle of `width` × `height` texels at (`x`, `y`) to send, rows counted from the data's first (`image.data`'s order, whatever `flipY`); a DataArrayTexture's within layer `layer` (0 for a DataTexture). Whole texels within the image, else a RangeError.
+
+- `addUpdateRegion(x: number, y: number, width: number, height: number, layer?: number): void;`
+- `clearUpdateRegions(): void;`
+
 ### volumeAtlasLayout
 
 *function*
@@ -3535,7 +3551,7 @@ export class DataArrayTexture extends DataTexture { … }
 
 - `readonly layerUpdates: Set<number>;`
 
-  Layers marked as changed (three.js); the next `needsUpdate` uploads the whole texture whichever are marked (since API\_MINOR 43, with mipmaps, the marked layers alone, their levels made again, and the set is cleared).
+  Layers marked as changed (three.js); the next `needsUpdate` uploads the whole texture whichever are marked (since API\_MINOR 60, `TEXTURE_REGIONS_MINOR`, the marked layers alone, with or without mipmaps: their rows, and with mipmaps their levels made again and written alone; since API\_MINOR 43, with mipmaps, the marked layers alone, their levels made again, and the set is cleared).
 
 - `addLayerUpdate(layerIndex: number): void;`
 - `clearLayerUpdates(): void;`
@@ -3718,6 +3734,10 @@ export interface RendererCapabilities { … }
 - `readonly sceneColor?: boolean;`
 
   Engine extension since API\_MINOR 57 (`SCENE_COLOR_CAPABILITY_MINOR`; absent before): whether `renderer.sceneColor` holds the scene here, so a game can pick a fallback for what reads it (`DistortionMaterial`, refraction, its own scene-colour shaders). True where the window's half-float post buffers render: Vulkan, Direct3D 12, Metal and WebGPU always, OpenGL ES and the WebGL 2 fallback where the device renders half- or full-float colour; false where it stays transparent black. No graphics level turns it off, but a frame past the effect budget may still draw without its post buffers (noted in Options). True until the runtime knows the device.
+
+- `readonly maxTextureSize?: number;`
+
+  Since API\_MINOR 60 (`TEXTURE_SIZE_LIMIT_MINOR`; absent before): the largest texture side the engine takes here: the smaller of the engine's 4,096 and the device's own (Vulkan `maxImageDimension2D`, Direct3D 12 16,384, Metal, OpenGL ES `GL_MAX_TEXTURE_SIZE`, WebGPU `maxTextureDimension2D`); 4,096 until the runtime knows the device (the first frame or two). A `DataTexture` wider or taller than it throws a RangeError naming it (split larger data into tiles of at most this side), as does a `DataArrayTexture` wider than it or whose `height × depth` passes it (its layers are kept in one image, so there are at most `floor(maxTextureSize / height)` layers). Before 1.60 the limit was the same 4,096, undocumented, met as an argument check.
 
 ### SSRSettings
 
@@ -4029,6 +4049,168 @@ export class GLTFLoader { … }
 
 - `loadAsync(path: string): Promise<GLTF>;`
 - `load(path: string, onLoad?: (gltf: GLTF) => void, onProgress?: unknown, onError?: (error: Error) => void): void;`
+
+## Model residency and thumbnails (since API\_MINOR 60)
+
+`MODEL_RESIDENCY_MINOR` (`assets`, `ModelSlot`) and `MODEL_THUMBNAIL_MINOR` (`renderThumbnail`, `disposeThumbnail`, `ui.modelIcon`): undefined for older games. None of these is a three.js name.
+
+### AssetStatus
+
+*type*
+
+```ts
+export type AssetStatus = "missing" | "loading" | "ready" | "failed";
+```
+
+Where a model stands in `assets`: never asked for (or released), loading (its files fetched, then read by `GLTFLoader`), resident, or failed (its error went to `onReady`; `prefetch` tries again).
+
+### assets
+
+*const*
+
+```ts
+export const assets: {
+    /** Starts loading each model (no scene effect; one already resident or
+     * loading is left alone, a failed one is tried again). `bounds`
+     * registers bounds hints, one Box3 for every path or a record of Box3
+     * by path: `bounds`, `ModelSlot` and `placeholderGeometry` use them
+     * until the model is resident. A TypeError for a path that is not a
+     * non-empty string or a hint that is not a Box3. */
+    prefetch(urls: string | readonly string[], options?: { bounds?: Box3 | Readonly<Record<string, Box3>> }): void;
+    status(url: string): AssetStatus;
+    /** A new Box3: the model's own bounds once resident (as
+     * `Box3.setFromObject` gives them), else the hint `prefetch`
+     * registered, else null. */
+    bounds(url: string): Box3 | null;
+    /** `callback(model, null)` once the model is resident, or
+     * `callback(null, error)` once its load failed: once, in a microtask
+     * when it already is. Starts the load when the model is missing.
+     * Returns its unsubscribe. */
+    onReady(url: string, callback: (model: Object3D | null, error: Error | null) => unknown): () => void;
+    /** The resident model (a Group shared by everyone asking: clone it, do
+     * not add it to the scene), or null. Its `animations` are the file's. */
+    model(url: string): Object3D | null;
+    /** A box of the model's bounds (its own once resident when first asked,
+     * else the hint, else a unit cube standing on the ground at the
+     * origin), one per path: the geometry an `InstancedMesh` draws the
+     * model's instances with until it is resident. `assets` disposes it
+     * (on `release`, or when `prefetch` gives a new hint before the model is
+     * resident); the game does not. */
+    placeholderGeometry(url: string): BufferGeometry;
+    /** Forgets the model: its status is "missing" again and callbacks
+     * waiting on it are dropped. Slots placed keep their clones (the
+     * geometries and materials stay shared with them; dispose them when
+     * nothing draws them). */
+    release(url: string): void;
+  };
+```
+
+Since API\_MINOR 60 (`MODEL_RESIDENCY_MINOR`; undefined before): a cache of glTF models by path, one load each however many ask. Files are fetched as `files.fetch` fetches them (remote files downloaded or taken from the device's cache), then read by `GLTFLoader`; the resident model is kept as a template: clone it to place it (`ModelSlot` does, through `SkeletonUtils.clone` when it has skinned meshes). For instanced draws (one `InstancedMesh` per primitive, no Object3D per entity) a game draws its instances with `placeholderGeometry(url)` until `onReady`, then builds its batches from `model(url)`, sharing the matrices.
+
+### ModelSlotOptions
+
+*interface*
+
+```ts
+export interface ModelSlotOptions { … }
+```
+
+- `placeholder?: "box" | Object3D;`
+
+  `"box"` (the default): a translucent box (shared geometry and material) sized from `bounds`, else the hint `assets.prefetch` registered, else a unit cube on the ground. An Object3D: the game's own placeholder, added under the slot and removed (not disposed) when the model comes.
+
+- `bounds?: Box3;`
+
+- `opacity?: number;`
+
+  The box's opacity, 0 to 1 (default 0.35; RangeError outside).
+
+### ModelSlot
+
+*class*
+
+Since API\_MINOR 60 (`MODEL_RESIDENCY_MINOR`; undefined before): an Object3D standing for the model at `url`, placed at once. It starts the model's load (`assets`) when missing (a failed model stays failed, and the slot waits, until `assets.prefetch` tries again) and shows the placeholder until the model is resident, then removes it and adds a clone of the model under itself: its own transform and the children the game added stay as they are. A model resident already is in place at construction (`onReady` is then called in a microtask, once set). A load that fails keeps the placeholder: `status` says `"failed"`, and `assets.onReady` hears the error. `clone()` gives a slot of the same path and options with clones of the game's children.
+
+```ts
+export class ModelSlot extends Object3D { … }
+```
+
+- `constructor(url: string, options?: ModelSlotOptions);`
+- `readonly url: string;`
+
+- `readonly ready: boolean;`
+
+  Whether the model is in place.
+
+- `readonly status: AssetStatus;`
+
+  `"ready"` once in place, else the model's status in `assets`.
+
+- `readonly model: Object3D | null;`
+
+  The slot's clone of the model once in place, else null.
+
+- `readonly placeholder: Object3D | null;`
+
+  The placeholder while it shows, else null.
+
+- `onReady: ((slot: ModelSlot) => unknown) | null;`
+
+  Called once with the slot when the model is in place.
+
+### ThumbnailOptions
+
+*interface*
+
+```ts
+export interface ThumbnailOptions { … }
+```
+
+- `size?: number;`
+
+  The texture's side in pixels, 8 to 512 (default 128; RangeError).
+
+- `key?: string;`
+
+  The cache key (default: the object's uuid with the other options).
+
+- `background?: ColorInput | null;`
+
+  The color behind the object (default null: transparent, its edges made straight alpha).
+
+- `yaw?: number;`
+
+  Where the camera stands, in radians: turned about +Y from +Z (default π/4) and raised above the horizon (default π/6).
+
+- `pitch?: number;`
+
+- `fov?: number;`
+
+  The camera's vertical field of view in degrees (default 30).
+
+- `light?: number;`
+
+  A factor on the stage's light (default 1; 0 unlit).
+
+### renderThumbnail
+
+*function*
+
+```ts
+export function renderThumbnail(object: Object3D, options?: ThumbnailOptions): Texture;
+```
+
+Since API\_MINOR 60 (`MODEL_THUMBNAIL_MINOR`; undefined before): `object` drawn once, as it is then, into a `size` × `size` image: a perspective camera fitted to the object's bounding sphere from `yaw` and `pitch`, lit by a stage of its own (an ambient fill and a key light over the camera's shoulder; the scene's lights, fog and environment do not reach it). The texture (a DataTexture, `flipY` true, linear filters) is returned at once, cached by `key` (a second call returns the same texture without drawing), and holds the image once the render's read back settles, a frame or two later (transparent until then; on a renderer that draws nothing, never). It shows in `ui.image`, `draw.image` and materials' maps the right way up, and counts its 4 bytes a pixel against the image budget, not against the render targets: every thumbnail is drawn into one scratch target, made only while thumbnails wait and disposed after, and read back into its texture. While the game's render targets are full (`budgets().renderTargets`, reservations counted) the drawing waits for a frame with room; at most 8 reads of thumbnails wait at once and 1 MiB of them is read a frame, the rest waiting likewise. An object out of any graph is drawn where it stands; one in a graph is drawn as a copy, never moved. A read that failed (a renderer that draws nothing) is drawn again at a call with its key 60 frames or more later.
+
+### disposeThumbnail
+
+*function*
+
+```ts
+export function disposeThumbnail(key: string): boolean;
+```
+
+Disposes the thumbnail cached under `key` (a later call draws it again); false when there is none.
 
 ## Geometry
 

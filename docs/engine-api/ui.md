@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:ui`
 
-Engine **1.59.0** (host API 1.59), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.60.0** (host API 1.60), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:ui";
@@ -389,6 +389,20 @@ export function image(alt: string, texture: Texture, size: { width: number; heig
 
 `size` (logical) is the image's own; styled as `image` (or by a chained `style`), the style's padding and border go around it and the image fills what they leave (so a style's fixed size stretches it). `uv` (0–1 from the texture's top-left) reaching outside the texture draws what lies inside it, the box shrinking with it, as `draw.image`'s `source` does (since 1.16.5; before, a region a hair outside was clamped and one further out left out).
 
+### modelIcon
+
+*function*
+
+```ts
+export function modelIcon(
+    url: string,
+    size: number,
+    extra?: ThumbnailOptions & WidgetOptions & { alt?: string },
+  ): Rect;
+```
+
+Since API\_MINOR 60 (`MODEL_THUMBNAIL_MINOR`; undefined before): an image `size` logical pixels square of the model at `url`: a glyph (a box's outline, crossed once the load failed) until the model is resident and its thumbnail drawn, then the thumbnail (`renderThumbnail` at the window's scale, cached per path, size and view; `extra` takes its view options). The first call starts the model's load when missing (a failed one is not tried again: call `assets.prefetch`). `alt` defaults to the path. Needs `starhermit:scene` imported (a TypeError otherwise).
+
 ### progress
 
 *function*
@@ -502,7 +516,7 @@ export interface SelectOptionFields { … }
 export function select(label: string, index: number, options: readonly (string | SelectOption)[], extra?: WidgetOptions): number;
 ```
 
-A dropdown; returns the chosen index. Styled as `select`, its parts `field` (the closed control), `list` (the open list) and `option` (each option: `hovered` under the highlight, `selected` the current choice). Since API\_MINOR 33 a styled select lays out by its style as CSS sizes a `select`: `width` (or `"fill"`, or a percentage of its container), `minWidth`, `maxWidth`, `height` and `minHeight` (CSS `width`, `max-width` and the rest); narrower than its widest option, the shown option is cut at its content box and the open list stays as wide as that option (within the window). Before, it was always as wide as its widest option whatever its style said, as older games keep it. The open list's options scrolled out of it are offscreen to assistive technology, not part of a scroll area the select is in. Since API\_MINOR 55 the open list shows every option that fits between the control and the window's edge (below it, else above it, else the roomier side) and scrolls only when they do not all fit, with a scroll bar at its end edge styled by the `track` and `bar` parts (as a scroll area's): arrows at the ends that have more, a draggable thumb, and a finger's drag over the options scrolls too. Before, it showed at most eight options with no bar, as older games keep it.
+A dropdown; returns the chosen index. Styled as `select`, its parts `field` (the closed control), `list` (the open list) and `option` (each option: `hovered` under the highlight, `selected` the current choice). Since API\_MINOR 33 a styled select lays out by its style as CSS sizes a `select`: `width` (or `"fill"`, or a percentage of its container), `minWidth`, `maxWidth`, `height` and `minHeight` (CSS `width`, `max-width` and the rest); narrower than its widest option, the shown option is cut at its content box and the open list stays as wide as that option (within the window). Before, it was always as wide as its widest option whatever its style said, as older games keep it. The open list's options scrolled out of it are offscreen to assistive technology, not part of a scroll area the select is in. Since API\_MINOR 55 the open list shows every option that fits between the control and the window's edge (below it, else above it, else the roomier side) and scrolls only when they do not all fit, with a scroll bar at its end edge styled by the `track` and `bar` parts (as a scroll area's): arrows at the ends that have more, a draggable thumb, and a finger's drag over the options scrolls too. Before, it showed at most eight options with no bar, as older games keep it. Typing while the list is open moves the highlight (type-ahead, every API minor): typed characters gather into a prefix, started afresh after a second without typing, and the highlight goes to the first enabled option whose shown text starts with it (ignoring case and accents), from the highlight on; the same letter typed again steps through the options starting with it. When none starts with it, the highlight goes to the nearest option alphabetically after it (else the last before it). Typing never chooses (Enter, Activate or a click does); a space continues a prefix being typed. While the list is open `capturingKeys()` is true, so typed letters press no actions. A closed select ignores typing.
 
 ### cycle
 
@@ -623,7 +637,7 @@ Back (Escape, East) pressed this frame and not taken by a dialog.
 export function capturingKeys(): boolean;
 ```
 
-The UI has the keyboard, as the last frame ended: a text field has focus or a key capture waits for a key. Game shortcuts read from keys should wait. Since API\_MINOR 17 the keyboard presses no actions meanwhile (`onAction`, `isDown`; releases still come, so nothing stays held, and `key` events still do); older games hear them and hold them back themselves.
+The UI has the keyboard, as the last frame ended: a text field has focus, a key capture waits for a key, or a `select`'s list is open (typing moves its highlight). Game shortcuts read from keys should wait. Since API\_MINOR 17 the keyboard presses no actions meanwhile (`onAction`, `isDown`; releases still come, so nothing stays held, and `key` events still do); older games hear them and hold them back themselves.
 
 ### pointerOver
 
@@ -704,7 +718,7 @@ export interface UiHit extends Rect { … }
 
 - `readonly secondary: boolean;`
 
-  It reports the secondary button and the context-menu key: a custom `widget` (its result's `secondary`). The built-in controls ignore the secondary button, and the UI has no context menus of its own.
+  It reports the secondary button and the context-menu key: a custom `widget` (its result's `secondary`). The built-in controls ignore the secondary button; since API\_MINOR 60 a game opens its own `contextMenu` on it.
 
 - `readonly tooltip: boolean;`
 
@@ -821,6 +835,140 @@ export interface Theme { … }
 ```ts
 export function setTheme(theme: Theme): void;
 ```
+
+## Search lists, context menus and fuzzy matching (since API\_MINOR 60)
+
+SEARCH\_LIST\_MINOR, CONTEXT\_MENU\_MINOR and FUZZY\_MATCH\_MINOR: undefined for games declaring an older engine.minor (their natives throw a TypeError).
+
+```text
+// A build dialog: type to filter, Enter or a click builds.
+let find = { query: "", index: null as number | null };
+ui.dialog("build", "Build", open, () => {
+  find = ui.searchList("Find a building", find, buildings.map((b) =>
+    ({ text: b.name, icon: b.icon, disabled: !b.affordable })));
+  if (find.chosen !== null) startPlacing(buildings[find.chosen]);
+});
+// A right-click menu on a unit's card.
+if (ui.widget("unit", { role: "button", size }).secondary) ui.openContextMenu("unit");
+const pick = ui.contextMenu("unit", ["Select", { text: "Upgrade", shortcut: "U" }, "-",
+  { text: "Demolish", disabled: locked }]);
+if (pick === 3) demolish();
+```
+
+### FuzzyMatch
+
+*interface*
+
+One candidate `text.fuzzy` matched.
+
+```ts
+export interface FuzzyMatch { … }
+```
+
+- `readonly index: number;`
+
+  The candidate's index.
+
+- `readonly score: number;`
+
+  Higher is better: an integer, the tier (5 an exact prefix, 4 word starts, 3 a substring, 2 a subsequence, 1 a typo) times 1,000,000 plus a bonus under that for a tighter match (earlier, shorter, less scattered). 0 for every candidate of an empty query.
+
+- `readonly ranges: readonly (readonly [number, number])[];`
+
+  The matched text as `[start, end]` offsets into the candidate (as `slice` takes them: UTF-16 code units), in order and apart; empty for an empty query.
+
+### text
+
+*const*
+
+```ts
+export const text: {
+    /** The `candidates` `query` matches, best first, frozen. A candidate
+     * matches in the best of five tiers: an exact prefix ("gua" in "Guard
+     * tower"); word starts, the query's letters (its spaces left out) as
+     * prefixes of the candidate's words in order, words skipped allowed
+     * ("gt", "gtow" and "tow" in "Guard tower", "bs" in "BuildSlot": a word
+     * starts after a character that is not a letter or digit, and at an
+     * upper-case letter after a lower-case one); a contiguous substring;
+     * a subsequence (the query's letters in order, gaps allowed); and with
+     * `typos` (default true), for a query of three letters or more, one
+     * edit (an insertion, a deletion, a substitution or two neighbours
+     * swapped) from the start of one of its words ("gaurd"). Case and
+     * accents never matter ("ecole" matches "École"; "ß" is not "ss").
+     * Equal scores keep the candidates' order, so the same query gives the
+     * same list everywhere. An empty query (or one of only spaces) matches
+     * every candidate in order. `limit` keeps the best that many. One
+     * instruction of fuel a candidate and one each 256 bytes of them; a
+     * TypeError for candidates that are not strings, a RangeError for more
+     * than 1 MiB of them as JSON. */
+    fuzzy(query: string, candidates: readonly string[], options?: { limit?: number; typos?: boolean }): readonly FuzzyMatch[];
+  };
+```
+
+Text matching for search fields (since API\_MINOR 60, `FUZZY_MATCH_MINOR`; undefined for older games).
+
+### SearchListState
+
+*interface*
+
+What `searchList` keeps between frames: pass its last result back.
+
+```ts
+export interface SearchListState { … }
+```
+
+- `readonly query: string;`
+
+  The query typed.
+
+- `readonly index: number | null;`
+
+  The highlighted item's index in the items, or null for none.
+
+### searchList
+
+*function*
+
+```ts
+export function searchList(
+    label: string,
+    state: { query?: string; index?: number | null } | null | undefined,
+    items: readonly (string | SelectOption)[],
+    options?: WidgetOptions & { rows?: number; width?: number; placeholder?: string; maxChars?: number; limit?: number; typos?: boolean },
+  ): SearchListState & { readonly chosen: number | null };
+```
+
+A search field over the `items` its query matches, best first (as `text.fuzzy` ranks them, with `typos` and `limit`), listed under it with the matched letters underlined in the accent color (since API\_MINOR 60, `SEARCH_LIST_MINOR`; undefined for older games). Items are strings or objects as a select's options (`text` or `label`, `icon`, `disabled`). Pass the last result back as `state` (or `{ query: "" }` to start, or set `query` to search for something); the result is frozen, with `chosen` the item chosen this frame (else null). While the field has focus Up and Down move the highlight through the matches (passing over disabled ones), PageUp and PageDown by the list's height, Enter (or the gamepad's A) chooses the highlighted item, and Escape clears the query, then, once it is empty, backs out as Back does (a dialog closes, `back()` answers true); a space typed is text, never a choice. The pointer over an item highlights it and a click chooses it, keeping focus in the field; the wheel scrolls the list. Disabled items show muted, announced unavailable, and are never highlighted or chosen. A new query highlights its best enabled match. The list is `rows` items tall (default 8, or as many as there are items when fewer) and `width` wide (default 240, as the field); more matches scroll, with a thin bar at the end edge. The field is a `textField` (its `maxChars` and `placeholder`, styled as `textField`; `capturingKeys()` is true while it has focus), and the list is announced as a list of its matches. Every frame's matching runs over all the items: keep lists to a few thousand.
+
+### ContextMenuItem
+
+*type*
+
+```ts
+export type ContextMenuItem = string | { text: string; disabled?: boolean; shortcut?: string; icon?: Texture | null };
+```
+
+A context menu's command: its text, shown muted and never chosen when `disabled`, a `shortcut` shown at its end (and read after its text), and an `icon` before it. The string `"-"` is a separator line.
+
+### openContextMenu
+
+*function*
+
+```ts
+export function openContextMenu(id: string, at?: { x: number; y: number } | null): void;
+```
+
+Opens the context menu `id` (since API\_MINOR 60, `CONTEXT_MENU_MINOR`; undefined for older games) at `at` (window pixels) or, left out, where the secondary button was pressed this frame, else (the context-menu key, or no pointer) below the widget built last, else at the pointer. `contextMenu` with the same id draws it, this frame or the next; a custom `widget`'s `secondary` is the usual cue. An open select's list or another menu closes. Opened by a key or the gamepad its first command is highlighted; by the pointer none until it moves.
+
+### contextMenu
+
+*function*
+
+```ts
+export function contextMenu(id: string, items: readonly ContextMenuItem[], options?: { minWidth?: number; label?: string }): number | null;
+```
+
+The context menu `id` while it is open (see `openContextMenu`; null otherwise): call it every frame. Returns the index (into `items`) of the command chosen this frame, after which it closes, else null. It draws over everything (dialogs too), at the point toward the interface's end side, moved to stay inside the safe area (above the point when there is no room below it), as wide as its texts and shortcuts or `minWidth`. Up and Down (the D-pad too) move the highlight, wrapping, over separators and disabled commands; typing moves it to the command starting with what was typed (as an open select's type-ahead); Enter, Space, the gamepad's A, a click or assistive activation chooses the highlighted command. Escape, the gamepad's B, a press or secondary press outside it and Tab close it without a choice (Back then is the menu's, not the game's). While it is open the UI has the pointer and the keyboard: other widgets ignore them and `capturingKeys()` is true. It is announced as a list named `label` (default its id).
 
 ## Styles (since API\_MINOR 12)
 

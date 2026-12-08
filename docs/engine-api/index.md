@@ -7,7 +7,7 @@ english_only: true
 
 # Engine API reference
 
-Engine **1.59.0** (host API 1.59), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game.
+Engine **1.60.0** (host API 1.60), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game.
 
 This is the complete host API of the StarHermit engine for script games: every module a game imports
 by name, every member, unit, limit and error. It follows the latest release only; a game pinned to an
@@ -41,6 +41,8 @@ guided start see the [engine tutorial](../tutorials/starhermit-engine.md) and th
 | [`starhermit:nav`](nav.md) | Navigation for game agents (since API\_MINOR 42, `NAV_MINOR`; for a game declaring an older `engine.minor` the import throws a TypeError as the module evaluates). |
 | [`starhermit:voxel`](voxel.md) | Destructible voxel levels (since API\_MINOR 42, `VOXEL_MINOR`; for a game declaring an older `engine.minor` the import throws a TypeError as the module evaluates). |
 | [`starhermit:postprocessing`](postprocessing.md) |  |
+| [`starhermit:rooms`](rooms.md) | Enclosed rooms and what they are furnished as, for building and colony games (since API\_MINOR 60, `ROOMS_MINOR`; for a game declaring an older `engine.minor` the import throws a TypeError as the module evaluates). |
+| [`starhermit:runs`](runs.md) | Run meshes (since API\_MINOR 60, `RUN_MESH_MINOR`; for a game declaring an older `engine.minor` the import throws a TypeError as the module evaluates). |
 | [Globals](globals.md) | `console`, timers and the other built-ins available without an import. |
 
 ## Conventions for every module

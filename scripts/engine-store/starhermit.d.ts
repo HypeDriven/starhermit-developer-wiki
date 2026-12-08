@@ -1205,6 +1205,43 @@ declare module "starhermit:engine" {
    * starts the sensors. */
   export const DEVICE_ORIENTATION_MINOR: number;
 
+  // -- Host API 1.60's minors (since API_MINOR 60) ----------------------------
+  // Each is 60 for games declaring engine.minor=60 or later and undefined
+  // for older games: feature-detect through a namespace import.
+  /** 60: DataTexture partial uploads: `addUpdateRange` (three.js's
+   * `updateRanges`), `addUpdateRegion` (rectangles, a DataArrayTexture's
+   * within a layer) and a DataArrayTexture's `addLayerUpdate`, with or
+   * without mipmaps, send only what they mark at the next `needsUpdate`. */
+  export const TEXTURE_REGIONS_MINOR: number;
+  /** 60: `renderer.capabilities.maxTextureSize`, and a DataTexture past it
+   * (or a DataArrayTexture whose `height × depth` is) throws a RangeError
+   * naming it. */
+  export const TEXTURE_SIZE_LIMIT_MINOR: number;
+  /** 60: `starhermit:ui`'s `text.fuzzy`: ranked fuzzy matches of a query
+   * among strings (an exact prefix, word starts, a substring, a
+   * subsequence, one typo), with the matched ranges. */
+  export const FUZZY_MATCH_MINOR: number;
+  /** 60: `starhermit:ui`'s `searchList`: a text field over the items its
+   * query matches, best first. */
+  export const SEARCH_LIST_MINOR: number;
+  /** 60: `starhermit:ui`'s `openContextMenu` and `contextMenu`: a menu of
+   * commands over everything else, inside the safe area. */
+  export const CONTEXT_MENU_MINOR: number;
+  /** 60: `starhermit:scene`'s `assets` (prefetch, status, bounds, onReady,
+   * model, placeholderGeometry, release) and `ModelSlot`. */
+  export const MODEL_RESIDENCY_MINOR: number;
+  /** 60: `starhermit:scene`'s `renderThumbnail` and `disposeThumbnail`, and
+   * `starhermit:ui`'s `modelIcon`. */
+  export const MODEL_THUMBNAIL_MINOR: number;
+  /** 60: `starhermit:rooms`: enclosed rooms in a grid with stable ids,
+   * furniture themes and conflict rules from JSON, each room's best theme
+   * and tier, and the events between two classifications. */
+  export const ROOMS_MINOR: number;
+  /** 60: the built-in module `starhermit:runs`: `buildRun` lays one
+   * continuous mesh (walls, fences, hedges, kerbs, pipes) along polylines or
+   * occupied grid cells, from a cross-section or a repeated section mesh. */
+  export const RUN_MESH_MINOR: number;
+
   /** Removes the callback or listener it was returned for. */
   export type Unsubscribe = () => void;
   /** An sRGB color; see the conventions at the top of this file. */
@@ -6132,6 +6169,37 @@ declare module "starhermit:scene" {
       get data(): Uint8Array | Uint16Array | Float32Array;
       set data(value: Uint8Array | Uint8ClampedArray | Uint16Array | Float32Array | null);
     };
+    /** Since API_MINOR 60 (`TEXTURE_REGIONS_MINOR`; absent before, when
+     * every `needsUpdate` sends the whole texture): partial uploads. What
+     * these mark since the last upload is all the next `needsUpdate` sends:
+     * only the marked texels leave the game's heap, written into the image
+     * in place at the frame's sync (its other texels kept), on every
+     * backend natively (Vulkan, OpenGL ES, Direct3D 12, Metal) and in
+     * browsers (WebGPU, and the WebGL 2 fallback), as bytes, half floats or
+     * 32-bit floats as the texture holds them. Then the lists are cleared
+     * and `onUpdate` runs. With nothing marked, or when the marks cover more
+     * than half the image, the whole texture goes as before; more than 64
+     * rectangles go as their bounding box. Marks count once `needsUpdate`
+     * is set, before or after it (until the frame's sync). A
+     * DataArrayTexture with mipmaps takes `addLayerUpdate` alone (its
+     * ranges and regions are not read).
+     *
+     * `updateRanges` / `addUpdateRange(start, count)` /
+     * `clearUpdateRanges()` are three.js r185's: `start` and `count` are
+     * elements of `image.data` (the format's channels a texel: 4, 2 or 1);
+     * a range within one row sends those texels, a range spanning rows
+     * sends those whole rows. */
+    readonly updateRanges: { start: number; count: number }[];
+    addUpdateRange(start: number, count: number): void;
+    clearUpdateRanges(): void;
+    /** Since API_MINOR 60 (an engine extension): a rectangle of `width` ×
+     * `height` texels at (`x`, `y`) to send, rows counted from the data's
+     * first (`image.data`'s order, whatever `flipY`); a DataArrayTexture's
+     * within layer `layer` (0 for a DataTexture). Whole texels within the
+     * image, else a RangeError. */
+    readonly updateRegions: { x: number; y: number; width: number; height: number; layer: number }[];
+    addUpdateRegion(x: number, y: number, width: number, height: number, layer?: number): void;
+    clearUpdateRegions(): void;
   }
   /** A volume sampled on every backend through a padded RGBA8 slice atlas.
    * Dimensions are 1..128. One duplicated texel surrounds each slice; z slices are
@@ -6339,7 +6407,10 @@ declare module "starhermit:scene" {
       set data(value: Uint8Array | Uint8ClampedArray | Uint16Array | Float32Array | null);
     };
     /** Layers marked as changed (three.js); the next `needsUpdate`
-     * uploads the whole texture whichever are marked (since API_MINOR 43,
+     * uploads the whole texture whichever are marked (since API_MINOR 60,
+     * `TEXTURE_REGIONS_MINOR`, the marked layers alone, with or without
+     * mipmaps: their rows, and with mipmaps their levels made again and
+     * written alone; since API_MINOR 43,
      * with mipmaps, the marked layers alone, their levels made again, and
      * the set is cleared). */
     readonly layerUpdates: Set<number>;
@@ -6594,6 +6665,19 @@ declare module "starhermit:scene" {
      * may still draw without its post buffers (noted in Options). True
      * until the runtime knows the device. */
     readonly sceneColor?: boolean;
+    /** Since API_MINOR 60 (`TEXTURE_SIZE_LIMIT_MINOR`; absent before): the
+     * largest texture side the engine takes here: the smaller of the
+     * engine's 4,096 and the device's own (Vulkan `maxImageDimension2D`,
+     * Direct3D 12 16,384, Metal, OpenGL ES `GL_MAX_TEXTURE_SIZE`, WebGPU
+     * `maxTextureDimension2D`); 4,096 until the runtime knows the device
+     * (the first frame or two). A `DataTexture` wider or taller than it
+     * throws a RangeError naming it (split larger data into tiles of at
+     * most this side), as does a `DataArrayTexture` wider than it or whose
+     * `height × depth` passes it (its layers are kept in one image, so
+     * there are at most `floor(maxTextureSize / height)` layers). Before
+     * 1.60 the limit was the same 4,096, undocumented, met as an argument
+     * check. */
+    readonly maxTextureSize?: number;
   }
   /** `renderer.ssr`'s settings (since API_MINOR 40). */
   interface SSRSettings {
@@ -7112,6 +7196,136 @@ declare module "starhermit:scene" {
     loadAsync(path: string): Promise<GLTF>;
     load(path: string, onLoad?: (gltf: GLTF) => void, onProgress?: unknown, onError?: (error: Error) => void): void;
   }
+
+  // -- Model residency and thumbnails (since API_MINOR 60) ----------------------
+  // `MODEL_RESIDENCY_MINOR` (`assets`, `ModelSlot`) and `MODEL_THUMBNAIL_MINOR`
+  // (`renderThumbnail`, `disposeThumbnail`, `ui.modelIcon`): undefined for
+  // older games. None of these is a three.js name.
+  /** Where a model stands in `assets`: never asked for (or released),
+   * loading (its files fetched, then read by `GLTFLoader`), resident, or
+   * failed (its error went to `onReady`; `prefetch` tries again). */
+  export type AssetStatus = "missing" | "loading" | "ready" | "failed";
+  /** Since API_MINOR 60 (`MODEL_RESIDENCY_MINOR`; undefined before): a cache
+   * of glTF models by path, one load each however many ask. Files are
+   * fetched as `files.fetch` fetches them (remote files downloaded or taken
+   * from the device's cache), then read by `GLTFLoader`; the resident model
+   * is kept as a template: clone it to place it (`ModelSlot` does, through
+   * `SkeletonUtils.clone` when it has skinned meshes). For instanced draws
+   * (one `InstancedMesh` per primitive, no Object3D per entity) a game draws
+   * its instances with `placeholderGeometry(url)` until `onReady`, then
+   * builds its batches from `model(url)`, sharing the matrices. */
+  export const assets: {
+    /** Starts loading each model (no scene effect; one already resident or
+     * loading is left alone, a failed one is tried again). `bounds`
+     * registers bounds hints, one Box3 for every path or a record of Box3
+     * by path: `bounds`, `ModelSlot` and `placeholderGeometry` use them
+     * until the model is resident. A TypeError for a path that is not a
+     * non-empty string or a hint that is not a Box3. */
+    prefetch(urls: string | readonly string[], options?: { bounds?: Box3 | Readonly<Record<string, Box3>> }): void;
+    status(url: string): AssetStatus;
+    /** A new Box3: the model's own bounds once resident (as
+     * `Box3.setFromObject` gives them), else the hint `prefetch`
+     * registered, else null. */
+    bounds(url: string): Box3 | null;
+    /** `callback(model, null)` once the model is resident, or
+     * `callback(null, error)` once its load failed: once, in a microtask
+     * when it already is. Starts the load when the model is missing.
+     * Returns its unsubscribe. */
+    onReady(url: string, callback: (model: Object3D | null, error: Error | null) => unknown): () => void;
+    /** The resident model (a Group shared by everyone asking: clone it, do
+     * not add it to the scene), or null. Its `animations` are the file's. */
+    model(url: string): Object3D | null;
+    /** A box of the model's bounds (its own once resident when first asked,
+     * else the hint, else a unit cube standing on the ground at the
+     * origin), one per path: the geometry an `InstancedMesh` draws the
+     * model's instances with until it is resident. `assets` disposes it
+     * (on `release`, or when `prefetch` gives a new hint before the model is
+     * resident); the game does not. */
+    placeholderGeometry(url: string): BufferGeometry;
+    /** Forgets the model: its status is "missing" again and callbacks
+     * waiting on it are dropped. Slots placed keep their clones (the
+     * geometries and materials stay shared with them; dispose them when
+     * nothing draws them). */
+    release(url: string): void;
+  };
+  export interface ModelSlotOptions {
+    /** `"box"` (the default): a translucent box (shared geometry and
+     * material) sized from `bounds`, else the hint `assets.prefetch`
+     * registered, else a unit cube on the ground. An Object3D: the game's
+     * own placeholder, added under the slot and removed (not disposed) when
+     * the model comes. */
+    placeholder?: "box" | Object3D;
+    bounds?: Box3;
+    /** The box's opacity, 0 to 1 (default 0.35; RangeError outside). */
+    opacity?: number;
+  }
+  /** Since API_MINOR 60 (`MODEL_RESIDENCY_MINOR`; undefined before): an
+   * Object3D standing for the model at `url`, placed at once. It starts the
+   * model's load (`assets`) when missing (a failed model stays failed, and
+   * the slot waits, until `assets.prefetch` tries again) and shows the placeholder until the model is
+   * resident, then removes it and adds a clone of the model under itself:
+   * its own transform and the children the game added stay as they are. A
+   * model resident already is in place at construction (`onReady` is then
+   * called in a microtask, once set). A load that fails keeps the
+   * placeholder: `status` says `"failed"`, and `assets.onReady` hears the
+   * error. `clone()` gives a slot of the same path and options with clones
+   * of the game's children. */
+  export class ModelSlot extends Object3D {
+    constructor(url: string, options?: ModelSlotOptions);
+    readonly url: string;
+    /** Whether the model is in place. */
+    readonly ready: boolean;
+    /** `"ready"` once in place, else the model's status in `assets`. */
+    readonly status: AssetStatus;
+    /** The slot's clone of the model once in place, else null. */
+    readonly model: Object3D | null;
+    /** The placeholder while it shows, else null. */
+    readonly placeholder: Object3D | null;
+    /** Called once with the slot when the model is in place. */
+    onReady: ((slot: ModelSlot) => unknown) | null;
+  }
+  export interface ThumbnailOptions {
+    /** The texture's side in pixels, 8 to 512 (default 128; RangeError). */
+    size?: number;
+    /** The cache key (default: the object's uuid with the other options). */
+    key?: string;
+    /** The color behind the object (default null: transparent, its edges
+     * made straight alpha). */
+    background?: ColorInput | null;
+    /** Where the camera stands, in radians: turned about +Y from +Z
+     * (default π/4) and raised above the horizon (default π/6). */
+    yaw?: number;
+    pitch?: number;
+    /** The camera's vertical field of view in degrees (default 30). */
+    fov?: number;
+    /** A factor on the stage's light (default 1; 0 unlit). */
+    light?: number;
+  }
+  /** Since API_MINOR 60 (`MODEL_THUMBNAIL_MINOR`; undefined before):
+   * `object` drawn once, as it is then, into a `size` × `size` image: a
+   * perspective camera fitted to the object's bounding sphere from `yaw`
+   * and `pitch`, lit by a stage of its own (an ambient fill and a key light
+   * over the camera's shoulder; the scene's lights, fog and environment do
+   * not reach it). The texture (a DataTexture, `flipY` true, linear
+   * filters) is returned at once, cached by `key` (a second call returns
+   * the same texture without drawing), and holds the image once the
+   * render's read back settles, a frame or two later (transparent until
+   * then; on a renderer that draws nothing, never). It shows in
+   * `ui.image`, `draw.image` and materials' maps the right way up, and
+   * counts its 4 bytes a pixel against the image budget, not against the
+   * render targets: every thumbnail is drawn into one scratch target, made
+   * only while thumbnails wait and disposed after, and read back into its
+   * texture. While the game's render targets are full
+   * (`budgets().renderTargets`, reservations counted) the drawing waits for
+   * a frame with room; at most 8 reads of thumbnails wait at once and
+   * 1 MiB of them is read a frame, the rest waiting likewise. An object
+   * out of any graph is drawn where it stands; one in a graph is drawn as a
+   * copy, never moved. A read that failed (a renderer that draws nothing)
+   * is drawn again at a call with its key 60 frames or more later. */
+  export function renderThumbnail(object: Object3D, options?: ThumbnailOptions): Texture;
+  /** Disposes the thumbnail cached under `key` (a later call draws it
+   * again); false when there is none. */
+  export function disposeThumbnail(key: string): boolean;
 
   // -- Geometry ----------------------------------------------------------------
   /** Vertex data for meshes. Uploaded on first use; at most 1,048,576
@@ -15695,7 +15909,7 @@ declare module "starhermit:draw" {
 // ===========================================================================
 declare module "starhermit:ui" {
   import type { ColorLike, FontWeight } from "starhermit:engine";
-  import type { Texture } from "starhermit:scene";
+  import type { Texture, ThumbnailOptions } from "starhermit:scene";
 
   // The engine's immediate-mode UI for the game's own menus and HUD panels:
   // call widgets every frame (from `onUpdate` or `onRender`) and they return
@@ -16033,6 +16247,20 @@ declare module "starhermit:ui" {
    * `draw.image`'s `source` does (since 1.16.5; before, a region a hair
    * outside was clamped and one further out left out). */
   export function image(alt: string, texture: Texture, size: { width: number; height: number }, uv?: { min: [number, number]; max: [number, number] }, options?: WidgetOptions): Rect;
+  /** Since API_MINOR 60 (`MODEL_THUMBNAIL_MINOR`; undefined before): an
+   * image `size` logical pixels square of the model at `url`: a glyph (a
+   * box's outline, crossed once the load failed) until the model is
+   * resident and its thumbnail drawn, then the thumbnail
+   * (`renderThumbnail` at the window's scale, cached per path, size and
+   * view; `extra` takes its view options). The first call starts the
+   * model's load when missing (a failed one is not tried again: call
+   * `assets.prefetch`). `alt` defaults to the path. Needs
+   * `starhermit:scene` imported (a TypeError otherwise). */
+  export function modelIcon(
+    url: string,
+    size: number,
+    extra?: ThumbnailOptions & WidgetOptions & { alt?: string },
+  ): Rect;
   /** `value` 0–1. Styled as `progress`, its parts `track` and `fill`. */
   export function progress(value: number, width?: number, options?: WidgetOptions): Rect;
   /** The next widget's tooltip (since API_MINOR 12; see `Tooltip`).
@@ -16126,7 +16354,17 @@ declare module "starhermit:ui" {
    * bar at its end edge styled by the `track` and `bar` parts (as a scroll
    * area's): arrows at the ends that have more, a draggable thumb, and a
    * finger's drag over the options scrolls too. Before, it showed at most
-   * eight options with no bar, as older games keep it. */
+   * eight options with no bar, as older games keep it. Typing while the
+   * list is open moves the highlight (type-ahead, every API minor): typed
+   * characters gather into a prefix, started afresh after a second without
+   * typing, and the highlight goes to the first enabled option whose shown
+   * text starts with it (ignoring case and accents), from the highlight
+   * on; the same letter typed again steps through the options starting
+   * with it. When none starts with it, the highlight goes to the nearest
+   * option alphabetically after it (else the last before it). Typing never
+   * chooses (Enter, Activate or a click does); a space continues a prefix
+   * being typed. While the list is open `capturingKeys()` is true, so
+   * typed letters press no actions. A closed select ignores typing. */
   export function select(label: string, index: number, options: readonly (string | SelectOption)[], extra?: WidgetOptions): number;
   /** Left/right arrows through the options; returns the index. */
   export function cycle(label: string, index: number, options: readonly string[], extra?: WidgetOptions): number;
@@ -16241,7 +16479,8 @@ declare module "starhermit:ui" {
   /** Back (Escape, East) pressed this frame and not taken by a dialog. */
   export function back(): boolean;
   /** The UI has the keyboard, as the last frame ended: a text field has
-   * focus or a key capture waits for a key. Game shortcuts read from keys
+   * focus, a key capture waits for a key, or a `select`'s list is open
+   * (typing moves its highlight). Game shortcuts read from keys
    * should wait. Since API_MINOR 17 the keyboard presses no actions
    * meanwhile (`onAction`, `isDown`; releases still come, so nothing stays
    * held, and `key` events still do); older games hear them and hold them
@@ -16324,7 +16563,8 @@ declare module "starhermit:ui" {
     readonly disabled: boolean;
     /** It reports the secondary button and the context-menu key: a custom
      * `widget` (its result's `secondary`). The built-in controls ignore
-     * the secondary button, and the UI has no context menus of its own. */
+     * the secondary button; since API_MINOR 60 a game opens its own
+     * `contextMenu` on it. */
     readonly secondary: boolean;
     /** It has a tooltip (`tooltip(…)`, a text or a builder). */
     readonly tooltip: boolean;
@@ -16435,6 +16675,129 @@ declare module "starhermit:ui" {
     radius?: number;
   }
   export function setTheme(theme: Theme): void;
+
+  // -- Search lists, context menus and fuzzy matching (since API_MINOR 60) ----
+  // SEARCH_LIST_MINOR, CONTEXT_MENU_MINOR and FUZZY_MATCH_MINOR: undefined
+  // for games declaring an older engine.minor (their natives throw a
+  // TypeError).
+  //
+  //   // A build dialog: type to filter, Enter or a click builds.
+  //   let find = { query: "", index: null as number | null };
+  //   ui.dialog("build", "Build", open, () => {
+  //     find = ui.searchList("Find a building", find, buildings.map((b) =>
+  //       ({ text: b.name, icon: b.icon, disabled: !b.affordable })));
+  //     if (find.chosen !== null) startPlacing(buildings[find.chosen]);
+  //   });
+  //   // A right-click menu on a unit's card.
+  //   if (ui.widget("unit", { role: "button", size }).secondary) ui.openContextMenu("unit");
+  //   const pick = ui.contextMenu("unit", ["Select", { text: "Upgrade", shortcut: "U" }, "-",
+  //     { text: "Demolish", disabled: locked }]);
+  //   if (pick === 3) demolish();
+
+  /** One candidate `text.fuzzy` matched. */
+  export interface FuzzyMatch {
+    /** The candidate's index. */
+    readonly index: number;
+    /** Higher is better: an integer, the tier (5 an exact prefix, 4 word
+     * starts, 3 a substring, 2 a subsequence, 1 a typo) times 1,000,000
+     * plus a bonus under that for a tighter match (earlier, shorter, less
+     * scattered). 0 for every candidate of an empty query. */
+    readonly score: number;
+    /** The matched text as `[start, end]` offsets into the candidate (as
+     * `slice` takes them: UTF-16 code units), in order and apart; empty for
+     * an empty query. */
+    readonly ranges: readonly (readonly [number, number])[];
+  }
+  /** Text matching for search fields (since API_MINOR 60, `FUZZY_MATCH_MINOR`;
+   * undefined for older games). */
+  export const text: {
+    /** The `candidates` `query` matches, best first, frozen. A candidate
+     * matches in the best of five tiers: an exact prefix ("gua" in "Guard
+     * tower"); word starts, the query's letters (its spaces left out) as
+     * prefixes of the candidate's words in order, words skipped allowed
+     * ("gt", "gtow" and "tow" in "Guard tower", "bs" in "BuildSlot": a word
+     * starts after a character that is not a letter or digit, and at an
+     * upper-case letter after a lower-case one); a contiguous substring;
+     * a subsequence (the query's letters in order, gaps allowed); and with
+     * `typos` (default true), for a query of three letters or more, one
+     * edit (an insertion, a deletion, a substitution or two neighbours
+     * swapped) from the start of one of its words ("gaurd"). Case and
+     * accents never matter ("ecole" matches "École"; "ß" is not "ss").
+     * Equal scores keep the candidates' order, so the same query gives the
+     * same list everywhere. An empty query (or one of only spaces) matches
+     * every candidate in order. `limit` keeps the best that many. One
+     * instruction of fuel a candidate and one each 256 bytes of them; a
+     * TypeError for candidates that are not strings, a RangeError for more
+     * than 1 MiB of them as JSON. */
+    fuzzy(query: string, candidates: readonly string[], options?: { limit?: number; typos?: boolean }): readonly FuzzyMatch[];
+  };
+  /** What `searchList` keeps between frames: pass its last result back. */
+  export interface SearchListState {
+    /** The query typed. */
+    readonly query: string;
+    /** The highlighted item's index in the items, or null for none. */
+    readonly index: number | null;
+  }
+  /** A search field over the `items` its query matches, best first (as
+   * `text.fuzzy` ranks them, with `typos` and `limit`), listed under it with
+   * the matched letters underlined in the accent color (since API_MINOR 60,
+   * `SEARCH_LIST_MINOR`; undefined for older games). Items are strings or
+   * objects as a select's options (`text` or `label`, `icon`, `disabled`).
+   * Pass the last result back as `state` (or `{ query: "" }` to start, or
+   * set `query` to search for something); the result is frozen, with
+   * `chosen` the item chosen this frame (else null). While the field has
+   * focus Up and Down move the highlight through the matches (passing over
+   * disabled ones), PageUp and PageDown by the list's height, Enter (or
+   * the gamepad's A) chooses the highlighted item, and Escape clears the
+   * query, then, once it is empty, backs out as Back does (a dialog
+   * closes, `back()` answers true); a space typed is text, never a choice.
+   * The pointer over an item highlights it and a click chooses it, keeping
+   * focus in the field; the wheel scrolls the list. Disabled items show
+   * muted, announced unavailable, and are never highlighted or chosen. A
+   * new query highlights its best enabled match. The list is `rows` items
+   * tall (default 8, or as many as there are items when fewer) and `width`
+   * wide (default 240, as the field); more matches scroll, with a thin bar
+   * at the end edge. The field is a `textField` (its `maxChars` and
+   * `placeholder`, styled as `textField`; `capturingKeys()` is true while
+   * it has focus), and the list is announced as a list of its matches.
+   * Every frame's matching runs over all the items: keep lists to a few
+   * thousand. */
+  export function searchList(
+    label: string,
+    state: { query?: string; index?: number | null } | null | undefined,
+    items: readonly (string | SelectOption)[],
+    options?: WidgetOptions & { rows?: number; width?: number; placeholder?: string; maxChars?: number; limit?: number; typos?: boolean },
+  ): SearchListState & { readonly chosen: number | null };
+  /** A context menu's command: its text, shown muted and never chosen when
+   * `disabled`, a `shortcut` shown at its end (and read after its text),
+   * and an `icon` before it. The string `"-"` is a separator line. */
+  export type ContextMenuItem = string | { text: string; disabled?: boolean; shortcut?: string; icon?: Texture | null };
+  /** Opens the context menu `id` (since API_MINOR 60, `CONTEXT_MENU_MINOR`;
+   * undefined for older games) at `at` (window pixels) or, left out, where
+   * the secondary button was pressed this frame, else (the context-menu
+   * key, or no pointer) below the widget built last, else at the pointer.
+   * `contextMenu` with the same id draws it, this frame or the next; a
+   * custom `widget`'s `secondary` is the usual cue. An open select's list
+   * or another menu closes. Opened by a key or the gamepad its first
+   * command is highlighted; by the pointer none until it moves. */
+  export function openContextMenu(id: string, at?: { x: number; y: number } | null): void;
+  /** The context menu `id` while it is open (see `openContextMenu`; null
+   * otherwise): call it every frame. Returns the index (into `items`) of
+   * the command chosen this frame, after which it closes, else null. It
+   * draws over everything (dialogs too), at the point toward the
+   * interface's end side, moved to stay inside the safe area (above the
+   * point when there is no room below it), as wide as its texts and
+   * shortcuts or `minWidth`. Up and Down (the D-pad too) move the
+   * highlight, wrapping, over separators and disabled commands; typing
+   * moves it to the command starting with what was typed (as an open
+   * select's type-ahead); Enter, Space, the gamepad's A, a click or
+   * assistive activation chooses the highlighted command. Escape, the
+   * gamepad's B, a press or secondary press outside it and Tab close it
+   * without a choice (Back then is the menu's, not the game's). While it is
+   * open the UI has the pointer and the keyboard: other widgets ignore
+   * them and `capturingKeys()` is true. It is announced as a list named
+   * `label` (default its id). */
+  export function contextMenu(id: string, items: readonly ContextMenuItem[], options?: { minWidth?: number; label?: string }): number | null;
 
   // -- Styles (since API_MINOR 12) ---------------------------------------
   //
@@ -23297,4 +23660,384 @@ declare module "starhermit:postprocessing" {
   export class HalftonePass extends ShaderPass {
     constructor(params?: Record<string, unknown>);
   }
+}
+
+declare module "starhermit:rooms" {
+  // Enclosed rooms and what they are furnished as, for building and colony
+  // games (since API_MINOR 60, `ROOMS_MINOR`; for a game declaring an older
+  // `engine.minor` the import throws a TypeError as the module evaluates).
+  // Run natively (starhermit-rooms): integer arithmetic over ordered
+  // collections, so the same grid and furniture give the same rooms, ids and
+  // events natively, in browsers and on a server.
+  //
+  // A grid is width × height bytes, row by row (cell index y * width + x),
+  // each a RoomCell. Rooms are 4-connected regions of floor enclosed by
+  // walls, doors and gates. Floor touching the grid's edge or an outside
+  // cell is outdoors, as is an enclosed region above maxCells (open ground);
+  // one below minCells is "enclosed" but no room. Gates are doors unless
+  // gatesAreDoors is false (then walls). update() floods again only the
+  // regions the changed cells touch: a room whose cells are unchanged keeps
+  // its id; where rooms split or merge, the old room overlapping a new one
+  // most keeps its id (the largest piece), others take fresh ids.
+  //
+  // Theme documents (RoomThemes.fromJson):
+  //   { "themes": [ { "id", "required": [{tag, count = 1}],
+  //       "optional": [{tag, weight, max = 1}], "forbidden": [tag],
+  //       "minArea" = 1, "maxArea", "tolerance" = 0,
+  //       "tiers": [{name, minScore = 0, minQuality}], "priority" = 0,
+  //       "requiresRoof" = false, "qualityPerArea" = 10 } ],
+  //     "conflicts": [ { "id", "all": [tag | "*"] } ] }
+  // A room can be a theme when its area is within the theme's, it is roofed
+  // if the theme requires it, no item carries a forbidden tag and at most
+  // `tolerance` required items are missing. Its score is 10 for each
+  // required item present (up to its count), each optional tag's weight for
+  // each item carrying it (up to max), and the matched items' total quality
+  // × qualityPerArea / area. The tier is the highest whose minScore (and
+  // minQuality, the matched items' average quality) it reaches, at most the
+  // top tier less one for each missing item. The best theme has the highest
+  // score, then priority, then comes first. A conflict is broken when each
+  // entry of `all` is matched by a different item ("*" by any item):
+  // ["corpse", "*"] is a corpse with any other item.
+  //
+  // Bounds: grids up to 4096 a side and 4,194,304 cells; at most 16 maps
+  // (8,388,608 cells in all) and 16 theme documents (1 MiB each, 256 themes,
+  // 256 conflicts); 65,536 items a classification with 16 tags each, quality
+  // an integer within ±1,000,000.
+
+  /** The bytes of a room grid. */
+  export const RoomCell: {
+    readonly Floor: 0;
+    readonly Wall: 1;
+    readonly Door: 2;
+    readonly Outside: 3;
+    readonly Gate: 4;
+  };
+
+  export interface RoomOptions {
+    /** An enclosed region of fewer cells is no room ("enclosed"); 1. */
+    minCells?: number;
+    /** An enclosed region of more cells is open ground ("outdoors");
+     * 4194304. */
+    maxCells?: number;
+    /** Whether a gate is a door (listed in rooms' doors) or a wall; true. */
+    gatesAreDoors?: boolean;
+  }
+  /** A door (or gate) of a room and what is on its other side (a room's id,
+   * the outdoors or an enclosed space); a door joining several spaces is
+   * listed once for each. */
+  export interface RoomDoor {
+    cell: number;
+    x: number;
+    y: number;
+    to: number | "outdoors" | "enclosed";
+  }
+  export interface RoomInfo {
+    id: number;
+    area: number;
+    /** The bounding box. */
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    roofed: boolean;
+    /** By cell, then side. */
+    doors: RoomDoor[];
+  }
+  /** A piece of furniture: the cell it stands on (a piece over several
+   * cells listed once), its tags and its integer quality (0). Items off the
+   * grid or outside rooms are ignored. */
+  export interface RoomItem {
+    x: number;
+    y: number;
+    tags: readonly string[];
+    quality?: number;
+  }
+  export interface RoomMatch {
+    theme: string;
+    tier: string;
+    tierIndex: number;
+    score: number;
+    /** The matched items' average quality, rounded down. */
+    quality: number;
+    /** The required tags short, in the theme's order. */
+    missing: { tag: string; count: number }[];
+  }
+  export interface RoomClass {
+    room: number;
+    area: number;
+    roofed: boolean;
+    /** The items in the room. */
+    items: number;
+    match: RoomMatch | null;
+    /** The conflict rules broken, in the document's order. */
+    conflicts: string[];
+  }
+  /** A change between two classifications. The game maps them to its own
+   * bonuses and achievements. */
+  export type RoomEvent =
+    | { type: "created"; room: number; area: number }
+    | { type: "removed"; room: number }
+    | { type: "changed"; room: number; area: number }
+    | { type: "themeGained"; room: number; theme: string; tier: string }
+    | { type: "themeLost"; room: number; theme: string; tier: string }
+    | { type: "tierChanged"; room: number; theme: string; from: string; to: string }
+    | { type: "conflictGained"; room: number; conflict: string }
+    | { type: "conflictLost"; room: number; conflict: string };
+
+  /** Themes and conflict rules from a JSON document. */
+  export class RoomThemes {
+    private constructor();
+    /** Reads and checks a document; a refused one throws a TypeError
+     * naming where and what (`room themes: themes[1].tiers[0].minScore: …`). */
+    static fromJson(text: string): RoomThemes;
+    /** The themes' ids, in the document's order. */
+    readonly ids: readonly string[];
+    /** The conflict rules' ids, in the document's order. */
+    readonly conflicts: readonly string[];
+    /** Theme `id`'s tiers, lowest first, or null. */
+    tiers(id: string): string[] | null;
+    dispose(): void;
+  }
+  /** Every room of a map as classified, by id. */
+  export class RoomClassification {
+    private constructor();
+    readonly rooms: readonly RoomClass[];
+    get(room: number): RoomClass | null;
+  }
+  /** The rooms of a grid, kept up to date with update(). */
+  export class Rooms {
+    constructor(width: number, height: number, cells: Uint8Array, options?: RoomOptions);
+    readonly width: number;
+    readonly height: number;
+    /** Brings the rooms up to date with `cells` after the cells at the
+     * indices in `changed` changed (each must be listed). */
+    update(cells: Uint8Array, changed: ArrayLike<number>): void;
+    /** Every room, by id. */
+    rooms(): RoomInfo[];
+    room(id: number): RoomInfo | null;
+    /** Room `id`'s cell indices, ascending, or null. */
+    cells(id: number): number[] | null;
+    /** The id of the room at (x, y), or 0. */
+    roomAt(x: number, y: number): number;
+    /** What the floor at (x, y) belongs to; null off the grid or where no
+     * floor is. */
+    sideAt(x: number, y: number): number | "outdoors" | "enclosed" | null;
+    /** Covers cells with a roof (one byte a cell, non-zero roofed) or takes
+     * the cover away (null): a room is roofed when all its cells are, worked
+     * out again as rooms change. */
+    setRoof(roof: Uint8Array | null): void;
+    /** Sets a room's roof flag (for roofs that are not per cell); false
+     * where there is no such room. A roof cover overrides it when the room
+     * next changes. */
+    setRoofed(id: number, roofed: boolean): boolean;
+    /** Each room's best theme and tier and the conflict rules it breaks. */
+    classify(themes: RoomThemes, furniture: ArrayLike<RoomItem>): RoomClassification;
+    dispose(): void;
+  }
+  /** The events from `prev` (null: no rooms) to `next`, by room id: for a
+   * room gone its theme and conflicts lost, then "removed"; for a new one
+   * "created", then its theme and conflicts gained; for one in both
+   * "changed" (when its cells did), its theme lost and gained or its tier
+   * changed, then conflicts lost and gained. */
+  export function diff(prev: RoomClassification | null, next: RoomClassification): RoomEvent[];
+}
+
+declare module "starhermit:runs" {
+  // Run meshes (since API_MINOR 60, `RUN_MESH_MINOR`; for a game declaring an
+  // older `engine.minor` the import throws a TypeError as the module
+  // evaluates). An engine extension: three.js has none. One continuous mesh
+  // for walls, fences, hedges, kerbs and pipes laid along paths, so
+  // neighbouring cells read as one wall instead of a model per cell with
+  // seams between them. Built natively (starhermit-runs), the same bits
+  // natively and in browsers. Y is up; paths lie in x, z.
+  //
+  // Paths are either polylines of [x, z] points (they join where they share a
+  // point, to a micrometre; one whose last point is its first is closed), or a
+  // set of occupied grid cells (`{ cells, cellSize, origin }`): cells side by
+  // side (not diagonally) are joined, and the builder derives the runs and
+  // their junctions itself:
+  // - a straight line of cells is one run, from the first cell's outer edge
+  //   to the last's (`endExtend`, half a cell, past the end cells' centres);
+  // - an L turns through a mitred corner within the same run;
+  // - a T's straight pair runs through; the stem ends flush against its side;
+  // - an X's runs along x pass through; the two z stems end flush against it;
+  // - a lone cell is a one-cell run along x.
+  // Polyline junctions with no straight pair (a Y) end every arm at a hub: a
+  // polygon between their ends, extruded to the profile's height (profiles
+  // only; sections leave the middle to a post piece). A turn sharper than
+  // about 143° (a hairpin) ends both arms there.
+  //
+  // The shape is either a cross-section (a profile) extruded along each run,
+  // or a section mesh repeated along each straight stretch. Corners and
+  // flush ends are shears of a stretch's last copy, so a section whose ends
+  // tile meets itself across a corner with no gap and no overlap. A
+  // profile's free and flush ends are capped; a section has no caps (give an
+  // `end` piece).
+  //
+  // GLB SECTION AUTHORING CONVENTION (`profile.section`):
+  // - one unit of length along +X, centred: x from -0.5 to +0.5;
+  // - the origin at the bottom centre: y up from 0, z centred on 0 (its
+  //   widest |z| is the half thickness flush ends are cut against);
+  // - no end caps: the faces at x = -0.5 and x = +0.5 are left open, and the
+  //   outline at x = -0.5 is the outline at x = +0.5 (the same y and z), so
+  //   copies tile without a seam;
+  // - repeating detail (planks, stakes, stones) laid out to tile across that
+  //   unit; transforms applied (the mesh's geometry is read, its object
+  //   transform is not); one material (the Mesh's, or the first of an array);
+  // - a few cuts along x in long flat faces, so a corner's shear bends them;
+  // - optional separate pieces, each authored at its node's origin with y up
+  //   from 0 and placed rigidly (rotated, scaled by heightScale and
+  //   thicknessScale, never stretched): `post` (+X along the run; at corners
+  //   and junctions without their own piece), `end` (origin at the run's
+  //   end, +X pointing out of the run: cap geometry at x >= 0), `corner`
+  //   (right-angled corners: arms along +X and +Z), `tee` (the through run
+  //   along ±X, the stem toward +Z), `cross` (runs along ±X and ±Z). Pieces
+  //   are added over the joint, which is still mitred or flush: make a post
+  //   at least as wide as the section is thick.
+  // Copies are stretched to fit a whole number on each straight stretch
+  // (round(stretch / length), at least one).
+  //
+  // UVs: "run" (profiles' default): u is the distance along the run in world
+  // units (a straight run's u is its world x or z, so textures flow across
+  // cells and corners and do not slide when a run grows), v is the height
+  // above the run's base (faces turned up or down take the offset across the
+  // run; a smooth profile's v is the distance around it). "box": world
+  // coordinates box-projected by each vertex's normal's largest axis (the
+  // engine's materials have no triplanar mode; this is its static stand-in).
+  // "model" (sections' default): the section's own UVs on every copy.
+  // Normals, tangents (three.js's `tangent`, four numbers), the index and
+  // the geometry's bounding box and sphere come with every build.
+  //
+  // Terrain: `ground(x, z)` gives the height under the run's centre line; it
+  // is asked at the copies' joints (every `groundStep` along a profile's
+  // run) and at nodes, once a point, and each copy is offset by the heights
+  // at its ends (sheared, its normals with it; pieces sit level at their
+  // node's height). After the terrain changes, `rebuild()` asks again.
+  //
+  // Updates: `update(change)` rebuilds only the runs, hubs and pieces whose
+  // definition the change touched (a definition holds every number its
+  // vertices depend on) and reuses the rest in a fixed order, so the mesh
+  // equals a full build of the same paths bit for bit.
+  //
+  // Bounds: a mesh holds at most 1,048,576 vertices (a RangeError before it
+  // is built); at most 64 run meshes at once, 4,194,304 vertices in all
+  // (`dispose()` lets one go); 1,048,576 cells or polyline points; profiles
+  // of 3 to 256 points; sections and pieces of at most 65,536 vertices.
+  // Fuel: about 30 a cell or point a build plans, 40 a vertex built afresh
+  // and 2 a vertex of the mesh.
+
+  type PointLike = readonly [number, number] | { x: number; z: number };
+  /** Occupied grid cells: cell [i, j] is centred at
+   * `origin + ((i + 0.5) * cellSize, (j + 0.5) * cellSize)` in x, z. */
+  export interface RunCells {
+    /** [i, j] pairs (whole numbers within ±1,048,576), or i, j flat. */
+    cells: Iterable<readonly [number, number]> | ArrayLike<readonly [number, number]> | ArrayLike<number>;
+    /** World units a cell (1). */
+    cellSize?: number;
+    /** Where cell [0, 0]'s corner is ([0, 0]). */
+    origin?: PointLike;
+  }
+  /** Polylines of [x, z] points. */
+  export type RunPolylines = ArrayLike<ArrayLike<PointLike>>;
+  export type RunPaths = RunCells | RunPolylines;
+
+  /** A section or piece: a Mesh (its material used), an object holding
+   * one, or a BufferGeometry. */
+  export type RunPiece =
+    | import("starhermit:scene").Mesh
+    | import("starhermit:scene").Object3D
+    | import("starhermit:scene").BufferGeometry;
+  export interface RunPieces {
+    post?: RunPiece;
+    end?: RunPiece;
+    corner?: RunPiece;
+    tee?: RunPiece;
+    cross?: RunPiece;
+  }
+  /** A cross-section extruded along the runs. */
+  export interface RunProfile extends RunPieces {
+    /** The outline, [w, y] points (a simple polygon of 3 to 256, either
+     * winding; w across the run toward its right, y up), scaled by
+     * `thickness` and `height`. Default: the unit rectangle
+     * [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]] (a wall). */
+    shape?: ArrayLike<PointLike>;
+    /** Metres across (0.2) and up (1). */
+    thickness?: number;
+    height?: number;
+    /** Shade across the outline's corners (pipes, rounded hedges); else each
+     * edge is flat. */
+    smooth?: boolean;
+  }
+  /** A section mesh repeated along the runs (see the authoring convention
+   * above). */
+  export interface RunSection extends RunPieces {
+    section: RunPiece;
+    /** World length of one copy before it is stretched to fit (the cell
+     * size, or 1 for polylines). */
+    length?: number;
+    /** Scales of the authored height (y) and thickness (z; pieces' x too)
+     * (1). */
+    heightScale?: number;
+    thicknessScale?: number;
+  }
+  export interface RunOptions {
+    /** One material for everything; else the section's (a
+     * MeshStandardMaterial for profiles) and each piece's own, the mesh
+     * then taking a material array with a group each. */
+    material?: import("starhermit:scene").Material;
+    /** "run" (profiles' default), "box" or "model" (sections' default). */
+    uv?: "run" | "box" | "model";
+    /** UV units a world unit (1). */
+    uvScale?: number;
+    /** The height of the ground under (x, z): the runs follow it. */
+    ground?: (x: number, z: number) => number;
+    /** With `ground`, the most a profile's run goes between height samples
+     * (the cell size, or 1). */
+    groundStep?: number;
+    /** How far a free end reaches past its node (half a cell for cells, 0
+     * for polylines). */
+    endExtend?: number;
+    /** Faces along a profile's bottom (true; false leaves them out for runs
+     * standing on the ground). */
+    bottom?: boolean;
+  }
+  /** What the last build did. */
+  export interface RunStats {
+    runs: number;
+    hubs: number;
+    pieces: number;
+    /** The runs, hubs and pieces built afresh (the rest were kept). */
+    rebuilt: number;
+    vertices: number;
+    triangles: number;
+    /** Nodes of the paths' graph. */
+    nodes: number;
+  }
+  /** A change to a run mesh's paths: cells added and removed (a cell set),
+   * every cell anew, or every polyline anew (unchanged runs are kept). */
+  export type RunChange =
+    | { add?: RunCells["cells"]; remove?: RunCells["cells"] }
+    | RunCells
+    | RunPolylines;
+  export class RunMesh {
+    /** The mesh (add it to the scene). Each update gives it a new geometry
+     * and disposes the old one. */
+    readonly mesh: import("starhermit:scene").Mesh;
+    /** What the last build did. */
+    readonly stats: RunStats;
+    /** Changes the paths and rebuilds only what the change touches;
+     * returns the build's stats. */
+    update(change: RunChange): RunStats;
+    /** Builds everything afresh, asking `ground` again. */
+    rebuild(): RunStats;
+    /** Lets the builder and the geometry go (the materials stay yours). */
+    dispose(): void;
+  }
+  /** One continuous mesh along `paths`. TypeError for malformed paths,
+   * profiles or sections; RangeError past the bounds. */
+  export function buildRun(
+    paths: RunPaths,
+    profile: RunProfile | RunSection,
+    options?: RunOptions,
+  ): RunMesh;
 }
