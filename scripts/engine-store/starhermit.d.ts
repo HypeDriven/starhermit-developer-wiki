@@ -1253,6 +1253,20 @@ declare module "starhermit:engine" {
    * and 32-bit machines hold them to the earlier ceilings (2,048, 1,536,
    * 512, 2,048 and 1,024), saying so once. */
   export const BIG_LIMITS_MINOR: number;
+  /** 62: memory budgets follow the device. A memory limit the manifest
+   * leaves unset (`gpu_mib`, `mesh_mib`, `image_mib`, `heap_mib`,
+   * `instances`) is derived from the device and the graphics level (see
+   * `Budgets`); `engine.limits.at.<level>.<limit>=` sets any limit at a
+   * level and the levels above it; `budgets().level` names the level the
+   * budgets follow, which a player's choice above the device never
+   * raises; and the level, `levelSettings()` and `budgets()` are settled
+   * before the game's module first runs, so its first line reads them. */
+  export const DEVICE_BUDGETS_MINOR: number;
+  /** 62: texture fitting: the engine uploads images within the graphics
+   * level's largest side and a level smaller past the image budget, with
+   * `engine.textures.fit=false`, `keepTextureSize` and
+   * `uploadedTextureSize` (see `keepTextureSize`). */
+  export const TEXTURE_FIT_MINOR: number;
 
   /** Removes the callback or listener it was returned for. */
   export type Unsubscribe = () => void;
@@ -1605,7 +1619,15 @@ declare module "starhermit:engine" {
   }
   /** A level's settings, the frame's level by default (since API_MINOR
    * 14): the same frozen object each call. A RangeError for a name that
-   * is not a level. */
+   * is not a level. Since API_MINOR 62 (`DEVICE_BUDGETS_MINOR`) the
+   * frame's level is the one in play from the module's first line (before
+   * it, module scope and `onStart` read terrestrial until the first
+   * frame), so a game can pick its asset packs once at startup:
+   * ```ts
+   * const pack = levelSettings().index >= 6 && budgets().textureBytes >= 1024 * 2 ** 20 ? "hd" : "sd";
+   * ```
+   * A level changed later (Auto stepping, the player's choice) reaches
+   * `frame().level` and `levelSettings()` at the next frame, as before. */
   export function levelSettings(level?: GraphicsLevel): LevelSettings;
   export interface SafeArea {
     readonly top: number;
@@ -2180,6 +2202,49 @@ declare module "starhermit:engine" {
     /** Since API_MINOR 44: the render targets a game holds at most (32;
      * 16 before API_MINOR 35). See `Usage.renderTargets`. */
     readonly renderTargets?: number;
+    /** Since API_MINOR 62 (`DEVICE_BUDGETS_MINOR`; undefined before): the
+     * graphics level the memory budgets follow, settled before the game's
+     * module first runs and kept until the game starts again (a
+     * relaunch, or the Restart the error screen offers): the level in
+     * play at the start, held to the level detection recommends for the
+     * device. A player who picks a level above it gets that level's
+     * settings (`levelSettings()`: samples, scale, shadows), but the
+     * budgets stay those of the device's own level, so the choice cannot
+     * run the game out of memory; one who picks a lower level gets the
+     * lower level's budgets. A forced level (the runtime's `--quality`, a
+     * page's `?quality=`: a developer's or a check's stand-in for a device
+     * of that level) takes its own level's budgets. Texture fitting follows
+     * this level too.
+     *
+     * From 62 a memory limit the manifest leaves unset follows the device
+     * at this level (one it sets stays the game's ask, held to the device
+     * as before; `engine.limits.at.<level>.<limit>=` sets one at a level
+     * and above, the nearest lower level's line standing in, then the
+     * base line, then the device's). The derivation, in MiB, a pure
+     * function of the device's memory and the level:
+     * - `gpuBytes`: the level's ask (512, 768, 1,024, 1,536, 2,048,
+     *   3,072, 4,096, 6,144, 8,192, 8,192 from quantum to infinite) held
+     *   to the device's share (five eighths of dedicated video memory,
+     *   three eighths of unified memory; without a figure three eighths of
+     *   system memory, at most 2,048; else 2,048) and the ceiling (8,192
+     *   natively on 64-bit machines, 2,048 in browsers and on 32-bit
+     *   ones), at least 512;
+     * - `meshBytes`: three quarters of it, at most an eighth of system
+     *   memory and the ceiling (6,144, or 1,536), at least 64;
+     * - `textureBytes`: half of it, at most the ceiling (2,048, or 512),
+     *   at least 128;
+     * - `game.limits.heapMib`: the level's ask (256, 256, 256, 384, 512,
+     *   768, 1,024, 2,048, 4,096, 4,096) held to a quarter of system
+     *   memory and the ceiling (16,384, or 2,048), at least 256;
+     * - `instances`: the level's ask (262,144 to terrestrial, 393,216,
+     *   524,288, 786,432, then 1,048,576) held to the ceiling (1,048,576,
+     *   or 524,288 in browsers).
+     *
+     * Browsers say nothing of video memory: their share comes from
+     * `navigator.deviceMemory` where the browser gives it. Checks and
+     * tests derive from a device of which nothing is known, so their
+     * budgets never depend on the machine. */
+    readonly level?: GraphicsLevel;
   }
   export function usage(): Usage;
   export function budgets(): Budgets;
@@ -2245,6 +2310,67 @@ declare module "starhermit:engine" {
    * `usage().textureBytes` is the cheap total. `--render-check` prints the
    * largest images held when they held the most. */
   export function imageUsage(): ImageUsage;
+
+  /** Since API_MINOR 62 (`TEXTURE_FIT_MINOR`; absent before): texture
+   * fitting. The engine fits the game's textures to the device without the
+   * game asking: at each graphics level (`frame().level` as each texture
+   * uploads, held to `budgets().level`: a player's level above the device
+   * never uploads bigger textures than the device's own level takes) an
+   * image's longer side is held to the level's cap by leaving
+   * out its top mip levels, so a 4096 × 4096 image uploads as its own
+   * 1024 × 1024 level at quantum, a sixteenth of the memory, sampled as the
+   * whole image's chain from there. The caps:
+   *
+   * | level | longest side uploaded |
+   * | --- | --- |
+   * | quantum (a phone-class browser) | 1,024 |
+   * | atomic, molecular | 2,048 |
+   * | cellular to infinite | whole (the engine's 4,096) |
+   *
+   * Fitted: images loaded from files (`TextureLoader`, a glTF model's
+   * images, a texture's clone), their coverage-preserving mips
+   * (`preserveCoverage`), and compressed images (`KTX2Loader`,
+   * `TextureLoader` and glTF KTX2 files) that have mip levels, whose
+   * levels upload as they are (never encoded again; one of a single level
+   * keeps its size). Never fitted: `DataTexture`, `DataArrayTexture`,
+   * `Data3DTexture`, render targets' textures, `VideoTexture`,
+   * `CanvasTexture` and canvases and bitmaps the overlay draws,
+   * `CompressedArrayTexture`, and anything written by region
+   * (`addUpdateRange`, `addUpdateRegion`).
+   *
+   * A fitted texture that would still pass the image budget
+   * (`budgets().textureBytes`) uploads one more level smaller (not below
+   * 256 on its longer side nor its kept size) before the load fails with
+   * the budget's RangeError; the console says so once. Fitting happens as
+   * a texture uploads: one uploaded before the level changes keeps its
+   * size until it loads again.
+   *
+   * `texture.image`'s width and height stay the image's own, so UVs,
+   * filtering and the game's arithmetic are as before;
+   * `usage().textureBytes`, `imageUsage()` (its width, height and bytes)
+   * and the GPU's own counts are what was uploaded
+   * (`uploadedTextureSize`). A custom shader's `textureSize()` reads the
+   * uploaded size.
+   *
+   * `engine.textures.fit=false` in the manifest uploads every texture
+   * whole. `keepTextureSize(texture)` keeps one texture whole, and
+   * `keepTextureSize(texture, minSize)` keeps its longer side at least
+   * `minSize` (a level between two caps keeps the larger): for a UI atlas,
+   * text or anything read texel for texel. Ask it right after
+   * `TextureLoader.load` (the load in flight then loads again once at that
+   * size) or once loaded, which loads its file again where it was uploaded
+   * smaller; a glTF model's textures have no file of their own to load
+   * again and keep their fitted size (the console says so). Throws a
+   * TypeError for anything but a `starhermit:scene` Texture, and a
+   * RangeError for a `minSize` below 1. */
+  export function keepTextureSize(texture: object, minSize?: number): void;
+  /** Since API_MINOR 62 (`TEXTURE_FIT_MINOR`): the width and height
+   * `texture`'s image was uploaded at: its fitted size, else its own
+   * (`texture.image`'s), or null while it has no image yet (a load under
+   * way, a DataTexture before its first use). See `keepTextureSize`. */
+  export function uploadedTextureSize(
+    texture: object,
+  ): { readonly width: number; readonly height: number } | null;
 
   /** Opens the runtime's Options menu (the player can always press F1).
    *
