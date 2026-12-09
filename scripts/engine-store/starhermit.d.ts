@@ -1241,6 +1241,18 @@ declare module "starhermit:engine" {
    * continuous mesh (walls, fences, hedges, kerbs, pipes) along polylines or
    * occupied grid cells, from a cross-section or a repeated section mesh. */
   export const RUN_MESH_MINOR: number;
+  /** 61: `engine.limits.instances` raises the instance budget (every
+   * InstancedMesh's capacity together, 262,144 standing) up to 1,048,576;
+   * `budgets().instances` reports what the runtime holds it to (at most
+   * 524,288 in browsers). */
+  export const INSTANCE_LIMIT_MINOR: number;
+  /** 61: the larger manifest ceilings, natively on 64-bit machines:
+   * `engine.limits.gpu_mib` raisable up to 8,192 (held to the device's
+   * share, `budgets().gpuBytes`), `mesh_mib` up to 6,144, `image_mib` up
+   * to 2,048, `heap_mib` up to 16,384 and `wasm_mib` up to 4,096; browsers
+   * and 32-bit machines hold them to the earlier ceilings (2,048, 1,536,
+   * 512, 2,048 and 1,024), saying so once. */
+  export const BIG_LIMITS_MINOR: number;
 
   /** Removes the callback or listener it was returned for. */
   export type Unsubscribe = () => void;
@@ -1924,18 +1936,25 @@ declare module "starhermit:engine" {
     readonly fuelMs: number;
     /** The script heap: 256 unless the manifest's `engine.limits.heap_mib=`
      * lowers it or raises it (since API_MINOR 14), up to 1,024 (MiB), or up
-     * to 4,096 since API_MINOR 34 (`BIG_HEAP_MINOR`). Natively only:
+     * to 4,096 since API_MINOR 34 (`BIG_HEAP_MINOR`), or to 16,384 since
+     * API_MINOR 61 (`BIG_LIMITS_MINOR`) on 64-bit machines. Natively only:
      * browsers hold the game's own script to their own heap, and its
      * workers' heaps to this, which the browser runtime holds to at most
      * 2,048 (it reports 2,048 for a game declaring more). */
     readonly heapMib: number;
     readonly callFrames: number;
+    /** The GPU budget, meshes and images together: 2,048 unless the
+     * manifest's `engine.limits.gpu_mib=` lowers it, or raises it (since
+     * API_MINOR 61, `BIG_LIMITS_MINOR`) up to 8,192, as asked (browsers
+     * and 32-bit machines report the 2,048 they hold); what the device
+     * holds it to is `budgets().gpuBytes`. */
     readonly gpuMib: number;
     /** The mesh count (since API_MINOR 14): 1,008 unless the manifest's
      * `engine.limits.meshes=` lowers it or raises it, up to 4,096. */
     readonly meshes: number;
     /** The mesh budget (since API_MINOR 14): 124 unless the manifest's
-     * `engine.limits.mesh_mib=` lowers it or raises it, up to 1,536 (MiB);
+     * `engine.limits.mesh_mib=` lowers it or raises it, up to 1,536 (MiB),
+     * or 6,144 since API_MINOR 61 (`BIG_LIMITS_MINOR`) on 64-bit machines;
      * meshes count against it within `gpuMib`. */
     readonly meshMib: number;
     /** The instanced meshes a game holds (since API_MINOR 14): 1,024
@@ -1944,7 +1963,8 @@ declare module "starhermit:engine" {
     readonly instancedMeshes: number;
     /** The image budget (since API_MINOR 9): 56 (256 since API_MINOR 35,
      * `IMAGE_BUDGET_256_MINOR`) unless the manifest's
-     * `engine.limits.image_mib=` lowers it or raises it, up to 512 (MiB);
+     * `engine.limits.image_mib=` lowers it or raises it, up to 512 (MiB),
+     * or 2,048 since API_MINOR 61 (`BIG_LIMITS_MINOR`) on 64-bit machines;
      * images count against it within `gpuMib`. */
     readonly imageMib: number;
     /** The image count (since API_MINOR 21): 120 unless the manifest's
@@ -2103,7 +2123,9 @@ declare module "starhermit:engine" {
    * `engine.limits.image_mib=` sets (at most
    * 512 MiB, since API_MINOR 9), within `engine.limits.gpu_mib`. The
    * scene's limits (since API_MINOR 10; the same natively and in
-   * browsers): 131,072 nodes, 65,536 objects, 262,144 instances, 1,024
+   * browsers): 131,072 nodes, 65,536 objects, 262,144 instances (or what
+   * `engine.limits.instances=` sets, at most 1,048,576, since API_MINOR 61:
+   * see `instances`), 1,024
    * InstancedMeshes (or what `engine.limits.instanced_meshes=` sets, at
    * most 4,096, since API_MINOR 14), 16,384 sprites, 4,096 materials, 256
    * programs and 16 lights a frame (80 since API_MINOR 43: 16 and 64
@@ -2121,12 +2143,40 @@ declare module "starhermit:engine" {
     /** Since API_MINOR 10 (see `Usage`). */
     readonly nodes: number;
     readonly objects: number;
+    /** The mesh instances the game holds at most: every InstancedMesh's
+     * capacity together, drawn or not (`usage().instances` is what it
+     * holds). 262,144 unless the manifest's `engine.limits.instances=` sets
+     * it (since API_MINOR 61, `INSTANCE_LIMIT_MINOR`: lower, or higher up to
+     * 1,048,576, for an open world's props, kerbs, windows and street
+     * furniture). This is the budget the runtime holds the game to, which
+     * may be less than the manifest asks: the browser runtime holds it to
+     * 524,288 (its 32-bit WebAssembly memory keeps a copy of each instance
+     * besides the GPU's), and the console says so once. Natively every
+     * backend holds the ceiling (128 bytes an instance on the GPU, 128 MiB
+     * at most; not charged to `gpu_mib`). An InstancedMesh past it throws a
+     * RangeError, so reserve before growing a pool:
+     * ```ts
+     * const room = budgets().instances - usage().instances;
+     * if (want <= room) pool = new InstancedMesh(geometry, material, want);
+     * else pool = new InstancedMesh(geometry, material, room); // or drop far props
+     * ```
+     * (growing an existing pool frees its old capacity once replaced: count
+     * the new capacity less the old one against `room`). */
     readonly instances: number;
     readonly instancedMeshes: number;
     readonly sprites: number;
     readonly materials: number;
     readonly programs: number;
     readonly lights: number;
+    /** Since API_MINOR 61 (`BIG_LIMITS_MINOR`; undefined before): the GPU
+     * budget in bytes, meshes and images together (`meshBytes` and
+     * `textureBytes` within it), as the runtime holds it: the manifest's
+     * `engine.limits.gpu_mib`, or for one raised past 2,048 MiB a share of
+     * the device's memory (five eighths of dedicated video memory, three
+     * eighths of memory shared with the CPU, never under 2 GiB; 2 GiB until
+     * the device is known, where the backend says nothing of its memory,
+     * in browsers and on 32-bit machines), the console saying so once. */
+    readonly gpuBytes?: number;
     /** Since API_MINOR 44: the render targets a game holds at most (32;
      * 16 before API_MINOR 35). See `Usage.renderTargets`. */
     readonly renderTargets?: number;

@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:engine`
 
-Engine **1.60.0** (host API 1.60), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.61.0** (host API 1.61), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:engine";
@@ -1897,6 +1897,26 @@ export const RUN_MESH_MINOR: number;
 
 60: the built-in module `starhermit:runs`: `buildRun` lays one continuous mesh (walls, fences, hedges, kerbs, pipes) along polylines or occupied grid cells, from a cross-section or a repeated section mesh.
 
+### INSTANCE\_LIMIT\_MINOR
+
+*const*
+
+```ts
+export const INSTANCE_LIMIT_MINOR: number;
+```
+
+61: `engine.limits.instances` raises the instance budget (every InstancedMesh's capacity together, 262,144 standing) up to 1,048,576; `budgets().instances` reports what the runtime holds it to (at most 524,288 in browsers).
+
+### BIG\_LIMITS\_MINOR
+
+*const*
+
+```ts
+export const BIG_LIMITS_MINOR: number;
+```
+
+61: the larger manifest ceilings, natively on 64-bit machines: `engine.limits.gpu_mib` raisable up to 8,192 (held to the device's share, `budgets().gpuBytes`), `mesh_mib` up to 6,144, `image_mib` up to 2,048, `heap_mib` up to 16,384 and `wasm_mib` up to 4,096; browsers and 32-bit machines hold them to the earlier ceilings (2,048, 1,536, 512, 2,048 and 1,024), saying so once.
+
 ### Unsubscribe
 
 *type*
@@ -2643,10 +2663,13 @@ export interface Limits { … }
 
 - `readonly heapMib: number;`
 
-  The script heap: 256 unless the manifest's `engine.limits.heap_mib=` lowers it or raises it (since API\_MINOR 14), up to 1,024 (MiB), or up to 4,096 since API\_MINOR 34 (`BIG_HEAP_MINOR`). Natively only: browsers hold the game's own script to their own heap, and its workers' heaps to this, which the browser runtime holds to at most 2,048 (it reports 2,048 for a game declaring more).
+  The script heap: 256 unless the manifest's `engine.limits.heap_mib=` lowers it or raises it (since API\_MINOR 14), up to 1,024 (MiB), or up to 4,096 since API\_MINOR 34 (`BIG_HEAP_MINOR`), or to 16,384 since API\_MINOR 61 (`BIG_LIMITS_MINOR`) on 64-bit machines. Natively only: browsers hold the game's own script to their own heap, and its workers' heaps to this, which the browser runtime holds to at most 2,048 (it reports 2,048 for a game declaring more).
 
 - `readonly callFrames: number;`
+
 - `readonly gpuMib: number;`
+
+  The GPU budget, meshes and images together: 2,048 unless the manifest's `engine.limits.gpu_mib=` lowers it, or raises it (since API\_MINOR 61, `BIG_LIMITS_MINOR`) up to 8,192, as asked (browsers and 32-bit machines report the 2,048 they hold); what the device holds it to is `budgets().gpuBytes`.
 
 - `readonly meshes: number;`
 
@@ -2654,7 +2677,7 @@ export interface Limits { … }
 
 - `readonly meshMib: number;`
 
-  The mesh budget (since API\_MINOR 14): 124 unless the manifest's `engine.limits.mesh_mib=` lowers it or raises it, up to 1,536 (MiB); meshes count against it within `gpuMib`.
+  The mesh budget (since API\_MINOR 14): 124 unless the manifest's `engine.limits.mesh_mib=` lowers it or raises it, up to 1,536 (MiB), or 6,144 since API\_MINOR 61 (`BIG_LIMITS_MINOR`) on 64-bit machines; meshes count against it within `gpuMib`.
 
 - `readonly instancedMeshes: number;`
 
@@ -2662,7 +2685,7 @@ export interface Limits { … }
 
 - `readonly imageMib: number;`
 
-  The image budget (since API\_MINOR 9): 56 (256 since API\_MINOR 35, `IMAGE_BUDGET_256_MINOR`) unless the manifest's `engine.limits.image_mib=` lowers it or raises it, up to 512 (MiB); images count against it within `gpuMib`.
+  The image budget (since API\_MINOR 9): 56 (256 since API\_MINOR 35, `IMAGE_BUDGET_256_MINOR`) unless the manifest's `engine.limits.image_mib=` lowers it or raises it, up to 512 (MiB), or 2,048 since API\_MINOR 61 (`BIG_LIMITS_MINOR`) on 64-bit machines; images count against it within `gpuMib`.
 
 - `readonly images: number;`
 
@@ -2782,7 +2805,7 @@ export interface Usage { … }
 
 *interface*
 
-The budgets: the manifest's limits within the engine's (1,024 clips and 64 MiB of clip data in the mixer) less what the runtime keeps for its interface. `textures` is the image count, the same natively and in browsers: 120, or what `engine.limits.images=` sets (at most 1,024, since API\_MINOR 21; declare `engine.minor=21` with it). Each texture, render target and environment counts one while it lives, and so does each OffscreenCanvas or ImageBitmap the overlay draws (`draw.image`) or a CanvasTexture shows: the image the GPU samples. A canvas only drawn onto other canvases (`drawImage`, patterns) holds no image and counts nothing. An overlay-only canvas's image goes with the canvas (since API\_MINOR 21 natively and in browsers alike; before, it stayed until the game ended), and when the count or `textureBytes` is full the overlay lets go of the images of canvases it did not draw this frame and makes each again when drawn (an upload; the console says so once), so only one frame's canvases must fit. Past the budget, making an image throws a RangeError that names it (`draw.image` of more canvases in one frame than the count too); catch it, or draw static layers into one canvas once and draw that, and pack sprites into sheets drawn by `source`. `meshes` is the mesh count: 1,008, or what `engine.limits.meshes=` sets (at most 4,096, since API\_MINOR 14). `meshBytes` is the mesh budget: 124 MiB, or what `engine.limits.mesh_mib=` sets (at most 1,536 MiB, since API\_MINOR 14), within `engine.limits.gpu_mib`; a mesh counts 32 bytes a vertex (48 with vertex colors, 64 with the custom attribute) and 4 an index, or 2 below 65,536 vertices (in whole 4 bytes; since API\_MINOR 14, as the GPU holds them). `textureBytes` is the image budget: 56 MiB (256 MiB since API\_MINOR 35), or what `engine.limits.image_mib=` sets (at most 512 MiB, since API\_MINOR 9), within `engine.limits.gpu_mib`. The scene's limits (since API\_MINOR 10; the same natively and in browsers): 131,072 nodes, 65,536 objects, 262,144 instances, 1,024 InstancedMeshes (or what `engine.limits.instanced_meshes=` sets, at most 4,096, since API\_MINOR 14), 16,384 sprites, 4,096 materials, 256 programs and 16 lights a frame (80 since API\_MINOR 43: 16 and 64 clustered point and spot lights; see Lights in starhermit:scene).
+The budgets: the manifest's limits within the engine's (1,024 clips and 64 MiB of clip data in the mixer) less what the runtime keeps for its interface. `textures` is the image count, the same natively and in browsers: 120, or what `engine.limits.images=` sets (at most 1,024, since API\_MINOR 21; declare `engine.minor=21` with it). Each texture, render target and environment counts one while it lives, and so does each OffscreenCanvas or ImageBitmap the overlay draws (`draw.image`) or a CanvasTexture shows: the image the GPU samples. A canvas only drawn onto other canvases (`drawImage`, patterns) holds no image and counts nothing. An overlay-only canvas's image goes with the canvas (since API\_MINOR 21 natively and in browsers alike; before, it stayed until the game ended), and when the count or `textureBytes` is full the overlay lets go of the images of canvases it did not draw this frame and makes each again when drawn (an upload; the console says so once), so only one frame's canvases must fit. Past the budget, making an image throws a RangeError that names it (`draw.image` of more canvases in one frame than the count too); catch it, or draw static layers into one canvas once and draw that, and pack sprites into sheets drawn by `source`. `meshes` is the mesh count: 1,008, or what `engine.limits.meshes=` sets (at most 4,096, since API\_MINOR 14). `meshBytes` is the mesh budget: 124 MiB, or what `engine.limits.mesh_mib=` sets (at most 1,536 MiB, since API\_MINOR 14), within `engine.limits.gpu_mib`; a mesh counts 32 bytes a vertex (48 with vertex colors, 64 with the custom attribute) and 4 an index, or 2 below 65,536 vertices (in whole 4 bytes; since API\_MINOR 14, as the GPU holds them). `textureBytes` is the image budget: 56 MiB (256 MiB since API\_MINOR 35), or what `engine.limits.image_mib=` sets (at most 512 MiB, since API\_MINOR 9), within `engine.limits.gpu_mib`. The scene's limits (since API\_MINOR 10; the same natively and in browsers): 131,072 nodes, 65,536 objects, 262,144 instances (or what `engine.limits.instances=` sets, at most 1,048,576, since API\_MINOR 61: see `instances`), 1,024 InstancedMeshes (or what `engine.limits.instanced_meshes=` sets, at most 4,096, since API\_MINOR 14), 16,384 sprites, 4,096 materials, 256 programs and 16 lights a frame (80 since API\_MINOR 43: 16 and 64 clustered point and spot lights; see Lights in starhermit:scene).
 
 ```ts
 export interface Budgets { … }
@@ -2803,12 +2826,28 @@ export interface Budgets { … }
   Since API\_MINOR 10 (see `Usage`).
 
 - `readonly objects: number;`
+
 - `readonly instances: number;`
+
+  The mesh instances the game holds at most: every InstancedMesh's capacity together, drawn or not (`usage().instances` is what it holds). 262,144 unless the manifest's `engine.limits.instances=` sets it (since API\_MINOR 61, `INSTANCE_LIMIT_MINOR`: lower, or higher up to 1,048,576, for an open world's props, kerbs, windows and street furniture). This is the budget the runtime holds the game to, which may be less than the manifest asks: the browser runtime holds it to 524,288 (its 32-bit WebAssembly memory keeps a copy of each instance besides the GPU's), and the console says so once. Natively every backend holds the ceiling (128 bytes an instance on the GPU, 128 MiB at most; not charged to `gpu_mib`). An InstancedMesh past it throws a RangeError, so reserve before growing a pool:
+
+  ```ts
+  const room = budgets().instances - usage().instances;
+  if (want <= room) pool = new InstancedMesh(geometry, material, want);
+  else pool = new InstancedMesh(geometry, material, room); // or drop far props
+  ```
+
+  (growing an existing pool frees its old capacity once replaced: count the new capacity less the old one against `room`).
+
 - `readonly instancedMeshes: number;`
 - `readonly sprites: number;`
 - `readonly materials: number;`
 - `readonly programs: number;`
 - `readonly lights: number;`
+
+- `readonly gpuBytes?: number;`
+
+  Since API\_MINOR 61 (`BIG_LIMITS_MINOR`; undefined before): the GPU budget in bytes, meshes and images together (`meshBytes` and `textureBytes` within it), as the runtime holds it: the manifest's `engine.limits.gpu_mib`, or for one raised past 2,048 MiB a share of the device's memory (five eighths of dedicated video memory, three eighths of memory shared with the CPU, never under 2 GiB; 2 GiB until the device is known, where the backend says nothing of its memory, in browsers and on 32-bit machines), the console saying so once.
 
 - `readonly renderTargets?: number;`
 
