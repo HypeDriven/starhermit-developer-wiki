@@ -13,10 +13,10 @@ Base URL: `https://api.starhermit.com`. All routes are under `/api/v1/...`.
 
 ```json
 {"releases": [{
-  "version": "1.62.0", "api": {"major": 1, "minor": 62}, "revoked": false, "date": "2026-12-09T11:27:58Z",
-  "web": {"base": "https://engine.starhermit.com/engine/1.62.0/", "manifestIntegrity": "sha384-<SRI hash>"},
+  "version": "1.63.0", "api": {"major": 1, "minor": 62}, "revoked": false, "date": "2026-12-11T10:16:25Z",
+  "web": {"base": "https://engine.starhermit.com/engine/1.63.0/", "manifestIntegrity": "sha384-<SRI hash>"},
   "native": {"linux-x86_64": {
-    "manifestUrl": "https://engine.starhermit.com/engine/1.62.0/native/linux-x86_64/native.json",
+    "manifestUrl": "https://engine.starhermit.com/engine/1.63.0/native/linux-x86_64/native.json",
     "manifestSha256": "<SHA-256 of native.json>"}}
 }]}
 ```
@@ -51,7 +51,7 @@ nothing: the StarHermit client and a game's page fetch the release the game pins
 1. Ask the API for the release, the newest or the one your game pins:
 
    ```sh
-   curl -s https://api.starhermit.com/api/v1/engine/releases/1.62.0
+   curl -s https://api.starhermit.com/api/v1/engine/releases/1.63.0
    ```
 
 2. Take your platform's `native.<platform>.manifestUrl`, fetch that `native.json` and check its
@@ -63,7 +63,7 @@ nothing: the StarHermit client and a game's page fetch the release the game pins
 The same steps as one script (needs `curl`, `jq` and `sha256sum`; on macOS use `shasum -a 256`):
 
 ```sh
-version=1.62.0 platform=linux-x86_64   # or windows-x86_64, macos-x86_64, macos-aarch64, android-aarch64, android-x86_64
+version=1.63.0 platform=linux-x86_64   # or windows-x86_64, macos-x86_64, macos-aarch64, android-aarch64, android-x86_64
 release=$(curl -fsS "https://api.starhermit.com/api/v1/engine/releases/$version")
 manifest_url=$(jq -r --arg p "$platform" '.native[$p].manifestUrl' <<<"$release")
 manifest_sha=$(jq -r --arg p "$platform" '.native[$p].manifestSha256' <<<"$release")

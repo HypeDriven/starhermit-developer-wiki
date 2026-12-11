@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:voxel`
 
-Engine **1.62.0** (host API 1.62), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.63.0** (host API 1.62), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:voxel";
