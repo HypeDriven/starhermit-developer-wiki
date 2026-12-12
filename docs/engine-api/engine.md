@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:engine`
 
-Engine **1.63.0** (host API 1.62), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.64.0** (host API 1.63), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:engine";
@@ -1937,6 +1937,28 @@ export const TEXTURE_FIT_MINOR: number;
 
 62: texture fitting: the engine uploads images within the graphics level's largest side and a level smaller past the image budget, with `engine.textures.fit=false`, `keepTextureSize` and `uploadedTextureSize` (see `keepTextureSize`).
 
+## Host API 1.63's minors (since API\_MINOR 63)
+
+### WEB\_BIG\_LIMITS\_MINOR
+
+*const*
+
+```ts
+export const WEB_BIG_LIMITS_MINOR: number;
+```
+
+63: browsers' image and GPU ceilings follow the device rather than staying at 512 MiB and 2,048 MiB. On a capable one (a hardware WebGPU adapter that is discrete, or high-limit: `maxBufferSize` of 2 GiB or more and `maxTextureDimension2D` of 16,384 or more; a `navigator.deviceMemory` of 8 GiB or more; a 64-bit browser; not a phone or tablet) `engine.limits.image_mib` holds up to 2,048 and `gpu_mib` up to 4,096 on a discrete adapter, 1,024 and three eighths of system memory (2,048 to 4,096) on another; the derived budgets follow the same ceilings. `budgets().textureBytes` and `budgets().gpuBytes` report what is held, and the console says once (after the device is known) what a raised limit is held to. The WebGL 2 fallback, a software adapter, weaker devices and 32-bit machines and browsers keep the earlier ceilings; so do older games. Only browsers that expose `navigator.deviceMemory` (Chromium-based ones) can qualify: Firefox and Safari keep the earlier ceilings.
+
+### DATA\_TEXTURE\_FIT\_MINOR
+
+*const*
+
+```ts
+export const DATA_TEXTURE_FIT_MINOR: number;
+```
+
+63: data textures fitted: a `DataTexture` or `DataArrayTexture` of bytes that would pass the image budget is uploaded a mip level smaller (each side, and each layer of an array, halved; as often as it takes, a layer's longer side 256 at least) rather than refused, said once; its later pixels and mipmaps follow the fitted size, and mipmaps that alone would pass the budget are left out (its first level alone). `texture.image` keeps its size; a texture read texel by texel reads the smaller image. `engine.textures.fit=false` refuses such a texture with a RangeError, as before 63. A fitted texture's marked updates (`addUpdateRange`, `addUpdateRegion`, `addLayerUpdate`) go as its whole image. A `VolumeTexture` is never fitted (its sampling relies on its atlas's one-texel gutters): past the budget it is refused.
+
 ### Unsubscribe
 
 *type*
@@ -2873,7 +2895,7 @@ export interface Budgets { … }
 
 - `readonly gpuBytes?: number;`
 
-  Since API\_MINOR 61 (`BIG_LIMITS_MINOR`; undefined before): the GPU budget in bytes, meshes and images together (`meshBytes` and `textureBytes` within it), as the runtime holds it: the manifest's `engine.limits.gpu_mib`, or for one raised past 2,048 MiB a share of the device's memory (five eighths of dedicated video memory, three eighths of memory shared with the CPU, never under 2 GiB; 2 GiB until the device is known, where the backend says nothing of its memory, in browsers and on 32-bit machines), the console saying so once.
+  Since API\_MINOR 61 (`BIG_LIMITS_MINOR`; undefined before): the GPU budget in bytes, meshes and images together (`meshBytes` and `textureBytes` within it), as the runtime holds it: the manifest's `engine.limits.gpu_mib`, or for one raised past 2,048 MiB a share of the device's memory (five eighths of dedicated video memory, three eighths of memory shared with the CPU, never under 2 GiB; 2 GiB until the device is known, where the backend says nothing of its memory, in browsers and on 32-bit machines), the console saying so once. Since API\_MINOR 63 (`WEB_BIG_LIMITS_MINOR`) a capable browser holds it to up to 4 GiB, and `textureBytes` to up to 2 GiB (see `WEB_BIG_LIMITS_MINOR`): both report what that browser holds.
 
 - `readonly renderTargets?: number;`
 
@@ -2885,9 +2907,9 @@ export interface Budgets { … }
 
   From 62 a memory limit the manifest leaves unset follows the device at this level (one it sets stays the game's ask, held to the device as before; `engine.limits.at.<level>.<limit>=` sets one at a level and above, the nearest lower level's line standing in, then the base line, then the device's). The derivation, in MiB, a pure function of the device's memory and the level:
 
-  - `gpuBytes`: the level's ask (512, 768, 1,024, 1,536, 2,048, 3,072, 4,096, 6,144, 8,192, 8,192 from quantum to infinite) held to the device's share (five eighths of dedicated video memory, three eighths of unified memory; without a figure three eighths of system memory, at most 2,048; else 2,048) and the ceiling (8,192 natively on 64-bit machines, 2,048 in browsers and on 32-bit ones), at least 512;
+  - `gpuBytes`: the level's ask (512, 768, 1,024, 1,536, 2,048, 3,072, 4,096, 6,144, 8,192, 8,192 from quantum to infinite) held to the device's share (five eighths of dedicated video memory, three eighths of unified memory; without a figure three eighths of system memory, at most 2,048; else 2,048) and the ceiling (8,192 natively on 64-bit machines, 2,048 in browsers and on 32-bit ones; from 63 a capable browser's share and ceiling are 4,096 on a discrete adapter, three eighths of system memory on another), at least 512;
   - `meshBytes`: three quarters of it, at most an eighth of system memory and the ceiling (6,144, or 1,536), at least 64;
-  - `textureBytes`: half of it, at most the ceiling (2,048, or 512), at least 128;
+  - `textureBytes`: half of it, at most the ceiling (2,048, or 512; from 63 a capable browser's 2,048 or 1,024), at least 128;
   - `game.limits.heapMib`: the level's ask (256, 256, 256, 384, 512, 768, 1,024, 2,048, 4,096, 4,096) held to a quarter of system memory and the ceiling (16,384, or 2,048), at least 256;
   - `instances`: the level's ask (262,144 to terrestrial, 393,216, 524,288, 786,432, then 1,048,576) held to the ceiling (1,048,576, or 524,288 in browsers).
 

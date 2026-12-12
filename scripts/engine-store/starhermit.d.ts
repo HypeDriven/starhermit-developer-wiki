@@ -1267,6 +1267,36 @@ declare module "starhermit:engine" {
    * `engine.textures.fit=false`, `keepTextureSize` and
    * `uploadedTextureSize` (see `keepTextureSize`). */
   export const TEXTURE_FIT_MINOR: number;
+  // -- Host API 1.63's minors (since API_MINOR 63) ----------------------------
+  /** 63: browsers' image and GPU ceilings follow the device rather than
+   * staying at 512 MiB and 2,048 MiB. On a capable one (a hardware WebGPU
+   * adapter that is discrete, or high-limit: `maxBufferSize` of 2 GiB or
+   * more and `maxTextureDimension2D` of 16,384 or more; a
+   * `navigator.deviceMemory` of 8 GiB or more; a 64-bit browser; not a
+   * phone or tablet) `engine.limits.image_mib` holds up to 2,048 and
+   * `gpu_mib` up to 4,096 on a discrete adapter, 1,024 and three eighths
+   * of system memory (2,048 to 4,096) on another; the derived budgets
+   * follow the same ceilings. `budgets().textureBytes` and
+   * `budgets().gpuBytes` report what is held, and the console says once
+   * (after the device is known) what a raised limit is held to. The
+   * WebGL 2 fallback, a software adapter, weaker devices and 32-bit
+   * machines and browsers keep the earlier ceilings; so do older games.
+   * Only browsers that expose `navigator.deviceMemory` (Chromium-based
+   * ones) can qualify: Firefox and Safari keep the earlier ceilings. */
+  export const WEB_BIG_LIMITS_MINOR: number;
+  /** 63: data textures fitted: a `DataTexture` or `DataArrayTexture` of
+   * bytes that would pass the image budget is uploaded a mip level smaller
+   * (each side, and each layer of an array, halved; as often as it takes,
+   * a layer's longer side 256 at least) rather than refused, said once;
+   * its later pixels and mipmaps follow the fitted size, and mipmaps that
+   * alone would pass the budget are left out (its first level alone).
+   * `texture.image` keeps its size; a texture read texel by texel reads
+   * the smaller image. `engine.textures.fit=false` refuses such a texture
+   * with a RangeError, as before 63. A fitted texture's marked updates
+   * (`addUpdateRange`, `addUpdateRegion`, `addLayerUpdate`) go as its
+   * whole image. A `VolumeTexture` is never fitted (its sampling relies
+   * on its atlas's one-texel gutters): past the budget it is refused. */
+  export const DATA_TEXTURE_FIT_MINOR: number;
 
   /** Removes the callback or listener it was returned for. */
   export type Unsubscribe = () => void;
@@ -2197,7 +2227,10 @@ declare module "starhermit:engine" {
      * the device's memory (five eighths of dedicated video memory, three
      * eighths of memory shared with the CPU, never under 2 GiB; 2 GiB until
      * the device is known, where the backend says nothing of its memory,
-     * in browsers and on 32-bit machines), the console saying so once. */
+     * in browsers and on 32-bit machines), the console saying so once.
+     * Since API_MINOR 63 (`WEB_BIG_LIMITS_MINOR`) a capable browser holds
+     * it to up to 4 GiB, and `textureBytes` to up to 2 GiB (see
+     * `WEB_BIG_LIMITS_MINOR`): both report what that browser holds. */
     readonly gpuBytes?: number;
     /** Since API_MINOR 44: the render targets a game holds at most (32;
      * 16 before API_MINOR 35). See `Usage.renderTargets`. */
@@ -2228,11 +2261,13 @@ declare module "starhermit:engine" {
      *   three eighths of unified memory; without a figure three eighths of
      *   system memory, at most 2,048; else 2,048) and the ceiling (8,192
      *   natively on 64-bit machines, 2,048 in browsers and on 32-bit
-     *   ones), at least 512;
+     *   ones; from 63 a capable browser's share and ceiling are 4,096 on a
+     *   discrete adapter, three eighths of system memory on another), at
+     *   least 512;
      * - `meshBytes`: three quarters of it, at most an eighth of system
      *   memory and the ceiling (6,144, or 1,536), at least 64;
-     * - `textureBytes`: half of it, at most the ceiling (2,048, or 512),
-     *   at least 128;
+     * - `textureBytes`: half of it, at most the ceiling (2,048, or 512;
+     *   from 63 a capable browser's 2,048 or 1,024), at least 128;
      * - `game.limits.heapMib`: the level's ask (256, 256, 256, 384, 512,
      *   768, 1,024, 2,048, 4,096, 4,096) held to a quarter of system
      *   memory and the ceiling (16,384, or 2,048), at least 256;
