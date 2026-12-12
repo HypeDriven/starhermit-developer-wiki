@@ -1297,6 +1297,27 @@ declare module "starhermit:engine" {
    * whole image. A `VolumeTexture` is never fitted (its sampling relies
    * on its atlas's one-texel gutters): past the budget it is refused. */
   export const DATA_TEXTURE_FIT_MINOR: number;
+  // -- Host API 1.64's minors (since API_MINOR 64) ----------------------------
+  /** 64: in a browser, `usage()` and `budgets()` read between the engine's
+   * calls (script the browser resumes outside a lifecycle call, event or
+   * timer: the code after a dynamic `import()`, or a console's or a test
+   * harness's evaluation in the game's worker) report the game's holdings
+   * and budgets as its last render (or its start) left them. Before 64
+   * they read an empty stand-in there: every count 0 and the budgets as
+   * the game started. Within the calls, and natively, they read the
+   * moment, as before. */
+  export const USAGE_BETWEEN_CALLS_MINOR: number;
+  /** 64: the render targets a game holds at once
+   * (`budgets().renderTargets`) follow its image budget
+   * (`budgets().textureBytes`) rather than staying at 32: 64 from 1,024
+   * MiB, 96 from 2,048 MiB (a capable browser's from 63, or a capable
+   * machine's), 32 below. Each target's bytes still count against the
+   * image budget, so the count only keeps many small targets (post passes,
+   * a bloom's mip chain, GPU particle emitters' four each) from running out
+   * before the memory does. When the image budget drops while the game
+   * runs, the targets it holds stay, and only new ones follow the lower
+   * count. Older games keep 32. */
+  export const DEVICE_RENDER_TARGETS_MINOR: number;
 
   /** Removes the callback or listener it was returned for. */
   export type Unsubscribe = () => void;
@@ -2233,7 +2254,11 @@ declare module "starhermit:engine" {
      * `WEB_BIG_LIMITS_MINOR`): both report what that browser holds. */
     readonly gpuBytes?: number;
     /** Since API_MINOR 44: the render targets a game holds at most (32;
-     * 16 before API_MINOR 35). See `Usage.renderTargets`. */
+     * 16 before API_MINOR 35; since API_MINOR 64,
+     * `DEVICE_RENDER_TARGETS_MINOR`, 64 with an image budget of 1,024 MiB
+     * or more and 96 with 2,048 MiB or more). When the image budget drops
+     * while the game runs, the targets it holds stay; only making new ones
+     * follows the lower count. See `Usage.renderTargets`. */
     readonly renderTargets?: number;
     /** Since API_MINOR 62 (`DEVICE_BUDGETS_MINOR`; undefined before): the
      * graphics level the memory budgets follow, settled before the game's
@@ -2281,7 +2306,14 @@ declare module "starhermit:engine" {
      * budgets never depend on the machine. */
     readonly level?: GraphicsLevel;
   }
+  /** What the game holds against its budgets now. In a browser, read
+   * between the engine's calls (script the browser resumes outside a
+   * lifecycle call, event or timer) it is, since API_MINOR 64
+   * (`USAGE_BETWEEN_CALLS_MINOR`), as the game's last render or its start
+   * left it; before 64 every count there is 0. */
   export function usage(): Usage;
+  /** The game's budgets (between the engine's calls in a browser, as for
+   * `usage()`). */
   export function budgets(): Budgets;
 
   /** One image `imageUsage()` lists. */
@@ -7034,6 +7066,8 @@ declare module "starhermit:scene" {
    * resized (cleared again) or disposed; a lost and recovered GPU device
    * clears it too. Width and height are 1 to 4,096 (RangeError); a game
    * holds at most 16 (32 since API_MINOR 35, `RENDER_TARGETS_32_MINOR`;
+   * since API_MINOR 64, `DEVICE_RENDER_TARGETS_MINOR`, what
+   * `budgets().renderTargets` says: 64 or 96 with a large image budget;
    * RangeError), each counting its color and depth
    * (four bytes a pixel each; half-float color eight, RG16F four and R16F
    * two where half floats render, else four) against the

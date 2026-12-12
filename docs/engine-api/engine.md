@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:engine`
 
-Engine **1.64.0** (host API 1.63), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.65.0** (host API 1.64), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:engine";
@@ -1959,6 +1959,28 @@ export const DATA_TEXTURE_FIT_MINOR: number;
 
 63: data textures fitted: a `DataTexture` or `DataArrayTexture` of bytes that would pass the image budget is uploaded a mip level smaller (each side, and each layer of an array, halved; as often as it takes, a layer's longer side 256 at least) rather than refused, said once; its later pixels and mipmaps follow the fitted size, and mipmaps that alone would pass the budget are left out (its first level alone). `texture.image` keeps its size; a texture read texel by texel reads the smaller image. `engine.textures.fit=false` refuses such a texture with a RangeError, as before 63. A fitted texture's marked updates (`addUpdateRange`, `addUpdateRegion`, `addLayerUpdate`) go as its whole image. A `VolumeTexture` is never fitted (its sampling relies on its atlas's one-texel gutters): past the budget it is refused.
 
+## Host API 1.64's minors (since API\_MINOR 64)
+
+### USAGE\_BETWEEN\_CALLS\_MINOR
+
+*const*
+
+```ts
+export const USAGE_BETWEEN_CALLS_MINOR: number;
+```
+
+64: in a browser, `usage()` and `budgets()` read between the engine's calls (script the browser resumes outside a lifecycle call, event or timer: the code after a dynamic `import()`, or a console's or a test harness's evaluation in the game's worker) report the game's holdings and budgets as its last render (or its start) left them. Before 64 they read an empty stand-in there: every count 0 and the budgets as the game started. Within the calls, and natively, they read the moment, as before.
+
+### DEVICE\_RENDER\_TARGETS\_MINOR
+
+*const*
+
+```ts
+export const DEVICE_RENDER_TARGETS_MINOR: number;
+```
+
+64: the render targets a game holds at once (`budgets().renderTargets`) follow its image budget (`budgets().textureBytes`) rather than staying at 32: 64 from 1,024 MiB, 96 from 2,048 MiB (a capable browser's from 63, or a capable machine's), 32 below. Each target's bytes still count against the image budget, so the count only keeps many small targets (post passes, a bloom's mip chain, GPU particle emitters' four each) from running out before the memory does. When the image budget drops while the game runs, the targets it holds stay, and only new ones follow the lower count. Older games keep 32.
+
 ### Unsubscribe
 
 *type*
@@ -2899,7 +2921,7 @@ export interface Budgets { … }
 
 - `readonly renderTargets?: number;`
 
-  Since API\_MINOR 44: the render targets a game holds at most (32; 16 before API\_MINOR 35). See `Usage.renderTargets`.
+  Since API\_MINOR 44: the render targets a game holds at most (32; 16 before API\_MINOR 35; since API\_MINOR 64, `DEVICE_RENDER_TARGETS_MINOR`, 64 with an image budget of 1,024 MiB or more and 96 with 2,048 MiB or more). When the image budget drops while the game runs, the targets it holds stay; only making new ones follows the lower count. See `Usage.renderTargets`.
 
 - `readonly level?: GraphicsLevel;`
 
@@ -2923,6 +2945,8 @@ export interface Budgets { … }
 export function usage(): Usage;
 ```
 
+What the game holds against its budgets now. In a browser, read between the engine's calls (script the browser resumes outside a lifecycle call, event or timer) it is, since API\_MINOR 64 (`USAGE_BETWEEN_CALLS_MINOR`), as the game's last render or its start left it; before 64 every count there is 0.
+
 ### budgets
 
 *function*
@@ -2930,6 +2954,8 @@ export function usage(): Usage;
 ```ts
 export function budgets(): Budgets;
 ```
+
+The game's budgets (between the engine's calls in a browser, as for `usage()`).
 
 ### ImageUsageEntry
 
