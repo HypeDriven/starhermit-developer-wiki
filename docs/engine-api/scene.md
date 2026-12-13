@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:scene`
 
-Engine **1.66.0** (host API 1.65), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.67.0** (host API 1.66), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:scene";
@@ -4651,6 +4651,10 @@ export class BufferGeometry { … }
 
   A geometry with no `position` (and no other attribute or index) draws `count` vertices, three a triangle, for a custom material's vertex hook to place from `vertex_index()` (0 to `count - 1`) and the instance's data (since API\_MINOR 15, as three.js draws such a geometry; before, it drew nothing): `geometry.setDrawRange(0, 405504)`. It costs no mesh bytes (it counts as a mesh), its vertices read position (0, 0, 0), normal (0, 1, 0) and uv (0, 0) until the hook sets them (the built-in materials draw nothing), raycasts pass through it, and it culls by `boundingSphere` alone. `start` must be 0 and `count` a whole multiple of 3 of at most 1,048,576 (TypeError, RangeError).
 
+- `autoSync: boolean;`
+
+  Since API\_MINOR 66 (SCENE\_SYNC\_CACHE\_MINOR; ignored before): `false` holds the geometry: its `drawRange` and `boundingSphere` stay as last sent, and its attributes are not compared, until an attribute edit anywhere in the scene (an attribute's `needsUpdate = true`, new `array` or `copy`, `setAttribute`, `deleteAttribute`, `setIndex`); then its attributes are compared once and, if one changed, it syncs in full. A bare `attribute.version++` is not seen. `dispose()` still is. Default `true`.
+
 - `setDrawRange(start: number, count: number): void;`
 
 - `groups: { start: number; count: number; materialIndex: number }[];`
@@ -5514,6 +5518,18 @@ export abstract class Material { … }
 - `readonly id: number;`
 
   three.js's (since API\_MINOR 20): a number of its own, in the order materials are made; from API\_MINOR 20 it orders the opaque list after render order.
+
+- `version: number;`
+
+  three.js's (since API\_MINOR 66, SCENE\_SYNC\_CACHE\_MINOR): counts `needsUpdate = true`.
+
+- `set needsUpdate(value: boolean);`
+
+  three.js's (since API\_MINOR 66): `true` adds one to `version`, which releases a held material (`autoSync` false) for one full sync.
+
+- `autoSync: boolean;`
+
+  Since API\_MINOR 66 (SCENE\_SYNC\_CACHE\_MINOR; ignored before): `false` holds the material, as `matrixAutoUpdate = false` holds a transform. After its first full sync the scene's sync reads none of its own settings (colour, roughness, maps, blending, …) and its meshes draw them as last sent, until `needsUpdate = true` (its `version` changed) syncs it in full once more. Its custom program's uniforms (a ShaderMaterial's `uniforms`, its `hooks`' uniforms) are still read and sent each frame, as three.js uploads uniforms: a value changed in place or made a new object or texture reaches the frame, and a uniform added, removed or of another kind makes the program again. Its maps still sync each frame (uploads after their `needsUpdate`, samplers, `offset`/`repeat`), and a disposed one syncs it in full. Default `true`.
 
 - `name: string;`
 - `userData: Record<string, unknown>;`

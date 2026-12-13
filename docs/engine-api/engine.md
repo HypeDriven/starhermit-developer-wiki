@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:engine`
 
-Engine **1.66.0** (host API 1.65), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.67.0** (host API 1.66), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:engine";
@@ -2052,6 +2052,38 @@ export const ASYNC_PIPELINE_MINOR: number;
 ```
 
 65: in a browser, a game declaring `engine.pipelines=async` has everything a new pipeline needs made off the draw: the shader modules of a frame or material variant seen for the first time (a shadow-casting point light turned on, a new hooked material) and the pipeline's descriptor are made in short turns of the page after the frame, the batches left out until their pipelines are made, as the pipelines' batches already were. A batch casting into a shadow map the frame draws is left out whole (its lit pass too) until its shadow pipeline is made, and a frame a capture reads (`renderer.capture`) waits for its pipelines. The first frame shown still asks in the draw. WebGL 2, natively, before 65 and without `engine.pipelines=async`, nothing changes.
+
+## Host API 1.66's minors (since API\_MINOR 66)
+
+### SCENE\_SYNC\_CACHE\_MINOR
+
+*const*
+
+```ts
+export const SCENE_SYNC_CACHE_MINOR: number;
+```
+
+66: the scene's sync (in a browser: each frame's, and each `renderer.render` pass's) checks a still scene for changes with fewer lookups: a mesh keeps the geometry and material it read beside what it was given, and a custom program's state (a ShaderMaterial's, a material's `hooks`) is taken as the last sync left it while its uniforms' names, value kinds and objects, its defines and shader texts read the same, with this sync's uniform values written in. Changes made in place without `needsUpdate` or a `version` (a colour's `set`, `roughness = …`, a uniform's value, a texture's `offset`) still reach the frame and pass that follow them. What is drawn, and every upload, callback and error, is as before. For older games nothing changes.
+
+### AUTO\_PREWARM\_MINOR
+
+*const*
+
+```ts
+export const AUTO_PREWARM_MINOR: number;
+```
+
+66: under the player's Auto graphics, browsers make ahead, in idle turns of the page once the game's pipelines are made, the pipelines the next level up and the next one or two down would draw the scene with (on WebGPU the lit pipelines whose multisampling or colour format the step changes), one or two at a time, so Auto's step asks for none and the page does not stall while the browser compiles them. Under a chosen level, on WebGL 2, natively and before 66 nothing changes.
+
+### ENV\_FIRST\_SOON\_MINOR
+
+*const*
+
+```ts
+export const ENV_FIRST_SOON_MINOR: number;
+```
+
+66: in a browser the scene's first environment (a SkyAtmosphere's first read-back, a texture or `PMREMGenerator` result about to be `scene.environment`) is prefiltered within a few frames, at least a quarter of it and 8 ms as each frame begins, rather than 2 ms a frame (`ENV_BAKE_ASYNC_MINOR`), so it lands under a loading screen whose frames are slow; later ones, with an environment in place, are paced as before. `renderer.compileAsync(scene, camera)` asked while the scene has no environment and one is being prefiltered waits for it (at most 30 frames), so it makes the lit pipelines the scene draws with once lit. The same texels. Natively, and for older games, nothing changes.
 
 ### Unsubscribe
 

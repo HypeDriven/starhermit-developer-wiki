@@ -1417,6 +1417,39 @@ declare module "starhermit:engine" {
    * natively, before 65 and without `engine.pipelines=async`, nothing
    * changes. */
   export const ASYNC_PIPELINE_MINOR: number;
+  // -- Host API 1.66's minors (since API_MINOR 66) ----------------------------
+  /** 66: the scene's sync (in a browser: each frame's, and each
+   * `renderer.render` pass's) checks a still scene for changes with fewer
+   * lookups: a mesh keeps the geometry and material it read beside what
+   * it was given, and a custom program's state (a ShaderMaterial's, a
+   * material's `hooks`) is taken as the last sync left it while its
+   * uniforms' names, value kinds and objects, its defines and shader texts
+   * read the same, with this sync's uniform values written in. Changes
+   * made in place without `needsUpdate` or a `version` (a colour's `set`,
+   * `roughness = …`, a uniform's value, a texture's `offset`) still reach
+   * the frame and pass that follow them. What is drawn, and every upload,
+   * callback and error, is as before. For older games nothing changes. */
+  export const SCENE_SYNC_CACHE_MINOR: number;
+  /** 66: under the player's Auto graphics, browsers make ahead, in idle
+   * turns of the page once the game's pipelines are made, the pipelines
+   * the next level up and the next one or two down would draw the scene
+   * with (on WebGPU the lit pipelines whose multisampling or colour format
+   * the step changes), one or two at a time, so Auto's step asks for none
+   * and the page does not stall while the browser compiles them. Under a
+   * chosen level, on WebGL 2, natively and before 66 nothing changes. */
+  export const AUTO_PREWARM_MINOR: number;
+  /** 66: in a browser the scene's first environment (a SkyAtmosphere's
+   * first read-back, a texture or `PMREMGenerator` result about to be
+   * `scene.environment`) is prefiltered within a few frames, at least a
+   * quarter of it and 8 ms as each frame begins, rather than 2 ms a frame
+   * (`ENV_BAKE_ASYNC_MINOR`), so it lands under a loading screen whose
+   * frames are slow; later ones, with an environment in place, are paced
+   * as before. `renderer.compileAsync(scene, camera)` asked while the
+   * scene has no environment and one is being prefiltered waits for it
+   * (at most 30 frames), so it makes the lit pipelines the scene draws
+   * with once lit. The same texels. Natively, and for older games,
+   * nothing changes. */
+  export const ENV_FIRST_SOON_MINOR: number;
 
   /** Removes the callback or listener it was returned for. */
   export type Unsubscribe = () => void;
@@ -8015,6 +8048,15 @@ declare module "starhermit:scene" {
      * 0 and `count` a whole multiple of 3 of at most 1,048,576 (TypeError,
      * RangeError). */
     readonly drawRange: { start: number; count: number };
+    /** Since API_MINOR 66 (SCENE_SYNC_CACHE_MINOR; ignored before): `false`
+     * holds the geometry: its `drawRange` and `boundingSphere` stay as last
+     * sent, and its attributes are not compared, until an attribute edit
+     * anywhere in the scene (an attribute's `needsUpdate = true`, new
+     * `array` or `copy`, `setAttribute`, `deleteAttribute`, `setIndex`);
+     * then its attributes are compared once and, if one changed, it syncs
+     * in full. A bare `attribute.version++` is not seen. `dispose()` still
+     * is. Default `true`. */
+    autoSync: boolean;
     setDrawRange(start: number, count: number): void;
     /** Ranges of the index (of the vertices without one), each drawn with
      * the `materialIndex`th material of a mesh's material array (three.js;
@@ -8624,6 +8666,26 @@ declare module "starhermit:scene" {
      * materials are made; from API_MINOR 20 it orders the opaque list
      * after render order. */
     readonly id: number;
+    /** three.js's (since API_MINOR 66, SCENE_SYNC_CACHE_MINOR): counts
+     * `needsUpdate = true`. */
+    version: number;
+    /** three.js's (since API_MINOR 66): `true` adds one to `version`, which
+     * releases a held material (`autoSync` false) for one full sync. */
+    set needsUpdate(value: boolean);
+    /** Since API_MINOR 66 (SCENE_SYNC_CACHE_MINOR; ignored before): `false`
+     * holds the material, as `matrixAutoUpdate = false` holds a transform.
+     * After its first full sync the scene's sync reads none of its own
+     * settings (colour, roughness, maps, blending, …) and its meshes draw
+     * them as last sent, until `needsUpdate = true` (its `version` changed)
+     * syncs it in full once more. Its custom program's uniforms (a
+     * ShaderMaterial's `uniforms`, its `hooks`' uniforms) are still read
+     * and sent each frame, as three.js uploads uniforms: a value changed in
+     * place or made a new object or texture reaches the frame, and a
+     * uniform added, removed or of another kind makes the program again.
+     * Its maps still sync each frame (uploads after their `needsUpdate`,
+     * samplers, `offset`/`repeat`), and a disposed one syncs it in full.
+     * Default `true`. */
+    autoSync: boolean;
     name: string;
     userData: Record<string, unknown>;
     color: Color;
