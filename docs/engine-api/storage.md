@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:storage`
 
-Engine **1.65.0** (host API 1.64), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.66.0** (host API 1.65), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:storage";

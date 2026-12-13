@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:scene`
 
-Engine **1.65.0** (host API 1.64), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.66.0** (host API 1.65), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:scene";
@@ -7100,7 +7100,14 @@ Since API\_MINOR 18.
   `source`'s settings (name, up, position, rotation, quaternion, scale, matrixAutoUpdate, layers, visible, castShadow, receiveShadow, noAO, frustumCulled, renderOrder, animations, userData by JSON) and, unless `recursive` is false, clones of its children added here.
 
 - `readonly up: Vector3;`
+
 - `matrixAutoUpdate: boolean;`
+
+  three.js's: false keeps the object's own `matrix` (since API\_MINOR 26), which `updateMatrix()` composes from position, rotation and scale. Since API\_MINOR 65 (`SCENE_SYNC_DIRTY_MINOR`), when the scene and every parent have it false too and nothing set `matrixWorldNeedsUpdate`, the scene's sync keeps the transform it sent until `updateMatrix()` or `matrixWorldNeedsUpdate = true`, as three.js's renderer does (see `SCENE_SYNC_DIRTY_MINOR`).
+
+- `matrixWorldAutoUpdate?: boolean;`
+
+  three.js's (r185; not set on objects here: absent reads as true). Since API\_MINOR 65 (`SCENE_SYNC_DIRTY_MINOR`) false on an object keeps the transform the scene's sync sent it (its parents' still apply) until `matrixWorldNeedsUpdate = true`, `updateMatrix()` or `updateMatrixWorld()`; false on the scene (or a pass's root) keeps every transform under it so. `movable = true` objects are still read every frame. Older games ignore it.
 
 - `matrixWorldNeedsUpdate: boolean;`
 

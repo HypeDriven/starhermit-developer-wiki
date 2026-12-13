@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:engine`
 
-Engine **1.65.0** (host API 1.64), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.66.0** (host API 1.65), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:engine";
@@ -1981,6 +1981,78 @@ export const DEVICE_RENDER_TARGETS_MINOR: number;
 
 64: the render targets a game holds at once (`budgets().renderTargets`) follow its image budget (`budgets().textureBytes`) rather than staying at 32: 64 from 1,024 MiB, 96 from 2,048 MiB (a capable browser's from 63, or a capable machine's), 32 below. Each target's bytes still count against the image budget, so the count only keeps many small targets (post passes, a bloom's mip chain, GPU particle emitters' four each) from running out before the memory does. When the image budget drops while the game runs, the targets it holds stay, and only new ones follow the lower count. Older games keep 32.
 
+## Host API 1.65's minors (since API\_MINOR 65)
+
+### AUTO\_REACT\_MINOR
+
+*const*
+
+```ts
+export const AUTO_REACT_MINOR: number;
+```
+
+65: the player's Auto graphics reacts within seconds to presented frames far over its budget: while three seconds in a row each have their 95th percentile frame over twice the budget (33.3 ms at Auto's 60 frames a second) and a quarter of its frames over, it steps down up to a level at once and judges again two seconds after each move, in browsers and natively. Stalls, loading, hidden time and a game whose own thread explains the frames move nothing. Before 65 Auto judged the GPU's time (or, untimed, the misses) alone and could take minutes a level where the frames were slow for other reasons.
+
+### WEB\_PIPELINE\_MINOR
+
+*const*
+
+```ts
+export const WEB_PIPELINE_MINOR: number;
+```
+
+65: in browsers the page draws a frame while the game's worker makes the next (it asks for frame N + 1 before it applies and draws frame N), so a frame takes about the longer of the two threads' work rather than their sum. Input still reaches the next frame in the same turn. A resource that could not be made, and the backend's resets, reach the game one frame later than before. Natively, and before 65, the page applies a frame before it asks for the next.
+
+### SCENE\_SYNC\_DIRTY\_MINOR
+
+*const*
+
+```ts
+export const SCENE_SYNC_DIRTY_MINOR: number;
+```
+
+65: in a browser the scene's sync (each frame's, and each `renderer.render` pass's, a VolumeLayer's among them) reads less of a still scene: a geometry an earlier sync read is taken as it was while its attributes (the same ones, with the same `version`s) and its `boundingSphere` are unchanged, an object's transform, flags and render order are compared where the sync keeps them, and a pass through a camera that does not see every layer leaves the meshes on none of its layers to the frame's own sync (their geometries and materials still read, so uploads, `onUpload` and `onUpdate` callbacks and errors come when they did). What is drawn, in the frame and in every pass, is as before; changes made without `needsUpdate` (an attribute's array edited in place) are picked up exactly when they were; an object that keeps its own matrix (`matrixAutoUpdate = false`) has it decomposed again only when its numbers changed. Natively none of that changes. In both, three.js r185's matrix switches now hold as there: an object whose world matrix three.js's renderer would not make again keeps the transform it was sent, unread, as a `movable = false` one does, until `matrixWorldNeedsUpdate`, `updateMatrix()` or `updateMatrixWorld()` says it moved: one with `matrixWorldAutoUpdate` false; one with `matrixAutoUpdate` false whose parents, the scene included, all have it false too and no `matrixWorldNeedsUpdate` (under a parent that updates its own matrix three.js makes the world matrix every frame: such an object is read every frame, as before); and everything under a rendered scene (or a pass's root) whose `matrixWorldAutoUpdate` is false. `movable = true` still reads it every frame. A held transform is local: the object follows a parent that moves (three.js would leave a `matrixWorldAutoUpdate = false` object's world matrix where it was). Older games' objects ignore both switches as before.
+
+### ENV\_BAKE\_ASYNC\_MINOR
+
+*const*
+
+```ts
+export const ENV_BAKE_ASYNC_MINOR: number;
+```
+
+65: in a browser, environment prefilters (`PMREMGenerator`'s `fromEquirectangular`, `fromCubemap` and `fromScene`, a texture as `scene.environment` or `envMap`, and `starhermit:sky`'s re-reads of its sky) are stepped a couple of milliseconds as each frame begins, rather than made whole in the call that asked (a quarter second for the sky's 64 × 32 image on a fast machine). The texels are the same; the environment lights a few frames later (`environmentReady` says when; a `SkyAtmosphere` keeps its last one until then). Natively, where prefilters run on worker threads, nothing changes.
+
+### INSTANCE\_CAP\_SOFT\_MINOR
+
+*const*
+
+```ts
+export const INSTANCE_CAP_SOFT_MINOR: number;
+```
+
+65: an InstancedMesh that would take the game past its mesh instance budget (`budgets().instances`) is held back rather than refused: it draws only the instances that fit (possibly none), the console warns once for that mesh with the numbers, `usage().instancesHeldBack` counts the instances that wait, and it draws in full again as soon as other meshes free the room (a dropped one is collected). The budget still counts capacities, drawn or not: the runtime keeps every instance's data whatever `count` says. Held-back instances are bounded by the budget again; past that, a single InstancedMesh larger than the budget, and in older games, a RangeError as before.
+
+### BAD\_GEOMETRY\_SOFT\_MINOR
+
+*const*
+
+```ts
+export const BAD_GEOMETRY_SOFT_MINOR: number;
+```
+
+65: a geometry whose values the runtime refuses no longer ends the game (natively and in browsers): a NaN or infinite value in an attribute, an index naming no vertex, an index (or, without one, a vertex count) that is not whole triangles, an attribute of the wrong length, or no vertices. The mesh (an InstancedMesh's, a VolumeLayer pass's too) is skipped: it draws the geometry it was last sent, or nothing if it had none, and the geometry is read again in each sync, so fixing it (in place, or with `needsUpdate` or a new attribute) draws it again. One `console.warn` per geometry (until it uploads or is refused for something else; 32 a run) names the mesh (`Mesh "rock" <uuid>`), its parents up to the scene (`in Group "chunk" < Scene`), the geometry and the attribute with the first bad index or value, e.g. `attribute "position" vertex 5 y = NaN (array index 16)` or `index[42] = 9001; the geometry has 300 vertices`. Older games still throw, with 1.64's message (no attribute or value).
+
+### ASYNC\_PIPELINE\_MINOR
+
+*const*
+
+```ts
+export const ASYNC_PIPELINE_MINOR: number;
+```
+
+65: in a browser, a game declaring `engine.pipelines=async` has everything a new pipeline needs made off the draw: the shader modules of a frame or material variant seen for the first time (a shadow-casting point light turned on, a new hooked material) and the pipeline's descriptor are made in short turns of the page after the frame, the batches left out until their pipelines are made, as the pipelines' batches already were. A batch casting into a shadow map the frame draws is left out whole (its lit pass too) until its shadow pipeline is made, and a frame a capture reads (`renderer.capture`) waits for its pipelines. The first frame shown still asks in the draw. WebGL 2, natively, before 65 and without `engine.pipelines=async`, nothing changes.
+
 ### Unsubscribe
 
 *type*
@@ -2843,6 +2915,10 @@ export interface Usage { … }
 
   InstancedMeshes' capacities together (the instance budget).
 
+- `readonly instancesHeldBack?: number;`
+
+  Since API\_MINOR 65 (`INSTANCE_CAP_SOFT_MINOR`; undefined before): instances held back past the instance budget, the capacities of InstancedMeshes that would have passed it less what they draw (not in `instances`). 0 once every mesh draws in full again.
+
 - `readonly instancedMeshes: number;`
 - `readonly sprites: number;`
 - `readonly materials: number;`
@@ -2899,7 +2975,7 @@ export interface Budgets { … }
 
 - `readonly instances: number;`
 
-  The mesh instances the game holds at most: every InstancedMesh's capacity together, drawn or not (`usage().instances` is what it holds). 262,144 unless the manifest's `engine.limits.instances=` sets it (since API\_MINOR 61, `INSTANCE_LIMIT_MINOR`: lower, or higher up to 1,048,576, for an open world's props, kerbs, windows and street furniture). This is the budget the runtime holds the game to, which may be less than the manifest asks: the browser runtime holds it to 524,288 (its 32-bit WebAssembly memory keeps a copy of each instance besides the GPU's), and the console says so once. Natively every backend holds the ceiling (128 bytes an instance on the GPU, 128 MiB at most; not charged to `gpu_mib`). An InstancedMesh past it throws a RangeError, so reserve before growing a pool:
+  The mesh instances the game holds at most: every InstancedMesh's capacity together, drawn or not (`usage().instances` is what it holds). 262,144 unless the manifest's `engine.limits.instances=` sets it (since API\_MINOR 61, `INSTANCE_LIMIT_MINOR`: lower, or higher up to 1,048,576, for an open world's props, kerbs, windows and street furniture). This is the budget the runtime holds the game to, which may be less than the manifest asks: the browser runtime holds it to 524,288 (its 32-bit WebAssembly memory keeps a copy of each instance besides the GPU's), and the console says so once. Natively every backend holds the ceiling (128 bytes an instance on the GPU, 128 MiB at most; not charged to `gpu_mib`). An InstancedMesh past it throws a RangeError (from API\_MINOR 65, `INSTANCE_CAP_SOFT_MINOR`, it is held back instead: see `usage().instancesHeldBack`), so reserve before growing a pool:
 
   ```ts
   const room = budgets().instances - usage().instances;
