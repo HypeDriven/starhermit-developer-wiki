@@ -1450,6 +1450,36 @@ declare module "starhermit:engine" {
    * with once lit. The same texels. Natively, and for older games,
    * nothing changes. */
   export const ENV_FIRST_SOON_MINOR: number;
+  // -- Host API 1.67's minors (since API_MINOR 67) ----------------------------
+  /** 67: in a browser's WebGPU page a window `renderer.compileAsync` also
+   * makes the pipelines besides the lit ones the window would draw with at
+   * the current level (the post chain's full-screen steps: the level's
+   * anti-aliasing, occlusion and bloom, the game's post programs, the lens
+   * and the finish; the occlusion prepass's normals; the scene depth) and
+   * settles once they are made, so the first frame after it asks for none;
+   * under the player's Auto graphics the level prewarm makes the
+   * neighbouring levels' too. Natively, on WebGL 2 and before 67 nothing
+   * changes. */
+  export const PREWARM_ALL_MINOR: number;
+  /** 67: under the player's Auto graphics, presented frames over the budget
+   * (under 50 a second at Auto's 60, sustained) while the GPU's timestamps
+   * show it with headroom step Auto down a whole level within seconds: the
+   * CPU's work for the scene, which a lower resolution does not cut. A
+   * step that does not shorten the frames is undone and Auto rests a
+   * minute (doubling). And `stats().auto.bound` names the work the frames
+   * wait on. Older games' Auto is as before and has no `bound`. */
+  export const AUTO_FRAME_BOUND_MINOR: number;
+  /** 67: in a browser the page asks the game's worker for its next frame
+   * as soon as a frame arrives rather than at the next animation frame, so
+   * the worker makes frame N + 1 while the page draws and the GPU runs
+   * frame N: a frame lasts about the longer of the two, not their sum. At
+   * most two frames are in flight. Natively and before 67 nothing changes. */
+  export const WEB_FRAME_AHEAD_MINOR: number;
+  /** 67: an AlembicCache's geometry for a sample of plain triangles (a
+   * mesh written without indices, or lit flat) has no counting index
+   * (`geometry.index` is null), so it draws non-indexed, as three.js draws
+   * such a mesh. The same triangles; older games keep the index. */
+  export const ALEMBIC_PLAIN_TRIANGLES_MINOR: number;
 
   /** Removes the callback or listener it was returned for. */
   export type Unsubscribe = () => void;
@@ -2076,6 +2106,19 @@ declare module "starhermit:engine" {
      * runtime started (the clock of `?render-debug=auto`'s and
      * `STARHERMIT_AUTO_LOG=1`'s lines); null before any change. */
     readonly lastChangeMs: number | null;
+    /** Since API_MINOR 67 (`AUTO_FRAME_BOUND_MINOR`): which work the
+     * presented frames wait on, under any graphics choice. `"gpu"`: the
+     * GPU's timed work is the longest share of the frame; `"cpu"`: the
+     * game's thread (its scripts and, in a browser, the engine's scene
+     * sync in its worker); `"page"`: in a browser, the page's applying,
+     * drawing and presenting, or the game's thread waiting for it, which
+     * the game's own work does not change. Judged over windows of about a
+     * second and changed only after three in a row agree, so a game may
+     * drive its own budgets by it. Without GPU timestamps only `"cpu"` and
+     * `"page"` are told, each from 75% of the frame. Null while unknown
+     * (the first seconds, or no work clearly the longest); a window that
+     * tells nothing keeps the last value. Absent before 67. */
+    readonly bound?: "gpu" | "cpu" | "page" | null;
   }
   /** GPU pass times (`stats().gpu`, since API_MINOR 34): each kind of
    * pass's mean time a frame in milliseconds over about the latest 60

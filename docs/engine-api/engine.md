@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:engine`
 
-Engine **1.67.0** (host API 1.66), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.68.0** (host API 1.67), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:engine";
@@ -2085,6 +2085,48 @@ export const ENV_FIRST_SOON_MINOR: number;
 
 66: in a browser the scene's first environment (a SkyAtmosphere's first read-back, a texture or `PMREMGenerator` result about to be `scene.environment`) is prefiltered within a few frames, at least a quarter of it and 8 ms as each frame begins, rather than 2 ms a frame (`ENV_BAKE_ASYNC_MINOR`), so it lands under a loading screen whose frames are slow; later ones, with an environment in place, are paced as before. `renderer.compileAsync(scene, camera)` asked while the scene has no environment and one is being prefiltered waits for it (at most 30 frames), so it makes the lit pipelines the scene draws with once lit. The same texels. Natively, and for older games, nothing changes.
 
+## Host API 1.67's minors (since API\_MINOR 67)
+
+### PREWARM\_ALL\_MINOR
+
+*const*
+
+```ts
+export const PREWARM_ALL_MINOR: number;
+```
+
+67: in a browser's WebGPU page a window `renderer.compileAsync` also makes the pipelines besides the lit ones the window would draw with at the current level (the post chain's full-screen steps: the level's anti-aliasing, occlusion and bloom, the game's post programs, the lens and the finish; the occlusion prepass's normals; the scene depth) and settles once they are made, so the first frame after it asks for none; under the player's Auto graphics the level prewarm makes the neighbouring levels' too. Natively, on WebGL 2 and before 67 nothing changes.
+
+### AUTO\_FRAME\_BOUND\_MINOR
+
+*const*
+
+```ts
+export const AUTO_FRAME_BOUND_MINOR: number;
+```
+
+67: under the player's Auto graphics, presented frames over the budget (under 50 a second at Auto's 60, sustained) while the GPU's timestamps show it with headroom step Auto down a whole level within seconds: the CPU's work for the scene, which a lower resolution does not cut. A step that does not shorten the frames is undone and Auto rests a minute (doubling). And `stats().auto.bound` names the work the frames wait on. Older games' Auto is as before and has no `bound`.
+
+### WEB\_FRAME\_AHEAD\_MINOR
+
+*const*
+
+```ts
+export const WEB_FRAME_AHEAD_MINOR: number;
+```
+
+67: in a browser the page asks the game's worker for its next frame as soon as a frame arrives rather than at the next animation frame, so the worker makes frame N + 1 while the page draws and the GPU runs frame N: a frame lasts about the longer of the two, not their sum. At most two frames are in flight. Natively and before 67 nothing changes.
+
+### ALEMBIC\_PLAIN\_TRIANGLES\_MINOR
+
+*const*
+
+```ts
+export const ALEMBIC_PLAIN_TRIANGLES_MINOR: number;
+```
+
+67: an AlembicCache's geometry for a sample of plain triangles (a mesh written without indices, or lit flat) has no counting index (`geometry.index` is null), so it draws non-indexed, as three.js draws such a mesh. The same triangles; older games keep the index.
+
 ### Unsubscribe
 
 *type*
@@ -2755,6 +2797,10 @@ export interface AutoStats { … }
 - `readonly lastChangeMs: number | null;`
 
   When Auto last changed its scale or rung, in milliseconds since the runtime started (the clock of `?render-debug=auto`'s and `STARHERMIT_AUTO_LOG=1`'s lines); null before any change.
+
+- `readonly bound?: "gpu" | "cpu" | "page" | null;`
+
+  Since API\_MINOR 67 (`AUTO_FRAME_BOUND_MINOR`): which work the presented frames wait on, under any graphics choice. `"gpu"`: the GPU's timed work is the longest share of the frame; `"cpu"`: the game's thread (its scripts and, in a browser, the engine's scene sync in its worker); `"page"`: in a browser, the page's applying, drawing and presenting, or the game's thread waiting for it, which the game's own work does not change. Judged over windows of about a second and changed only after three in a row agree, so a game may drive its own budgets by it. Without GPU timestamps only `"cpu"` and `"page"` are told, each from 75% of the frame. Null while unknown (the first seconds, or no work clearly the longest); a window that tells nothing keeps the last value. Absent before 67.
 
 ### GpuStats
 

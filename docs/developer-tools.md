@@ -18,15 +18,15 @@ cross-compiled; report problems.
 
 ## Downloads
 
-Developer tools 1.67.0 (macOS, Linux and Windows) are separate from the engine
+Developer tools 1.68.0 (macOS, Linux and Windows) are separate from the engine
 runtime a game pins. They are served from engine.starhermit.com.
 
 | Computer | Download | Checksum file | SHA-256 |
 |---|---|---|---|
-| macOS, Apple Silicon | [starhermit-tools-1.67.0-macos-aarch64.tar.gz](https://engine.starhermit.com/engine/tools/1.67.0/starhermit-tools-1.67.0-macos-aarch64.tar.gz) | [checksum](https://engine.starhermit.com/engine/tools/1.67.0/starhermit-tools-1.67.0-macos-aarch64.tar.gz.sha256) | `8396875e07692b3edcca3e0cf0fbaca5ad5c858396c62e3d9025e1df91637177` |
-| macOS, Intel | [starhermit-tools-1.67.0-macos-x86_64.tar.gz](https://engine.starhermit.com/engine/tools/1.67.0/starhermit-tools-1.67.0-macos-x86_64.tar.gz) | [checksum](https://engine.starhermit.com/engine/tools/1.67.0/starhermit-tools-1.67.0-macos-x86_64.tar.gz.sha256) | `89ecddbaa1f43080d73cf284528c1af61bdedac4ad928472188520f3fa62f8e4` |
-| Linux, x86-64 | [starhermit-tools-1.67.0-linux-x86_64.tar.gz](https://engine.starhermit.com/engine/tools/1.67.0/starhermit-tools-1.67.0-linux-x86_64.tar.gz) | [checksum](https://engine.starhermit.com/engine/tools/1.67.0/starhermit-tools-1.67.0-linux-x86_64.tar.gz.sha256) | `d7b3b57949d4e236b348133cadee94c72ffa9aeba5594b9c09c718ca55891012` |
-| Windows, x86-64 | [starhermit-tools-1.67.0-windows-x86_64.zip](https://engine.starhermit.com/engine/tools/1.67.0/starhermit-tools-1.67.0-windows-x86_64.zip) | [checksum](https://engine.starhermit.com/engine/tools/1.67.0/starhermit-tools-1.67.0-windows-x86_64.zip.sha256) | `ae17b915b17b288b6a3405de135375d6e2a14257b508ae00b5d9c9a9648ecdc5` |
+| macOS, Apple Silicon | [starhermit-tools-1.68.0-macos-aarch64.tar.gz](https://engine.starhermit.com/engine/tools/1.68.0/starhermit-tools-1.68.0-macos-aarch64.tar.gz) | [checksum](https://engine.starhermit.com/engine/tools/1.68.0/starhermit-tools-1.68.0-macos-aarch64.tar.gz.sha256) | `601e0b2c7f0bee094f02c006c59bcaae64f6c1aa6f9f425964cddca184f58306` |
+| macOS, Intel | [starhermit-tools-1.68.0-macos-x86_64.tar.gz](https://engine.starhermit.com/engine/tools/1.68.0/starhermit-tools-1.68.0-macos-x86_64.tar.gz) | [checksum](https://engine.starhermit.com/engine/tools/1.68.0/starhermit-tools-1.68.0-macos-x86_64.tar.gz.sha256) | `5a1801d7179eb5abae85cb221cc43c12c8cc0c55955529d18db5742ba1907074` |
+| Linux, x86-64 | [starhermit-tools-1.68.0-linux-x86_64.tar.gz](https://engine.starhermit.com/engine/tools/1.68.0/starhermit-tools-1.68.0-linux-x86_64.tar.gz) | [checksum](https://engine.starhermit.com/engine/tools/1.68.0/starhermit-tools-1.68.0-linux-x86_64.tar.gz.sha256) | `6015a30c325dd3d8eb59a7e023ef4685752bdc4124a09adfff50284b6fe6d607` |
+| Windows, x86-64 | [starhermit-tools-1.68.0-windows-x86_64.zip](https://engine.starhermit.com/engine/tools/1.68.0/starhermit-tools-1.68.0-windows-x86_64.zip) | [checksum](https://engine.starhermit.com/engine/tools/1.68.0/starhermit-tools-1.68.0-windows-x86_64.zip.sha256) | `afa92ef1f67c3cc43c662a800d25d6be562080719ce29da9d5257b53bad0f287` |
 
 [https://engine.starhermit.com/engine/tools/latest.json](https://engine.starhermit.com/engine/tools/latest.json) always lists the
 newest tools: each download's address, size, SHA-256 and version.
