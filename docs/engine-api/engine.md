@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:engine`
 
-Engine **1.68.0** (host API 1.67), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.69.0** (host API 1.68), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:engine";
@@ -2126,6 +2126,38 @@ export const ALEMBIC_PLAIN_TRIANGLES_MINOR: number;
 ```
 
 67: an AlembicCache's geometry for a sample of plain triangles (a mesh written without indices, or lit flat) has no counting index (`geometry.index` is null), so it draws non-indexed, as three.js draws such a mesh. The same triangles; older games keep the index.
+
+## Host API 1.68's minors (since API\_MINOR 68)
+
+### PIPELINE\_NAMES\_MINOR
+
+*const*
+
+```ts
+export const PIPELINE_NAMES_MINOR: number;
+```
+
+68: on a page asking for pipeline diagnostics (`?render-debug=pipelines` or `?pipeline-stats`) the page's pipeline lines name what each pipeline is for (`for material "NAME" program N mesh M layout CODE (…)`: the material's `name`, else the mesh's), and a program a bare `material.compile()` made (it takes no mesh, so it makes no pipeline) says so once when it first draws: compile with `renderer.compileAsync` and a real mesh instead. Debug output only: what is drawn, compiled and logged by the game is unchanged.
+
+### AUTO\_FRAME\_BOUND\_68\_MINOR
+
+*const*
+
+```ts
+export const AUTO_FRAME_BOUND_68_MINOR: number;
+```
+
+68: under the player's Auto graphics, the frame-bound step (`AUTO_FRAME_BOUND_MINOR`) learns where lower levels do not cut the CPU's work: a new step needs each second's frames past 1.25 budgets, a kept step that did not shorten a CPU-bound game thread by 8% rests Auto as an undo does, the rest keeps doubling until a step brings the frames under 1.2 budgets, and frames far over the budget with `stats().auto.bound` "cpu" under a GPU with headroom step whole levels, never through the trims. Older games keep 1.67's reaction.
+
+### PREWARM\_EARLY\_MINOR
+
+*const*
+
+```ts
+export const PREWARM_EARLY_MINOR: number;
+```
+
+68: in a browser's WebGPU page Auto's level prewarm (`AUTO_PREWARM_MINOR`, `PREWARM_ALL_MINOR`) goes on at once rather than after two seconds with no pipeline asked: while the game makes its own (a loading screen, a scene's start) up to 32 of the prewarm's pipelines are with the browser at once, queued among the game's, otherwise two; the neighbouring levels' post chains and normals go before their lit pipelines, and a level step goes straight on with the new neighbours. Natively, on WebGL 2 and before 68 nothing changes.
 
 ### Unsubscribe
 

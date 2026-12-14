@@ -1480,6 +1480,35 @@ declare module "starhermit:engine" {
    * (`geometry.index` is null), so it draws non-indexed, as three.js draws
    * such a mesh. The same triangles; older games keep the index. */
   export const ALEMBIC_PLAIN_TRIANGLES_MINOR: number;
+  // -- Host API 1.68's minors (since API_MINOR 68) ----------------------------
+  /** 68: on a page asking for pipeline diagnostics
+   * (`?render-debug=pipelines` or `?pipeline-stats`) the page's pipeline
+   * lines name what each pipeline is for (`for material "NAME" program N
+   * mesh M layout CODE (…)`: the material's `name`, else the mesh's), and
+   * a program a bare `material.compile()` made (it takes no mesh, so it
+   * makes no pipeline) says so once when it first draws: compile with
+   * `renderer.compileAsync` and a real mesh instead. Debug output only:
+   * what is drawn, compiled and logged by the game is unchanged. */
+  export const PIPELINE_NAMES_MINOR: number;
+  /** 68: under the player's Auto graphics, the frame-bound step
+   * (`AUTO_FRAME_BOUND_MINOR`) learns where lower levels do not cut the
+   * CPU's work: a new step needs each second's frames past 1.25 budgets, a
+   * kept step that did not shorten a CPU-bound game thread by 8% rests
+   * Auto as an undo does, the rest keeps doubling until a step brings the
+   * frames under 1.2 budgets, and frames far over the budget with
+   * `stats().auto.bound` "cpu" under a GPU with headroom step whole
+   * levels, never through the trims. Older games keep 1.67's reaction. */
+  export const AUTO_FRAME_BOUND_68_MINOR: number;
+  /** 68: in a browser's WebGPU page Auto's level prewarm
+   * (`AUTO_PREWARM_MINOR`, `PREWARM_ALL_MINOR`) goes on at once rather
+   * than after two seconds with no pipeline asked: while the game makes
+   * its own (a loading screen, a scene's start) up to 32 of the prewarm's
+   * pipelines are with the browser at once, queued among the game's,
+   * otherwise two; the neighbouring levels' post chains and normals go
+   * before their lit pipelines, and a level step goes straight on with
+   * the new neighbours. Natively, on WebGL 2 and before 68 nothing
+   * changes. */
+  export const PREWARM_EARLY_MINOR: number;
 
   /** Removes the callback or listener it was returned for. */
   export type Unsubscribe = () => void;
