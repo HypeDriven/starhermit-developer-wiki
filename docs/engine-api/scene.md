@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:scene`
 
-Engine **1.70.0** (host API 1.69), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.71.0** (host API 1.70), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:scene";
@@ -8411,6 +8411,25 @@ export class InstancedMesh extends Mesh<Material> { … }
 ```
 
 - `constructor(geometry: BufferGeometry, material: Material, count: number);`
+
+- `dispose(): void;`
+
+  Since API\_MINOR 70 (`INSTANCE_DISPOSE_MINOR`; absent before): three.js's `dispose()`. It fires `{ type: "dispose" }` to the mesh's listeners and frees its instance capacity, and any part of it held back past the budget, at once, so `usage().instances` and `usage().instancesHeldBack` drop in the same frame and the room is the game's for its next InstancedMesh (held-back meshes take what is left first). Without it the room is freed only when the collector finds the dropped mesh, which in browsers can be seconds later. A disposed mesh draws nothing. Kept in the scene (or added back) it is used again: the next sync books its capacity as a new InstancedMesh would (held back past the budget) and sends its instances whole, so remove it from the scene before or as you dispose of it, as when replacing a pool:
+
+  ```ts
+  scene.remove(old); old.dispose();
+  pool = new InstancedMesh(geometry, material, want);
+  ```
+
+  Its geometry and material are not disposed (three.js's rule).
+
+- `addEventListener(type: string, listener: (event: any) => void): void;`
+
+  Since API\_MINOR 70: three.js's EventDispatcher methods, for the `"dispose"` event (no other event is fired on an InstancedMesh).
+
+- `hasEventListener(type: string, listener: (event: any) => void): boolean;`
+- `removeEventListener(type: string, listener: (event: any) => void): void;`
+- `dispatchEvent(event: { type: string; [key: string]: unknown }): void;`
 
 - `count: number;`
 

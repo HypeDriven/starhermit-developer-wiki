@@ -1555,6 +1555,53 @@ declare module "starhermit:engine" {
    * uploaded once, as it is made, rather than made and then updated in the
    * same frame. The same pixels; older games keep the second upload. */
   export const UPLOAD_ONCE_MINOR: number;
+  // -- Host API 1.70's minors (since API_MINOR 70) ----------------------------
+  /** 70: under the player's Auto graphics, Auto's memory
+   * (`AUTO_SETTLED_MEMORY_MINOR`) keeps only a level representative of
+   * play: a level climbed to on frames far under the budget (an idle
+   * menu's) is not remembered above the highest state known to be played,
+   * which is where Auto started, raised to a rung whose frames used at
+   * least a quarter of the budget within it for 5 s, and lowered to where a
+   * step down landed. Auto still climbs on such frames; only the memory
+   * does not learn from them. The memory is new from 70 (a state 1.69 kept
+   * is forgotten); older games keep 1.69's memory. */
+  export const AUTO_REPRESENTATIVE_MEMORY_MINOR: number;
+  /** 70: in a browser's WebGPU page at most 4 asynchronous pipelines are
+   * with the browser at once (`PIPELINES_FED_MINOR`'s 8 before), the
+   * game's and the prewarm's alike. What is drawn is the same. Natively,
+   * on WebGL 2 and before 70 nothing changes. */
+  export const PIPELINES_FED_FOUR_MINOR: number;
+  /** 70: on a page asking for pipeline diagnostics
+   * (`PIPELINE_NAMES_MINOR`), each label ends with where its pipeline
+   * comes from: `origin CLASS uniforms [A, B, …] path ROOT/…/MESH` (the
+   * material's class, its first 12 uniforms' names, the mesh's path from
+   * the root, its 12 nearest objects); a pipeline a pass into a render
+   * target without `asyncPipelines` makes synchronously ends with
+   * `into target N WxH`, and the first such for each target logs a line
+   * naming it; the bare-`compile()` warning names the mesh that first drew
+   * the program. Debug output only. */
+  export const PIPELINE_ORIGINS_MINOR: number;
+  /** 70: a browser (and a 32-bit machine's runtime) warns once a load for
+   * each `engine.limits.at.<level>.<limit>=` line it holds below the value
+   * asked, as the base `engine.limits.<limit>=` line's warning already did.
+   * What is held and what `budgets()` reports are unchanged. */
+  export const LEVEL_LIMIT_HOLDS_MINOR: number;
+  /** 70: `InstancedMesh.dispose()` fires three.js's `"dispose"` event and
+   * frees the mesh's instance capacity, and any part of it held back past
+   * the budget, at once; InstancedMesh has three.js's EventDispatcher
+   * methods. Older games have neither. */
+  export const INSTANCE_DISPOSE_MINOR: number;
+  /** 70: the instance budget's RangeError names the largest holders (up to
+   * eight by what they hold and eight by what they hold back, each with its
+   * label, capacity, age and whether it is in the scene), and a page asking
+   * `?render-debug=instances` (or `?pipeline-stats`) logs the same table
+   * every 300 frames. Older games' messages are as before. */
+  export const INSTANCE_HOLDERS_MINOR: number;
+  /** 70: room freed in the instance budget goes to held-back
+   * InstancedMeshes in the scene; one out of it (dropped and not collected
+   * yet, or removed) waits until it is added again. Older games readmit in
+   * node order. */
+  export const INSTANCE_READMIT_IN_SCENE_MINOR: number;
 
   /** Removes the callback or listener it was returned for. */
   export type Unsubscribe = () => void;
@@ -2345,7 +2392,11 @@ declare module "starhermit:engine" {
     /** Since API_MINOR 65 (`INSTANCE_CAP_SOFT_MINOR`; undefined before):
      * instances held back past the instance budget, the capacities of
      * InstancedMeshes that would have passed it less what they draw (not in
-     * `instances`). 0 once every mesh draws in full again. */
+     * `instances`). 0 once every mesh draws in full again. A mesh the game
+     * dropped (removed from the scene, no longer referenced) still counts
+     * here, and in `instances`, until the collector finds it: in browsers
+     * that can be seconds. From API_MINOR 70 `InstancedMesh.dispose()`
+     * frees it at once. */
     readonly instancesHeldBack?: number;
     readonly instancedMeshes: number;
     readonly sprites: number;
@@ -2486,12 +2537,36 @@ declare module "starhermit:engine" {
      * back instead: see `usage().instancesHeldBack`), so reserve before
      * growing a pool:
      * ```ts
-     * const room = budgets().instances - usage().instances;
+     * const u = usage();
+     * const room = budgets().instances - u.instances - (u.instancesHeldBack ?? 0);
      * if (want <= room) pool = new InstancedMesh(geometry, material, want);
-     * else pool = new InstancedMesh(geometry, material, room); // or drop far props
+     * else if (room > 0) pool = new InstancedMesh(geometry, material, room); // or drop far props
      * ```
-     * (growing an existing pool frees its old capacity once replaced: count
-     * the new capacity less the old one against `room`). */
+     * A replaced pool's capacity is freed only once its InstancedMesh is
+     * collected, not when the game drops it: natively within a frame or
+     * so, but in browsers when the browser's engine collects, which can be
+     * many seconds later. So do not count a dropped pool's capacity as
+     * room before `usage().instances` shows it freed; reuse a pool (set
+     * its `count` and matrices) rather than replace it where you can, or
+     * from API_MINOR 70 (`INSTANCE_DISPOSE_MINOR`) call the old pool's
+     * `dispose()`, which frees its room at once. From API_MINOR 70
+     * (`INSTANCE_HOLDERS_MINOR`) that RangeError names the largest holders:
+     * up to eight by what they hold and eight by what they hold back, each
+     * as the page's pipeline labels name it (its `name`, else its nearest
+     * named ancestor's, then `object <id>` and its uuid), with its capacity,
+     * age in frames and whether it is in the scene, and what meshes out of
+     * the scene (dropped and not collected yet) hold; a page's
+     * `?render-debug=instances` (or `?pipeline-stats`) logs the same table
+     * every 300 frames. From the same minor (`INSTANCE_READMIT_IN_SCENE_MINOR`)
+     * room freed goes to held-back meshes in the scene: one out of it waits
+     * until it is added again (it still counts against the held-back bound). From
+     * API_MINOR 65 meshes past the budget are held back, but at most the
+     * budget's worth: a game that keeps making pools against room its
+     * garbage holds ends with a RangeError once that is full too. The
+     * budget is the one settled at the start (`budgets().level`, since
+     * API_MINOR 62): `engine.limits.at.<level>.instances=` lines carry up
+     * to the levels above them, but Auto stepping up while the game runs
+     * does not raise it, and in browsers no level's is above 524,288. */
     readonly instances: number;
     readonly instancedMeshes: number;
     readonly sprites: number;
@@ -11207,6 +11282,30 @@ declare module "starhermit:scene" {
    * capacity did, and the bound was 65,536 for everything). */
   export class InstancedMesh extends Mesh<Material> {
     constructor(geometry: BufferGeometry, material: Material, count: number);
+    /** Since API_MINOR 70 (`INSTANCE_DISPOSE_MINOR`; absent before):
+     * three.js's `dispose()`. It fires `{ type: "dispose" }` to the mesh's
+     * listeners and frees its instance capacity, and any part of it held
+     * back past the budget, at once, so `usage().instances` and
+     * `usage().instancesHeldBack` drop in the same frame and the room is the
+     * game's for its next InstancedMesh (held-back meshes take what is left
+     * first). Without it the room is freed only when the collector finds the
+     * dropped mesh, which in browsers can be seconds later. A disposed mesh
+     * draws nothing. Kept in the scene (or added back) it is used again: the
+     * next sync books its capacity as a new InstancedMesh would (held back
+     * past the budget) and sends its instances whole, so remove it from the
+     * scene before or as you dispose of it, as when replacing a pool:
+     * ```ts
+     * scene.remove(old); old.dispose();
+     * pool = new InstancedMesh(geometry, material, want);
+     * ```
+     * Its geometry and material are not disposed (three.js's rule). */
+    dispose(): void;
+    /** Since API_MINOR 70: three.js's EventDispatcher methods, for the
+     * `"dispose"` event (no other event is fired on an InstancedMesh). */
+    addEventListener(type: string, listener: (event: any) => void): void;
+    hasEventListener(type: string, listener: (event: any) => void): boolean;
+    removeEventListener(type: string, listener: (event: any) => void): void;
+    dispatchEvent(event: { type: string; [key: string]: unknown }): void;
     /** Instances drawn, at most the constructor's count. From host API 1.49
      * (`INSTANCE_COUNT_SENDS_MINOR`) an attribute sent whole (`needsUpdate`
      * without update ranges) sends these instances alone, and those `count`

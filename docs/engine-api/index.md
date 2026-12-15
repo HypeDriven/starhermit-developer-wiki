@@ -7,7 +7,7 @@ english_only: true
 
 # Engine API reference
 
-Engine **1.70.0** (host API 1.69), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game.
+Engine **1.71.0** (host API 1.70), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game.
 
 This is the complete host API of the StarHermit engine for script games: every module a game imports
 by name, every member, unit, limit and error. It follows the latest release only; a game pinned to an
