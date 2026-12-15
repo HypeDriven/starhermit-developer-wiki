@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:engine`
 
-Engine **1.69.0** (host API 1.68), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.70.0** (host API 1.69), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:engine";
@@ -2158,6 +2158,68 @@ export const PREWARM_EARLY_MINOR: number;
 ```
 
 68: in a browser's WebGPU page Auto's level prewarm (`AUTO_PREWARM_MINOR`, `PREWARM_ALL_MINOR`) goes on at once rather than after two seconds with no pipeline asked: while the game makes its own (a loading screen, a scene's start) up to 32 of the prewarm's pipelines are with the browser at once, queued among the game's, otherwise two; the neighbouring levels' post chains and normals go before their lit pipelines, and a level step goes straight on with the new neighbours. Natively, on WebGL 2 and before 68 nothing changes.
+
+## Host API 1.69's minors (since API\_MINOR 69)
+
+### AUTO\_SETTLED\_MEMORY\_MINOR
+
+*const*
+
+```ts
+export const AUTO_SETTLED_MEMORY_MINOR: number;
+```
+
+69: under the player's Auto graphics, Auto starts where it settled for this game and display size, whatever the game's build: the level and rung it held 20 s without a move, kept per game, graphics backend, renderer, GPU and window size class (up to four), written as it settles and restored before the game's first frame. Another GPU or backend, or a change to the levels' definitions, forgets it; a chosen level neither uses nor writes it. A step is judged only once its own pipelines have been made (at most 20 s after it, then 2 s more), not on their stalls. Older games keep 1.68's memory and judgement.
+
+### PREWARM\_DESCENT\_MINOR
+
+*const*
+
+```ts
+export const PREWARM_DESCENT_MINOR: number;
+```
+
+69: in a browser's WebGPU page, Auto's level prewarm (`PREWARM_EARLY_MINOR`) runs ahead of a descent: while Auto moves down (its last step down within 30 s, on frames over the budget) the neighbours run down to where those frames suggest it lands (two to four levels below, the next level down first), each foreseen as a game following the level plainly would draw it (its occlusion and bloom switched on where the game's frame has none). Natively, on WebGL 2 and before 69 nothing changes.
+
+### PIPELINES\_FED\_MINOR
+
+*const*
+
+```ts
+export const PIPELINES_FED_MINOR: number;
+```
+
+69: in a browser's WebGPU page at most 8 asynchronous pipelines are with the browser at once, the game's and the prewarm's alike; the rest wait in the page in the order asked, so a burst of hundreds no longer stops the page's presentation for seconds. What is drawn is the same. Natively, on WebGL 2 and before 69 nothing changes.
+
+### PIPELINE\_LABELS\_MINOR
+
+*const*
+
+```ts
+export const PIPELINE_LABELS_MINOR: number;
+```
+
+69: on a page asking for pipeline diagnostics (`PIPELINE_NAMES_MINOR`), the names the scene sends fall back from the material's `name` to the mesh's and then its nearest named ancestor's (`mesh "NAME" (via parent)`), carry the Object3D's `id` and the first eight characters of its `uuid` where one was made (reading it never makes one), and follow a name set after the mesh first synced. Debug output only.
+
+### UPLOAD\_NAMES\_MINOR
+
+*const*
+
+```ts
+export const UPLOAD_NAMES_MINOR: number;
+```
+
+69: on a page asking for upload diagnostics (`?render-debug=textures` or `uploads`, or `?pipeline-stats`), the page logs what it makes and uploads each frame by source (the engine's own targets, the game's textures by `name`, else their file, meshes and instance buffers) and labels the WebGPU textures and buffers so. Debug output only: what is drawn and what the game hears is unchanged.
+
+### UPLOAD\_ONCE\_MINOR
+
+*const*
+
+```ts
+export const UPLOAD_ONCE_MINOR: number;
+```
+
+69: a texture given new pixels in the frame it is made, before anything draws (a `DataTexture` made with `needsUpdate` set), is uploaded once, as it is made, rather than made and then updated in the same frame. The same pixels; older games keep the second upload.
 
 ### Unsubscribe
 
