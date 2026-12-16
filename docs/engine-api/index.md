@@ -12,7 +12,7 @@ Engine **1.71.0** (host API 1.70), the latest release. Generated from the releas
 This is the complete host API of the StarHermit engine for script games: every module a game imports
 by name, every member, unit, limit and error. It follows the latest release only; a game pinned to an
 older release has that release's `.starhermit/starhermit.d.ts` (from `starhermit types`) as its own
-reference. New in host API 1.40 is summarised in [engine features](../engine-features.md); for a
+reference. Engine capabilities by area are summarised in [engine features](../engine-features.md); for a
 guided start see the [engine tutorial](../tutorials/starhermit-engine.md) and the
 [Football walkthrough](../tutorials/football.md). This reference is in English only.
 
@@ -20,27 +20,27 @@ guided start see the [engine tutorial](../tutorials/starhermit-engine.md) and th
 |---|---|
 | [`starhermit:engine`](engine.md) | Lifecycle (`onStart`, `onFixedUpdate`, `onUpdate`, `onRender`), frames and timing, graphics levels, fuel and busy states, files, the game's manifest and runtime information. |
 | [`starhermit:input`](input.md) | Actions bound from `control.*` lines, keyboard, pointer, touch and gamepads, rebinding and the on-screen controls. |
-| [`starhermit:storage`](storage.md) | The game's private stores: key-value storage, `localStorage`, settings and cloud saves. |
-| [`starhermit:scene`](scene.md) | The 3D scene after three.js r185: cameras, lights, meshes, geometries, materials, textures, loaders, animation, LOD, particles and the renderer. |
-| [`starhermit:volume`](volume.md) | Volumetric effects: smoke, explosions, fire, dust, clouds and fog banks from presets, grids and `.wvdb` files (an engine extension). |
-| [`starhermit:sky`](sky.md) | A physically based sky (`SkyAtmosphere`) with sun, moon, stars and aerial perspective, and three.js's Preetham `Sky` (host API 1.40). |
-| [`starhermit:weather`](weather.md) | Wind (`WindField`), foliage sway, and weather visuals: clouds, rain, wet surfaces and lightning (host API 1.40). |
-| [`starhermit:canvas`](canvas.md) | Off-screen 2D canvases after the web's CanvasRenderingContext2D, for textures and HUD images. |
+| [`starhermit:storage`](storage.md) | The game's private stores: key-value storage, `localStorage`, settings, game-declared Options and cloud saves. |
+| [`starhermit:scene`](scene.md) | The 3D scene after three.js r185: cameras, lights, physical materials, subsurface scattering, meshes, loaders, animation, LOD, particles, video textures and the renderer. |
+| [`starhermit:volume`](volume.md) | Volumetric effects: smoke, explosions, fire, dust, clouds, fog banks, custom fields and `.vdb`/WebVDB level sets and point clouds (an engine extension). |
+| [`starhermit:sky`](sky.md) | A physically based sky (`SkyAtmosphere`) with sun, moon, stars, aerial perspective and custom fog hooks, plus three.js's Preetham `Sky`. |
+| [`starhermit:weather`](weather.md) | Wind (`WindField`), foliage sway, and weather visuals: volumetric clouds, rain, wet surfaces and lightning. |
+| [`starhermit:canvas`](canvas.md) | Off-screen 2D canvases after the web's CanvasRenderingContext2D, with CSS filters and wide-gamut colours, for textures and HUD images. |
 | [`starhermit:draw`](draw.md) | The per-frame 2D overlay over the 3D scene (HUDs): shapes, images and text drawn in call order. |
-| [`starhermit:ui`](ui.md) | The engine's immediate-mode UI for the game's own menus and HUD panels: widgets called every frame, layout, styles and focus. |
-| [`starhermit:audio`](audio.md) | Sounds, music and the mixer after the Web Audio API. |
-| [`starhermit:platform`](platform.md) | The StarHermit platform: the signed-in player, rooms and sockets, leaderboards, achievements, replays, chat and voice. |
+| [`starhermit:ui`](ui.md) | The engine's immediate-mode UI for the game's own menus and HUD panels: widgets called every frame, layout, styles, queries and focus. |
+| [`starhermit:audio`](audio.md) | Sounds, music streams, clip filters and the mixer after the Web Audio API. |
+| [`starhermit:platform`](platform.md) | The StarHermit platform: the signed-in player, rooms and sockets, allied drop-in, AI crew agents, leaderboards, achievements, replays, chat and voice. |
 | [`starhermit:world`](world.md) | Native per-entity work: tables, kernels and bindings that move thousands of objects without per-object script. |
-| [`starhermit:physics`](physics.md) | 3D rigid bodies, colliders, joints, queries and a character controller, deterministic on every runtime (host API 1.40). |
-| [`starhermit:script`](script.md) | Other realms: classic scripts, workers, the platform's sandboxed server script run locally, and authorities for client-side prediction. |
-| [`starhermit:particles`](particles.md) | GPU particles (`GPUParticleEmitter`) and Solstice `.particles` effects (host API 1.40). |
-| [`starhermit:vehicle`](vehicle.md) | Vehicle dynamics, tracks, lap timing and autopilots (host API 1.40). |
-| [`starhermit:water`](water.md) | FFT oceans, ponds and water shading, with a deterministic wave field for gameplay (host API 1.40). |
-| [`starhermit:surfaces`](surfaces.md) | Procedural tiling surfaces, terrain blending and grass (host API 1.40). |
-| [`starhermit:controls`](controls.md) | Player controllers and camera rigs (since API\_MINOR 42, `CONTROLS_MINOR`; for a game declaring an older `engine.minor` the import throws a TypeError as the module evaluates). |
-| [`starhermit:nav`](nav.md) | Navigation for game agents (since API\_MINOR 42, `NAV_MINOR`; for a game declaring an older `engine.minor` the import throws a TypeError as the module evaluates). |
-| [`starhermit:voxel`](voxel.md) | Destructible voxel levels (since API\_MINOR 42, `VOXEL_MINOR`; for a game declaring an older `engine.minor` the import throws a TypeError as the module evaluates). |
-| [`starhermit:postprocessing`](postprocessing.md) |  |
+| [`starhermit:physics`](physics.md) | 3D rigid bodies, colliders, joints, queries and a character controller, deterministic on every runtime. |
+| [`starhermit:script`](script.md) | Other realms: classic scripts, multi-threaded workers, the platform's sandboxed server script run locally, and authorities for client-side prediction. |
+| [`starhermit:particles`](particles.md) | GPU particles (`GPUParticleEmitter`) with flipbooks, beams, distortion and Solstice `.particles` effects. |
+| [`starhermit:vehicle`](vehicle.md) | Vehicle dynamics, tracks, lap timing and autopilots. |
+| [`starhermit:water`](water.md) | FFT oceans, ponds, water shading, physical refraction and underwater rendering, with a deterministic wave field for gameplay. |
+| [`starhermit:surfaces`](surfaces.md) | Procedural tiling surfaces, terrain blending and grass. |
+| [`starhermit:controls`](controls.md) | three.js camera controls, camera rigs, `CameraDirector`, `PlayerController`, built-in movement actions and `TransformGizmo`. |
+| [`starhermit:nav`](nav.md) | Deterministic native navigation: `NavMesh` building and binary baking, A* pathfinding, `NavGrid` and `Crowd` agent steering. |
+| [`starhermit:voxel`](voxel.md) | Deterministic destructible voxel levels (`VoxelWorld`) and rigid-body `VoxelDebris`. |
+| [`starhermit:postprocessing`](postprocessing.md) | Chainable WGSL post-processing (`EffectComposer`, `RenderPass`, `OutputPass`, `ShaderPass`) and built-in three.js-style shaders and passes. |
 | [`starhermit:rooms`](rooms.md) | Enclosed rooms and what they are furnished as, for building and colony games (since API\_MINOR 60, `ROOMS_MINOR`; for a game declaring an older `engine.minor` the import throws a TypeError as the module evaluates). |
 | [`starhermit:runs`](runs.md) | Run meshes (since API\_MINOR 60, `RUN_MESH_MINOR`; for a game declaring an older `engine.minor` the import throws a TypeError as the module evaluates). |
 | [Globals](globals.md) | `console`, timers and the other built-ins available without an import. |
