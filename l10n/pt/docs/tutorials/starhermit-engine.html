@@ -4,7 +4,7 @@ lang: "pt"
 title: "Tutorial: construir um jogo com o motor StarHermit"
 source_url: "/docs/tutorials/starhermit-engine.html"
 source_path: "docs/tutorials/starhermit-engine.md"
-source_hash: "59c7a70374a42e9a152e952f2a5e2ce8cd41fa0212dd98e8e98272db8f55efc8"
+source_hash: "b6df9a1a1dffd205bf82c3104a2ef9c89bc242c2de4493403aedff9726c7517c"
 translation: "machine"
 permalink: "/pt/docs/tutorials/starhermit-engine.html"
 ---
@@ -601,8 +601,7 @@ os comandos recusam sempre que leem versões.json. Uma versão revogada é sempr
 <p>Nativamente, o JavaScript do jogo é executado em um interpretador sem JIT, bem abaixo da velocidade do navegador; ver
 <a href="/pt/docs/native-performance.html">Desempenho nativo para jogos de script</a> antes de escrever código pesado por quadro.</p>
 <p>O tempo de execução mantém todos os jogos dentro dos orçamentos, que um pacote pode diminuir com <code>engine.limits.*</code> mas
-nunca aumente, exceto seu orçamento de imagem: <code>engine.limits.image_mib</code> (host API 1.9) aumenta o padrão de 56 MiB
-para 512 MiB, dentro <code>gpu_mib</code>. O tempo do script é medido nativamente nas instruções de uma máquina de referência (<strong>combustível</strong>);
+nunca aumentar, exceto seus orçamentos de memória (veja os limites abaixo). O tempo do script é medido nativamente nas instruções de uma máquina de referência (<strong>combustível</strong>);
 os navegadores não têm combustível, mas o mesmo "não respondendo" limites:</p>
 <table>
 <thead>
@@ -653,12 +652,16 @@ comandos, ou <code>--game-id</code> ler seus limites). Ativos grandes podem fica
 (ou <code>engine.remote.urls=platform</code>: StarHermit os serve, e <code>cargo starhermit publish</code> carrega-os),
 os comandos de empacotamento fixam cada um por tamanho e SHA-256, e o tempo de execução os busca e verifica
 (<code>files.fetch</code> em <code>starhermit:engine</code>; veja as declarações da API do host).
-Uma grande cena pode aumentar seus limites em <code>starhermit.txt</code> (host API 1.14, então <code>engine.minor=14</code>):
-<code>engine.limits.mesh_mib</code> (padrão 124, até 1.536), <code>engine.limits.meshes</code> (1.008, até 4.096),
-<code>engine.limits.instanced_meshes</code> (1.024, até 4.096) e, nativamente, <code>engine.limits.heap_mib</code>
-(256, até 1.024; os navegadores não limitam o heap). Malhas e imagens juntas permanecem dentro
-<code>engine.limits.gpu_mib</code> (2 GiB), e os limites aumentados para seus tetos são para desktops: uma malha completa
-O orçamento também ocupa cerca de duas vezes o seu tamanho na memória principal, um heap completo cerca de 1,2 vezes. <code>engine.budgets()</code> e <code>game.limits</code>
+Uma grande cena pode aumentar seus limites em <code>starhermit.txt</code>. Um limite de memória que você deixa sem definir
+(<code>gpu_mib</code>, <code>mesh_mib</code>, <code>image_mib</code>, <code>heap_mib</code>, <code>instances</code>) segue o dispositivo e os gráficos
+nível (host API 1.62) e <code>engine.limits.at.&lt;level&gt;.&lt;limit&gt;=</code> define um em um nível e acima. Nativamente
+em máquinas de 64 bits os tetos são <code>gpu_mib</code> 8.192 (retido à parte do dispositivo), <code>mesh_mib</code> 6,144,
+<code>image_mib</code> 2,048, <code>heap_mib</code> 16,384, <code>wasm_mib</code> 4.096 e <code>instances</code> 1.048.576 (cada InstancedMesh's
+capacidade juntos; host API 1.61). Navegadores e máquinas de 32 bits os mantêm mais baixos, dizendo isso uma vez.
+<code>engine.limits.meshes</code> (1.008, até 4.096) e <code>engine.limits.instanced_meshes</code> (1.024, até 4.096)
+still apply. As imagens além do lado maior do nível são enviadas em tamanho menor (<code>engine.textures.fit=false</code>
+desliga isso). Os limites aumentados até o teto são para desktops: um orçamento full mesh também exige
+cerca de duas vezes o seu tamanho na memória principal, um heap completo cerca de 1,2 vezes. <code>engine.budgets()</code> e <code>game.limits</code>
 relatar o que se aplica e o <code>RangeError</code> para um orçamento completo nomeia a chave que o eleva.
 Um quadro envia no máximo 96 MiB de novas malhas e imagens para a GPU; o que um jogo faz passar que espera
 e passa pelos próximos quadros, primeiro a entrar, primeiro a sair, e os objetos são desenhados assim que sua malha e imagens tiverem

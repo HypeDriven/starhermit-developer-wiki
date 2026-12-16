@@ -709,8 +709,7 @@ Natively, game JavaScript runs on an interpreter with no JIT, well below browser
 [Native performance for script games](../native-performance.md) before writing heavy per-frame code.
 
 The runtime keeps every game within budgets, which a package may lower with `engine.limits.*` but
-never raise, except its image budget: `engine.limits.image_mib` (host API 1.9) raises the default 56 MiB up
-to 512 MiB, within `gpu_mib`. Script time is measured natively in instructions of a reference machine (**fuel**);
+never raise, except its memory budgets (see the ceilings below). Script time is measured natively in instructions of a reference machine (**fuel**);
 browsers have no fuel but the same "not responding" limits:
 
 | Phase | Fuel | "Not responding" after |
@@ -740,12 +739,16 @@ commands, or `--game-id` to read its limits). Large assets can stay off the uplo
 (or `engine.remote.urls=platform`: StarHermit serves them, and `cargo starhermit publish` uploads them),
 the packaging commands pin each by size and SHA-256, and the runtime fetches and checks them
 (`files.fetch` in `starhermit:engine`; see the host API's declarations).
-A big scene can raise its limits in `starhermit.txt` (host API 1.14, so `engine.minor=14`):
-`engine.limits.mesh_mib` (default 124, up to 1,536), `engine.limits.meshes` (1,008, up to 4,096),
-`engine.limits.instanced_meshes` (1,024, up to 4,096) and, natively, `engine.limits.heap_mib`
-(256, up to 1,024; browsers do not limit the heap). Meshes and images together stay within
-`engine.limits.gpu_mib` (2 GiB), and limits raised to their ceilings are for desktops: a full mesh
-budget also takes about twice its size in main memory, a full heap about 1.2 times. `engine.budgets()` and `game.limits`
+A big scene can raise its limits in `starhermit.txt`. A memory limit you leave unset
+(`gpu_mib`, `mesh_mib`, `image_mib`, `heap_mib`, `instances`) follows the device and the graphics
+level (host API 1.62), and `engine.limits.at.<level>.<limit>=` sets one at a level and above. Natively
+on 64-bit machines the ceilings are `gpu_mib` 8,192 (held to the device's share), `mesh_mib` 6,144,
+`image_mib` 2,048, `heap_mib` 16,384, `wasm_mib` 4,096 and `instances` 1,048,576 (every InstancedMesh's
+capacity together; host API 1.61). Browsers and 32-bit machines hold them lower, saying so once.
+`engine.limits.meshes` (1,008, up to 4,096) and `engine.limits.instanced_meshes` (1,024, up to 4,096)
+still apply. Images past the level's largest side are uploaded smaller (`engine.textures.fit=false`
+turns that off). Limits raised to their ceilings are for desktops: a full mesh budget also takes
+about twice its size in main memory, a full heap about 1.2 times. `engine.budgets()` and `game.limits`
 report what applies, and the `RangeError` for a full budget names the key that raises it.
 A frame sends at most 96 MiB of new meshes and images to the GPU; what a game makes past that waits
 and goes over the next frames, first in, first out, and objects draw once their mesh and images have

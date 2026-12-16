@@ -4,7 +4,7 @@ lang: "fr"
 title: "Tutoriel : créer un jeu avec le moteur StarHermit"
 source_url: "/docs/tutorials/starhermit-engine.html"
 source_path: "docs/tutorials/starhermit-engine.md"
-source_hash: "59c7a70374a42e9a152e952f2a5e2ce8cd41fa0212dd98e8e98272db8f55efc8"
+source_hash: "b6df9a1a1dffd205bf82c3104a2ef9c89bc242c2de4493403aedff9726c7517c"
 translation: "machine"
 permalink: "/fr/docs/tutorials/starhermit-engine.html"
 ---
@@ -601,8 +601,7 @@ les commandes le refusent à chaque fois qu'elles lisent versions.json. Une vers
 <p>Nativement, le JavaScript du jeu s'exécute sur un interpréteur sans JIT, bien en dessous de la vitesse du navigateur ; voir
 <a href="/fr/docs/native-performance.html">Performances natives pour les jeux de script</a> avant d'écrire du code lourd par image.</p>
 <p>Le runtime maintient chaque jeu dans les limites des budgets, qu'un package peut réduire avec <code>engine.limits.*</code> mais
-ne jamais augmenter, sauf son budget image : <code>engine.limits.image_mib</code> (API hôte 1.9) augmente la valeur par défaut de 56&#160;Mio
-à 512&#160;Mio, dans <code>gpu_mib</code>. Le temps de script est mesuré nativement en instructions d'une machine de référence (<strong>carburant</strong>);
+ne jamais augmenter, sauf ses budgets mémoire (voir les plafonds ci-dessous). Le temps de script est mesuré nativement en instructions d'une machine de référence (<strong>carburant</strong>);
 les navigateurs n'ont pas de carburant mais pareil "ne répond pas" limites :</p>
 <table>
 <thead>
@@ -653,12 +652,16 @@ commandes, ou <code>--game-id</code> lire ses limites). Les ressources volumineu
 (ou <code>engine.remote.urls=platform</code>: StarHermit les sert, et <code>cargo starhermit publish</code> les télécharge),
 les commandes d'empaquetage épinglent chacune par taille et SHA-256, et le runtime les récupère et les vérifie
 (<code>files.fetch</code> dans <code>starhermit:engine</code>; voir les déclarations de l'API hôte).
-Une grande scène peut repousser ses limites <code>starhermit.txt</code> (API hôte 1.14, donc <code>engine.minor=14</code>):
-<code>engine.limits.mesh_mib</code> (par défaut 124, jusqu'à 1 536), <code>engine.limits.meshes</code> (1 008, jusqu'à 4 096),
-<code>engine.limits.instanced_meshes</code> (1 024, jusqu'à 4 096) et, nativement, <code>engine.limits.heap_mib</code>
-(256, jusqu'à 1&#160;024&#160;; les navigateurs ne limitent pas le tas). Les maillages et les images restent ensemble
-<code>engine.limits.gpu_mib</code> (2&#160;Gio), et les limites élevées jusqu'à leurs plafonds sont destinées aux ordinateurs de bureau&#160;: un maillage complet
-Le budget prend également environ deux fois sa taille dans la mémoire principale, soit un tas complet environ 1,2 fois. <code>engine.budgets()</code> et <code>game.limits</code>
+Une grande scène peut repousser ses limites <code>starhermit.txt</code>. Une limite de mémoire que vous laissez non définie
+(<code>gpu_mib</code>, <code>mesh_mib</code>, <code>image_mib</code>, <code>heap_mib</code>, <code>instances</code>) suit l'appareil et les graphiques
+niveau (API hôte 1.62), et <code>engine.limits.at.&lt;level&gt;.&lt;limit&gt;=</code> en place un à un niveau et au-dessus. Nativement
+sur les machines 64 bits, les plafonds sont <code>gpu_mib</code> 8 192 (détenus en part de l'appareil), <code>mesh_mib</code> 6,144,
+<code>image_mib</code> 2,048, <code>heap_mib</code> 16,384, <code>wasm_mib</code> 4 096 et <code>instances</code> 1 048 576 (chaque InstancedMesh
+capacité ensemble&#160;; API hôte 1.61). Les navigateurs et les machines 32 bits les maintiennent plus bas, en le disant une fois.
+<code>engine.limits.meshes</code> (1 008, jusqu'à 4 096) et <code>engine.limits.instanced_meshes</code> (1 024, jusqu'à 4 096)
+s'appliquent toujours. Les images au-delà du plus grand côté du niveau sont téléchargées plus petites (<code>engine.textures.fit=false</code>
+l'éteint). Les limites élevées jusqu'à leurs plafonds concernent les ordinateurs de bureau&#160;: un budget maillé complet prend également
+environ deux fois sa taille en mémoire principale, soit un tas complet environ 1,2 fois. <code>engine.budgets()</code> et <code>game.limits</code>
 signaler ce qui s'applique, et le <code>RangeError</code> pour un budget complet, nomme la clé qui le fait monter.
 Une trame envoie au maximum 96&#160;Mio de nouveaux maillages et images au GPU&#160;; quel jeu fait passé qui attend
 et passe en revue les images suivantes, premier entré, premier sorti, et les objets sont dessinés une fois que leur maillage et leurs images ont été créés.

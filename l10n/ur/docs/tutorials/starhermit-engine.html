@@ -4,7 +4,7 @@ lang: "ur"
 title: "ٹیوٹوریل: StarHermit انجن کے ساتھ ایک گیم بنائیں"
 source_url: "/docs/tutorials/starhermit-engine.html"
 source_path: "docs/tutorials/starhermit-engine.md"
-source_hash: "59c7a70374a42e9a152e952f2a5e2ce8cd41fa0212dd98e8e98272db8f55efc8"
+source_hash: "b6df9a1a1dffd205bf82c3104a2ef9c89bc242c2de4493403aedff9726c7517c"
 translation: "machine"
 permalink: "/ur/docs/tutorials/starhermit-engine.html"
 ---
@@ -601,8 +601,7 @@ curl --fail-with-body -X POST https://api.starhermit.com/api/v1/me/github-games/
 <p>مقامی طور پر، گیم JavaScript ایک مترجم پر چلتا ہے جس میں JIT نہیں ہے، براؤزر کی رفتار سے بہت کم ہے۔ دیکھیں
 <a href="/ur/docs/native-performance.html">اسکرپٹ گیمز کے لیے مقامی کارکردگی</a> بھاری فی فریم کوڈ لکھنے سے پہلے۔</p>
 <p>رن ٹائم ہر گیم کو بجٹ کے اندر رکھتا ہے، جس کے ساتھ پیکج کم ہو سکتا ہے۔ <code>engine.limits.*</code> لیکن
-کبھی نہیں بڑھائیں، سوائے اس کے امیج بجٹ کے: <code>engine.limits.image_mib</code> (میزبان API 1.9) پہلے سے طے شدہ 56 MiB کو بڑھاتا ہے۔
-512 ایم بی کے اندر اندر <code>gpu_mib</code>. اسکرپٹ کا وقت ایک حوالہ مشین کی ہدایات میں مقامی طور پر ماپا جاتا ہے (<strong>ایندھن</strong>);
+اس کے میموری بجٹ کے علاوہ کبھی بھی اضافہ نہ کریں (ذیل میں چھتیں دیکھیں)۔ اسکرپٹ کا وقت ایک حوالہ مشین کی ہدایات میں مقامی طور پر ماپا جاتا ہے (<strong>ایندھن</strong>);
 براؤزر میں کوئی ایندھن نہیں ہے لیکن ایک ہی ہے۔ "جواب نہیں دے رہا" حدود:</p>
 <table>
 <thead>
@@ -653,12 +652,16 @@ curl --fail-with-body -X POST https://api.starhermit.com/api/v1/me/github-games/
 (یا <code>engine.remote.urls=platform</code>: StarHermit ان کی خدمت کرتا ہے، اور <code>cargo starhermit publish</code> انہیں اپ لوڈ کرتا ہے)
 پیکیجنگ کمانڈز ہر ایک کو سائز اور SHA-256 کے حساب سے پن کرتی ہیں، اور رن ٹائم ان کو لاتا اور چیک کرتا ہے۔
 (<code>files.fetch</code> میں <code>starhermit:engine</code>; میزبان API کے اعلانات دیکھیں)۔
-ایک بڑا منظر اپنی حدود کو بڑھا سکتا ہے۔ <code>starhermit.txt</code> (میزبان API 1.14، تو <code>engine.minor=14</code>):
-<code>engine.limits.mesh_mib</code> (پہلے سے طے شدہ 124، 1,536 تک) <code>engine.limits.meshes</code> (1,008، 4,096 تک)
-<code>engine.limits.instanced_meshes</code> (1,024، 4,096 تک) اور، مقامی طور پر، <code>engine.limits.heap_mib</code>
-(256، 1,024 تک؛ براؤزر ہیپ کو محدود نہیں کرتے)۔ میش اور امیجز ایک ساتھ اندر ہی رہتے ہیں۔
-<code>engine.limits.gpu_mib</code> (2 GiB)، اور ان کی چھتوں تک کی حدیں ڈیسک ٹاپس کے لیے ہیں: ایک مکمل میش
-بجٹ بھی مین میموری میں اپنے سائز سے تقریباً دوگنا لیتا ہے، ایک مکمل ڈھیر تقریباً 1.2 گنا۔ <code>engine.budgets()</code> اور <code>game.limits</code>
+ایک بڑا منظر اپنی حدود کو بڑھا سکتا ہے۔ <code>starhermit.txt</code>. میموری کی ایک حد جو آپ سیٹ کیے بغیر چھوڑ دیتے ہیں۔
+(<code>gpu_mib</code>, <code>mesh_mib</code>, <code>image_mib</code>, <code>heap_mib</code>, <code>instances</code>) ڈیوائس اور گرافکس کی پیروی کرتا ہے۔
+سطح (میزبان API 1.62)، اور <code>engine.limits.at.&lt;level&gt;.&lt;limit&gt;=</code> ایک کو ایک سطح اور اس سے اوپر سیٹ کرتا ہے۔ مقامی طور پر
+64 بٹ مشینوں پر چھتیں ہیں۔ <code>gpu_mib</code> 8,192 (آلہ کے حصہ پر رکھا گیا) <code>mesh_mib</code> 6,144,
+<code>image_mib</code> 2,048, <code>heap_mib</code> 16,384, <code>wasm_mib</code> 4,096 اور <code>instances</code> 1,048,576 (ہر انسٹانسڈ میش کا
+ایک ساتھ صلاحیت؛ میزبان API 1.61)۔ براؤزر اور 32 بٹ مشینیں انہیں نیچے رکھتی ہیں، ایک بار ایسا کہہ کر۔
+<code>engine.limits.meshes</code> (1,008، 4,096 تک) اور <code>engine.limits.instanced_meshes</code> (1,024، 4,096 تک)
+اب بھی لاگو کریں. لیول کی سب سے بڑی سائیڈ سے آگے کی تصاویر چھوٹی اپ لوڈ کی جاتی ہیں (<code>engine.textures.fit=false</code>
+اسے بند کر دیتا ہے)۔ ڈیسک ٹاپس کے لیے ان کی چھتوں تک بڑھائی گئی حدیں ہیں: ایک مکمل میش بجٹ بھی لیتا ہے۔
+مین میموری میں اس کے سائز سے تقریباً دوگنا، ایک مکمل ڈھیر تقریباً 1.2 گنا۔ <code>engine.budgets()</code> اور <code>game.limits</code>
 رپورٹ کریں جو لاگو ہوتا ہے، اور <code>RangeError</code> مکمل بجٹ کے لیے اس کلید کا نام دیتا ہے جو اسے اٹھاتی ہے۔
 ایک فریم زیادہ سے زیادہ 96 MiB نئی میشیں اور تصاویر GPU کو بھیجتا ہے۔ کیا کھیل ماضی بناتا ہے جو انتظار کرتا ہے۔
 اور اگلے فریموں پر جاتا ہے، سب سے پہلے اندر، پہلے باہر، اور اشیاء ایک بار اپنی میش اور امیجز کی طرف کھینچتی ہیں۔

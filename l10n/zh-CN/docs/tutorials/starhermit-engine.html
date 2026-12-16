@@ -4,7 +4,7 @@ lang: "zh-CN"
 title: "教程：使用 StarHermit 引擎构建游戏"
 source_url: "/docs/tutorials/starhermit-engine.html"
 source_path: "docs/tutorials/starhermit-engine.md"
-source_hash: "59c7a70374a42e9a152e952f2a5e2ce8cd41fa0212dd98e8e98272db8f55efc8"
+source_hash: "b6df9a1a1dffd205bf82c3104a2ef9c89bc242c2de4493403aedff9726c7517c"
 translation: "machine"
 permalink: "/zh-CN/docs/tutorials/starhermit-engine.html"
 ---
@@ -601,8 +601,7 @@ SHA-256 索引列出了它找到的内容：再次打包并上传命令写入的
 <p>游戏 JavaScript 本身在没有 JIT 的解释器上运行，远低于浏览器速度；看
 <a href="/zh-CN/docs/native-performance.html">脚本游戏的本机性能</a> 在编写大量的每帧代码之前。</p>
 <p>运行时使每个游戏都在预算之内，而包可能会降低预算 <code>engine.limits.*</code> 但是
-永远不要提高，除了形象预算： <code>engine.limits.image_mib</code> （主机 API 1.9）将默认值提高 56 MiB
-至 512 MiB，以内 <code>gpu_mib</code>。脚本时间是根据参考机器的指令本地测量的（<strong>燃料</strong>）；
+永远不要提高，除了内存预算（参见下面的上限）。脚本时间是根据参考机器的指令本地测量的（<strong>燃料</strong>）；
 浏览器没有燃料但都一样 "没有回应" 限制：</p>
 <table>
 <thead>
@@ -653,12 +652,16 @@ SHA-256 索引列出了它找到的内容：再次打包并上传命令写入的
 （或 <code>engine.remote.urls=platform</code>：StarHermit 为他们服务，并且 <code>cargo starhermit publish</code> 上传），
 打包命令按大小和 SHA-256 固定，运行时获取并检查它们
 （<code>files.fetch</code> 在 <code>starhermit:engine</code>;请参阅主机 API 的声明）。
-大场景可以提高其极限 <code>starhermit.txt</code> （主机 API 1.14，所以 <code>engine.minor=14</code>):
-<code>engine.limits.mesh_mib</code> （默认 124，最多 1,536）， <code>engine.limits.meshes</code> （1,008，最多 4,096），
-<code>engine.limits.instanced_meshes</code> （1,024，最多 4,096）并且本身， <code>engine.limits.heap_mib</code>
-（256，最多 1,024；浏览器不限制堆）。网格和图像一起留在内部
-<code>engine.limits.gpu_mib</code> (2 GiB)，并且上限提高到桌面：全网状
-预算还占用主内存大小的大约两倍，大约是完整堆的 1.2 倍。 <code>engine.budgets()</code> 和 <code>game.limits</code>
+大场景可以提高其极限 <code>starhermit.txt</code>。您未设置的内存限制
+（<code>gpu_mib</code>, <code>mesh_mib</code>, <code>image_mib</code>, <code>heap_mib</code>, <code>instances</code>) 遵循设备和图形
+级别（主机 API 1.62），以及 <code>engine.limits.at.&lt;level&gt;.&lt;limit&gt;=</code> 将其设置为某一级别及以上。原生地
+on 64-bit machines the ceilings are <code>gpu_mib</code> 8,192（持有设备份额）， <code>mesh_mib</code> 6,144,
+<code>image_mib</code> 2,048, <code>heap_mib</code> 16,384, <code>wasm_mib</code> 4,096 和 <code>instances</code> 1,048,576（每个 InstancedMesh 的
+共同能力；主机 API 1.61）。浏览器和 32 位机器将它们压低，曾经这样说过。
+<code>engine.limits.meshes</code> （1,008，最多 4,096）和 <code>engine.limits.instanced_meshes</code> （1,024，最多 4,096）
+仍然适用。超过关卡最大边的图像会上传得更小（<code>engine.textures.fit=false</code>
+将其关闭）。桌面的上限提高了：全网状预算也需要
+大约是主内存大小的两倍，大约是完整堆的 1.2 倍。 <code>engine.budgets()</code> 和 <code>game.limits</code>
 报告适用的内容，以及 <code>RangeError</code> 对于完整的预算，请说出提高预算的关键。
 一帧最多向 GPU 发送 96 MiB 的新网格和图像；游戏是多么值得等待的事情
 并按照先进先出的方式遍历下一帧，一旦对象的网格和图像完成，就会绘制对象

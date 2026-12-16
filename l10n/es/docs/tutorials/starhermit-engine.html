@@ -4,7 +4,7 @@ lang: "es"
 title: "Tutorial: crea un juego con el motor StarHermit"
 source_url: "/docs/tutorials/starhermit-engine.html"
 source_path: "docs/tutorials/starhermit-engine.md"
-source_hash: "59c7a70374a42e9a152e952f2a5e2ce8cd41fa0212dd98e8e98272db8f55efc8"
+source_hash: "b6df9a1a1dffd205bf82c3104a2ef9c89bc242c2de4493403aedff9726c7517c"
 translation: "machine"
 permalink: "/es/docs/tutorials/starhermit-engine.html"
 ---
@@ -601,8 +601,7 @@ Los comandos lo rechazan cada vez que leen versiones.json. Una liberación revoc
 <p>De forma nativa, el JavaScript del juego se ejecuta en un intérprete sin JIT, muy por debajo de la velocidad del navegador; ver
 <a href="/es/docs/native-performance.html">Rendimiento nativo para juegos de script</a> antes de escribir código pesado por cuadro.</p>
 <p>El tiempo de ejecución mantiene cada juego dentro de los presupuestos, que un paquete puede reducir con <code>engine.limits.*</code> pero
-nunca aumentar, excepto su presupuesto de imagen: <code>engine.limits.image_mib</code> (host API 1.9) aumenta los 56 MiB predeterminados
-a 512 MiB, dentro de <code>gpu_mib</code>. El tiempo del guión se mide de forma nativa en las instrucciones de una máquina de referencia (<strong>combustible</strong>);
+nunca aumente, excepto sus presupuestos de memoria (consulte los límites máximos a continuación). El tiempo del guión se mide de forma nativa en las instrucciones de una máquina de referencia (<strong>combustible</strong>);
 Los navegadores no tienen combustible pero lo mismo. "no responder" límites:</p>
 <table>
 <thead>
@@ -653,12 +652,16 @@ comandos, o <code>--game-id</code> leer sus límites). Los activos grandes puede
 (o <code>engine.remote.urls=platform</code>: StarHermit les sirve, y <code>cargo starhermit publish</code> los sube),
 los comandos de empaquetado fijan cada uno por tamaño y SHA-256, y el tiempo de ejecución los busca y verifica
 (<code>files.fetch</code> en <code>starhermit:engine</code>; consulte las declaraciones de la API del host).
-Un gran escenario puede elevar sus límites en <code>starhermit.txt</code> (host API 1.14, por lo que <code>engine.minor=14</code>):
-<code>engine.limits.mesh_mib</code> (predeterminado 124, hasta 1536), <code>engine.limits.meshes</code> (1.008, hasta 4.096),
-<code>engine.limits.instanced_meshes</code> (1.024, hasta 4.096) y, de forma nativa, <code>engine.limits.heap_mib</code>
-(256, hasta 1024; los navegadores no limitan el montón). Las mallas y las imágenes juntas permanecen dentro
-<code>engine.limits.gpu_mib</code> (2 GiB), y los límites elevados al techo son para computadoras de escritorio: una malla completa
-El presupuesto también ocupa aproximadamente el doble de su tamaño en la memoria principal, un montón completo aproximadamente 1,2 veces. <code>engine.budgets()</code> y <code>game.limits</code>
+Un gran escenario puede elevar sus límites en <code>starhermit.txt</code>. Un límite de memoria que dejas sin establecer
+(<code>gpu_mib</code>, <code>mesh_mib</code>, <code>image_mib</code>, <code>heap_mib</code>, <code>instances</code>) sigue el dispositivo y los gráficos
+nivel (host API 1.62), y <code>engine.limits.at.&lt;level&gt;.&lt;limit&gt;=</code> establece uno en un nivel y superior. De forma nativa
+en máquinas de 64 bits los límites son <code>gpu_mib</code> 8.192 (mantenidos sobre la participación del dispositivo), <code>mesh_mib</code> 6,144,
+<code>image_mib</code> 2,048, <code>heap_mib</code> 16,384, <code>wasm_mib</code> 4.096 y <code>instances</code> 1.048.576 (cada InstancedMesh
+capacidad juntos; API de host 1.61). Los navegadores y las máquinas de 32 bits los mantienen más bajos, y lo dicen una vez.
+<code>engine.limits.meshes</code> (1.008, hasta 4.096) y <code>engine.limits.instanced_meshes</code> (1.024, hasta 4.096)
+todavía se aplica. Las imágenes que pasan del lado más grande del nivel se cargan más pequeñas (<code>engine.textures.fit=false</code>
+lo apaga). Los límites elevados hasta el techo son para las computadoras de escritorio: un presupuesto completo también requiere
+aproximadamente el doble de su tamaño en la memoria principal, un montón completo aproximadamente 1,2 veces. <code>engine.budgets()</code> y <code>game.limits</code>
 informar lo que aplica, y el <code>RangeError</code> para un presupuesto completo nombra la clave que lo plantea.
 Un fotograma envía como máximo 96 MiB de nuevas mallas e imágenes a la GPU; que juego hace pasado que espera
 y repasa los siguientes cuadros, primero en entrar, primero en salir, y los objetos se dibujan una vez que su malla e imágenes han

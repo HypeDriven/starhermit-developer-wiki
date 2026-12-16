@@ -4,7 +4,7 @@ lang: "hi"
 title: "ट्यूटोरियल: StarHermit इंजन के साथ एक गेम बनाएं"
 source_url: "/docs/tutorials/starhermit-engine.html"
 source_path: "docs/tutorials/starhermit-engine.md"
-source_hash: "59c7a70374a42e9a152e952f2a5e2ce8cd41fa0212dd98e8e98272db8f55efc8"
+source_hash: "b6df9a1a1dffd205bf82c3104a2ef9c89bc242c2de4493403aedff9726c7517c"
 translation: "machine"
 permalink: "/hi/docs/tutorials/starhermit-engine.html"
 ---
@@ -601,8 +601,7 @@ curl --fail-with-body -X POST https://api.starhermit.com/api/v1/me/github-games/
 <p>मूल रूप से, गेम जावास्क्रिप्ट बिना जेआईटी वाले दुभाषिया पर चलता है, जो ब्राउज़र गति से काफी नीचे है; देखना
 <a href="/hi/docs/native-performance.html">स्क्रिप्ट गेम के लिए मूल प्रदर्शन</a> भारी प्रति-फ़्रेम कोड लिखने से पहले।</p>
 <p>रनटाइम प्रत्येक गेम को बजट के भीतर रखता है, जिसे एक पैकेज कम कर सकता है <code>engine.limits.*</code> लेकिन
-अपनी छवि बजट को छोड़कर, कभी न बढ़ाएं: <code>engine.limits.image_mib</code> (होस्ट एपीआई 1.9) डिफ़ॉल्ट 56 एमआईबी को ऊपर उठाता है
-512 एमआईबी तक, भीतर <code>gpu_mib</code>. स्क्रिप्ट समय को मूल रूप से एक संदर्भ मशीन के निर्देशों में मापा जाता है (<strong>ईंधन</strong>);
+इसके मेमोरी बजट को छोड़कर, कभी भी बढ़ोतरी न करें (नीचे अधिकतम सीमा देखें)। स्क्रिप्ट समय को मूल रूप से एक संदर्भ मशीन के निर्देशों में मापा जाता है (<strong>ईंधन</strong>);
 ब्राउज़रों के पास कोई ईंधन नहीं है लेकिन वही है "जवाब नहीं दे रहे" सीमाएँ:</p>
 <table>
 <thead>
@@ -653,12 +652,16 @@ curl --fail-with-body -X POST https://api.starhermit.com/api/v1/me/github-games/
 (या <code>engine.remote.urls=platform</code>: स्टारहर्मिट उनकी सेवा करता है, और <code>cargo starhermit publish</code> उन्हें अपलोड करता है),
 पैकेजिंग कमांड प्रत्येक को आकार और SHA-256 के अनुसार पिन करते हैं, और रनटाइम उन्हें लाता है और जांचता है
 (<code>files.fetch</code> में <code>starhermit:engine</code>; होस्ट एपीआई की घोषणाएँ देखें)।
-एक बड़ा दृश्य अपनी सीमाएँ बढ़ा सकता है <code>starhermit.txt</code> (होस्ट एपीआई 1.14, तो <code>engine.minor=14</code>):
-<code>engine.limits.mesh_mib</code> (डिफ़ॉल्ट 124, 1,536 तक), <code>engine.limits.meshes</code> (1,008, 4,096 तक),
-<code>engine.limits.instanced_meshes</code> (1,024, 4,096 तक) और, मूल रूप से, <code>engine.limits.heap_mib</code>
-(256, 1,024 तक; ब्राउज़र ढेर को सीमित नहीं करते हैं)। जाल और छवियाँ एक साथ भीतर रहती हैं
-<code>engine.limits.gpu_mib</code> (2 GiB), और उनकी छत तक बढ़ाई गई सीमाएं डेस्कटॉप के लिए हैं: एक पूर्ण जाल
-बजट भी मुख्य मेमोरी में अपने आकार से लगभग दोगुना, एक पूर्ण ढेर लगभग 1.2 गुना लेता है। <code>engine.budgets()</code> और <code>game.limits</code>
+एक बड़ा दृश्य अपनी सीमाएँ बढ़ा सकता है <code>starhermit.txt</code>. एक स्मृति सीमा जिसे आप बिना सेट किये छोड़ देते हैं
+(<code>gpu_mib</code>, <code>mesh_mib</code>, <code>image_mib</code>, <code>heap_mib</code>, <code>instances</code>) डिवाइस और ग्राफ़िक्स का अनुसरण करता है
+स्तर (होस्ट एपीआई 1.62), और <code>engine.limits.at.&lt;level&gt;.&lt;limit&gt;=</code> एक को एक स्तर और उससे ऊपर स्थापित करता है। मूल रूप से
+64-बिट मशीनों पर छतें होती हैं <code>gpu_mib</code> 8,192 (डिवाइस के हिस्से के लिए रखा गया), <code>mesh_mib</code> 6,144,
+<code>image_mib</code> 2,048, <code>heap_mib</code> 16,384, <code>wasm_mib</code> 4,096 और <code>instances</code> 1,048,576 (प्रत्येक इंस्टेंस्डमेश का
+क्षमता एक साथ; होस्ट एपीआई 1.61)। ब्राउज़र और 32-बिट मशीनें उन्हें एक बार ऐसा कहकर नीचे रखती हैं।
+<code>engine.limits.meshes</code> (1,008, 4,096 तक) और <code>engine.limits.instanced_meshes</code> (1,024, 4,096 तक)
+अभी भी लागू करें. स्तर के सबसे बड़े हिस्से से आगे की छवियाँ छोटी अपलोड की जाती हैं (<code>engine.textures.fit=false</code>
+उसे बंद कर देता है)। डेस्कटॉप के लिए उनकी छत तक की सीमाएँ बढ़ा दी गई हैं: एक पूर्ण जाल बजट भी लगता है
+मुख्य मेमोरी में इसके आकार का लगभग दोगुना, एक पूर्ण ढेर लगभग 1.2 गुना। <code>engine.budgets()</code> और <code>game.limits</code>
 रिपोर्ट करें कि क्या लागू होता है, और <code>RangeError</code> पूर्ण बजट के लिए उस कुंजी का नाम बताएं जो इसे बढ़ाती है।
 एक फ़्रेम अधिकतम 96 MiB नए मेश और चित्र GPU को भेजता है; खेल कैसा अतीत बनाता है जो इंतज़ार करता है
 और अगले फ्रेम पर जाता है, पहले अंदर, पहले बाहर, और वस्तुएं एक बार उनके जाल और छवियों को खींचने के बाद खींचती हैं

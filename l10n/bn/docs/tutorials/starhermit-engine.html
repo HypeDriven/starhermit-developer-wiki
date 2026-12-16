@@ -4,7 +4,7 @@ lang: "bn"
 title: "টিউটোরিয়াল: StarHermit ইঞ্জিন দিয়ে একটি গেম তৈরি করুন"
 source_url: "/docs/tutorials/starhermit-engine.html"
 source_path: "docs/tutorials/starhermit-engine.md"
-source_hash: "59c7a70374a42e9a152e952f2a5e2ce8cd41fa0212dd98e8e98272db8f55efc8"
+source_hash: "b6df9a1a1dffd205bf82c3104a2ef9c89bc242c2de4493403aedff9726c7517c"
 translation: "machine"
 permalink: "/bn/docs/tutorials/starhermit-engine.html"
 ---
@@ -601,8 +601,7 @@ curl --fail-with-body -X POST https://api.starhermit.com/api/v1/me/github-games/
 <p>স্থানীয়ভাবে, গেম জাভাস্ক্রিপ্ট একটি দোভাষীতে চলে কোন JIT ছাড়াই, ব্রাউজারের গতির নিচে; দেখুন
 <a href="/bn/docs/native-performance.html">স্ক্রিপ্ট গেমের জন্য নেটিভ পারফরম্যান্স</a> ভারী প্রতি ফ্রেম কোড লেখার আগে।</p>
 <p>রানটাইম প্রতিটি গেমকে বাজেটের মধ্যে রাখে, যা একটি প্যাকেজের সাথে কম হতে পারে <code>engine.limits.*</code> কিন্তু
-কখনো বাড়াবেন না, এর ইমেজ বাজেট ছাড়া: <code>engine.limits.image_mib</code> (হোস্ট API 1.9) ডিফল্ট 56 MiB আপ করে
-512 MiB এর মধ্যে <code>gpu_mib</code>. রেফারেন্স মেশিনের নির্দেশাবলীতে স্ক্রিপ্টের সময় স্থানীয়ভাবে পরিমাপ করা হয় (<strong>জ্বালানী</strong>);
+এর মেমরি বাজেট ছাড়া কখনই বাড়াবেন না (নীচের সিলিং দেখুন)। রেফারেন্স মেশিনের নির্দেশাবলীতে স্ক্রিপ্টের সময় স্থানীয়ভাবে পরিমাপ করা হয় (<strong>জ্বালানী</strong>);
 ব্রাউজারে কোন জ্বালানি নেই কিন্তু একই "সাড়া না" সীমা:</p>
 <table>
 <thead>
@@ -653,12 +652,16 @@ curl --fail-with-body -X POST https://api.starhermit.com/api/v1/me/github-games/
 (বা <code>engine.remote.urls=platform</code>: StarHermit তাদের পরিবেশন করে, এবং <code>cargo starhermit publish</code> তাদের আপলোড করে),
 প্যাকেজিং কমান্ড প্রতিটি আকার এবং SHA-256 দ্বারা পিন করে, এবং রানটাইম তাদের নিয়ে আসে এবং পরীক্ষা করে
 (<code>files.fetch</code> মধ্যে <code>starhermit:engine</code>; হোস্ট API এর ঘোষণা দেখুন)।
-একটি বড় দৃশ্য এর সীমা বাড়াতে পারে <code>starhermit.txt</code> (হোস্ট API 1.14, তাই <code>engine.minor=14</code>):
-<code>engine.limits.mesh_mib</code> (ডিফল্ট 124, 1,536 পর্যন্ত), <code>engine.limits.meshes</code> (1,008, 4,096 পর্যন্ত),
-<code>engine.limits.instanced_meshes</code> (1,024, 4,096 পর্যন্ত) এবং, স্থানীয়ভাবে, <code>engine.limits.heap_mib</code>
-(256, 1,024 পর্যন্ত; ব্রাউজারগুলি হিপকে সীমাবদ্ধ করে না)। মেশ এবং ইমেজ একসাথে ভিতরে থাকে
-<code>engine.limits.gpu_mib</code> (2 GiB), এবং তাদের সিলিংয়ে উত্থাপিত সীমাগুলি ডেস্কটপের জন্য: একটি সম্পূর্ণ জাল
-বাজেটও প্রধান মেমরিতে প্রায় দ্বিগুণ আকার নেয়, প্রায় 1.2 গুণ একটি সম্পূর্ণ গাদা। <code>engine.budgets()</code> এবং <code>game.limits</code>
+একটি বড় দৃশ্য এর সীমা বাড়াতে পারে <code>starhermit.txt</code>. একটি মেমরি সীমা আপনি সেট না করে রেখে যান
+(<code>gpu_mib</code>, <code>mesh_mib</code>, <code>image_mib</code>, <code>heap_mib</code>, <code>instances</code>) ডিভাইস এবং গ্রাফিক্স অনুসরণ করে
+স্তর (হোস্ট API 1.62), এবং <code>engine.limits.at.&lt;level&gt;.&lt;limit&gt;=</code> একটি স্তরে এবং উপরে একটি সেট করে। দেশীয়ভাবে
+64-বিট মেশিনে সিলিং হয় <code>gpu_mib</code> 8,192 (ডিভাইসের শেয়ারে রাখা), <code>mesh_mib</code> 6,144,
+<code>image_mib</code> 2,048, <code>heap_mib</code> 16,384, <code>wasm_mib</code> 4,096 এবং <code>instances</code> 1,048,576 (প্রতিটি ইনস্ট্যান্সড মেশের
+একসঙ্গে ক্ষমতা; হোস্ট API 1.61)। ব্রাউজার এবং 32-বিট মেশিন তাদের নিচে ধরে রাখে, একবার বলে।
+<code>engine.limits.meshes</code> (1,008, 4,096 পর্যন্ত) এবং <code>engine.limits.instanced_meshes</code> (1,024, 4,096 পর্যন্ত)
+এখনও আবেদন. লেভেলের সবচেয়ে বড় দিক পেরিয়ে ছবিগুলো ছোট আপলোড করা হয় (<code>engine.textures.fit=false</code>
+এটি বন্ধ করে)। তাদের সিলিংয়ে উত্থাপিত সীমাগুলি ডেস্কটপের জন্য: একটি সম্পূর্ণ জাল বাজেটও লাগে
+প্রধান মেমরিতে এর আকার প্রায় দ্বিগুণ, একটি সম্পূর্ণ গাদা প্রায় 1.2 গুণ। <code>engine.budgets()</code> এবং <code>game.limits</code>
 রিপোর্ট কি প্রযোজ্য, এবং <code>RangeError</code> একটি পূর্ণ বাজেটের জন্য এটিকে উত্থাপনকারী কীটির নাম দেয়।
 একটি ফ্রেম GPU-তে সর্বাধিক 96 MiB নতুন মেশ এবং ছবি পাঠায়; কি একটি খেলা অতীত যে অপেক্ষা করে তোলে
 এবং পরবর্তী ফ্রেমের উপর দিয়ে যায়, প্রথমে ইন, ফার্স্ট আউট, এবং অবজেক্টগুলি একবার তাদের জাল এবং চিত্রগুলি আঁকে

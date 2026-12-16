@@ -4,7 +4,7 @@ lang: "id"
 title: "Tutorial: membuat game dengan mesin StarHermit"
 source_url: "/docs/tutorials/starhermit-engine.html"
 source_path: "docs/tutorials/starhermit-engine.md"
-source_hash: "59c7a70374a42e9a152e952f2a5e2ce8cd41fa0212dd98e8e98272db8f55efc8"
+source_hash: "b6df9a1a1dffd205bf82c3104a2ef9c89bc242c2de4493403aedff9726c7517c"
 translation: "machine"
 permalink: "/id/docs/tutorials/starhermit-engine.html"
 ---
@@ -601,8 +601,7 @@ perintah menolaknya setiap kali mereka membaca version.json. Pelepasan yang dica
 <p>Secara alami, JavaScript game berjalan pada penerjemah tanpa JIT, jauh di bawah kecepatan browser; melihat
 <a href="/id/docs/native-performance.html">Performa asli untuk permainan skrip</a> sebelum menulis kode per-frame yang berat.</p>
 <p>Runtime menjaga setiap game sesuai anggaran, yang mungkin akan menurunkan anggaran paket <code>engine.limits.*</code> tapi
-tidak pernah menaikkan, kecuali anggaran gambarnya: <code>engine.limits.image_mib</code> (host API 1.9) menaikkan default 56 MiB
-hingga 512 MiB, dalam <code>gpu_mib</code>. Waktu skrip diukur secara asli dalam instruksi mesin referensi (<strong>bahan bakar</strong>);
+tidak pernah menaikkan, kecuali anggaran memorinya (lihat batas atas di bawah). Waktu skrip diukur secara asli dalam instruksi mesin referensi (<strong>bahan bakar</strong>);
 browser tidak punya bahan bakar tapi sama saja "tidak merespons" batas:</p>
 <table>
 <thead>
@@ -653,12 +652,16 @@ perintah, atau <code>--game-id</code> untuk membaca batasnya). Aset yang besar d
 (atau <code>engine.remote.urls=platform</code>: StarHermit melayani mereka, dan <code>cargo starhermit publish</code> mengunggahnya),
 perintah pengemasan menyematkan masing-masing berdasarkan ukuran dan SHA-256, dan waktu proses mengambil dan memeriksanya
 (<code>files.fetch</code> di dalam <code>starhermit:engine</code>; lihat deklarasi host API).
-Adegan besar dapat meningkatkan batasnya <code>starhermit.txt</code> (host API 1.14, jadi <code>engine.minor=14</code>):
-<code>engine.limits.mesh_mib</code> (default 124, hingga 1.536), <code>engine.limits.meshes</code> (1.008, hingga 4.096),
-<code>engine.limits.instanced_meshes</code> (1.024, hingga 4.096) dan, secara asli, <code>engine.limits.heap_mib</code>
-(256, hingga 1.024; browser tidak membatasi heap). Jerat dan gambar bersama-sama tetap berada di dalam
-<code>engine.limits.gpu_mib</code> (2 GiB), dan batasan yang dinaikkan ke batas atas adalah untuk desktop: mesh penuh
-anggaran juga memakan waktu sekitar dua kali ukurannya di memori utama, tumpukan penuh sekitar 1,2 kali. <code>engine.budgets()</code> Dan <code>game.limits</code>
+Adegan besar dapat meningkatkan batasnya <code>starhermit.txt</code>. Batas memori yang Anda biarkan tidak disetel
+(<code>gpu_mib</code>, <code>mesh_mib</code>, <code>image_mib</code>, <code>heap_mib</code>, <code>instances</code>) mengikuti perangkat dan grafik
+tingkat (host API 1.62), dan <code>engine.limits.at.&lt;level&gt;.&lt;limit&gt;=</code> menetapkan satu pada level ke atas. Secara asli
+pada mesin 64-bit langit-langitnya <code>gpu_mib</code> 8.192 (dimiliki untuk bagian perangkat), <code>mesh_mib</code> 6,144,
+<code>image_mib</code> 2,048, <code>heap_mib</code> 16,384, <code>wasm_mib</code> 4.096 dan <code>instances</code> 1.048.576 (setiap InstancedMesh
+kapasitas bersama; tuan rumah API 1.61). Browser dan mesin 32-bit menahannya lebih rendah, mengatakannya sekali.
+<code>engine.limits.meshes</code> (1.008, sampai dengan 4.096) dan <code>engine.limits.instanced_meshes</code> (1.024, hingga 4.096)
+masih berlaku. Gambar yang melewati sisi terbesar level akan diunggah dengan ukuran lebih kecil (<code>engine.textures.fit=false</code>
+mematikannya). Batasan yang dinaikkan ke langit-langit adalah untuk desktop: anggaran mesh penuh juga diperlukan
+sekitar dua kali ukurannya di memori utama, tumpukan penuh sekitar 1,2 kali. <code>engine.budgets()</code> Dan <code>game.limits</code>
 melaporkan apa yang berlaku, dan <code>RangeError</code> untuk anggaran penuh sebutkan kunci yang memunculkannya.
 Sebuah bingkai mengirimkan paling banyak 96 MiB mesh dan gambar baru ke GPU; betapa sebuah permainan melewati masa lalu yang menunggu
 dan melanjutkan ke bingkai berikutnya, masuk pertama, keluar pertama, dan objek digambar setelah jaring dan gambarnya ada

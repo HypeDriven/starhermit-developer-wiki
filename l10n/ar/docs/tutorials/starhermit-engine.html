@@ -4,7 +4,7 @@ lang: "ar"
 title: "البرنامج التعليمي: قم ببناء لعبة باستخدام محرك StarHermit"
 source_url: "/docs/tutorials/starhermit-engine.html"
 source_path: "docs/tutorials/starhermit-engine.md"
-source_hash: "59c7a70374a42e9a152e952f2a5e2ce8cd41fa0212dd98e8e98272db8f55efc8"
+source_hash: "b6df9a1a1dffd205bf82c3104a2ef9c89bc242c2de4493403aedff9726c7517c"
 translation: "machine"
 permalink: "/ar/docs/tutorials/starhermit-engine.html"
 ---
@@ -601,8 +601,7 @@ curl --fail-with-body -X POST https://api.starhermit.com/api/v1/me/github-games/
 <p>في الأصل، تعمل JavaScript الخاصة باللعبة على مترجم بدون JIT، أي أقل بكثير من سرعة المتصفح؛ يرى
 <a href="/ar/docs/native-performance.html">الأداء الأصلي للألعاب النصية</a> قبل كتابة تعليمات برمجية ثقيلة لكل إطار.</p>
 <p>يبقي وقت التشغيل كل لعبة ضمن الميزانيات، والتي قد تنخفض بها الحزمة <code>engine.limits.*</code> لكن
-لا ترفع أبدًا، باستثناء ميزانية صورتها: <code>engine.limits.image_mib</code> (host API 1.9) يرفع القيمة الافتراضية إلى 56 ميجابايت
-إلى 512 ميجابايت، في الداخل <code>gpu_mib</code>. يتم قياس وقت البرنامج النصي أصلاً في تعليمات الجهاز المرجعي (<strong>وقود</strong>);
+لا ترفع أبدًا، باستثناء ميزانيات الذاكرة الخاصة بها (انظر الحدود القصوى أدناه). يتم قياس وقت البرنامج النصي أصلاً في تعليمات الجهاز المرجعي (<strong>وقود</strong>);
 المتصفحات ليس لها وقود ولكن نفس الشيء "لا يستجيب" الحدود:</p>
 <table>
 <thead>
@@ -653,12 +652,16 @@ curl --fail-with-body -X POST https://api.starhermit.com/api/v1/me/github-games/
 (أو <code>engine.remote.urls=platform</code>: StarHermit يخدمهم، و <code>cargo starhermit publish</code> يقوم بتحميلها)،
 يتم تثبيت أوامر التغليف حسب الحجم وSHA-256، ويقوم وقت التشغيل بجلبها والتحقق منها
 (<code>files.fetch</code> في <code>starhermit:engine</code>; راجع إعلانات واجهة برمجة التطبيقات المضيفة).
-مشهد كبير يمكن أن يرفع حدوده <code>starhermit.txt</code> (المضيف API 1.14، لذلك <code>engine.minor=14</code>):
-<code>engine.limits.mesh_mib</code> (الافتراضي 124، حتى 1,536)، <code>engine.limits.meshes</code> (1,008، حتى 4,096)،
-<code>engine.limits.instanced_meshes</code> (1,024، حتى 4,096)، ومحليًا، <code>engine.limits.heap_mib</code>
-(256، حتى 1024؛ المتصفحات لا تحد من الكومة). تبقى الشبكات والصور معًا في الداخل
-<code>engine.limits.gpu_mib</code> (2 جيجا بايت)، والحدود المرفوعة إلى أسقفها مخصصة لأجهزة الكمبيوتر المكتبية: شبكة كاملة
-تأخذ الميزانية أيضًا ضعف حجمها في الذاكرة الرئيسية، أي كومة كاملة تبلغ حوالي 1.2 مرة. <code>engine.budgets()</code> و <code>game.limits</code>
+مشهد كبير يمكن أن يرفع حدوده <code>starhermit.txt</code>. حد الذاكرة الذي تتركه بدون ضبط
+(<code>gpu_mib</code>, <code>mesh_mib</code>, <code>image_mib</code>, <code>heap_mib</code>, <code>instances</code>) يتبع الجهاز والرسومات
+المستوى (المضيف API 1.62)، و <code>engine.limits.at.&lt;level&gt;.&lt;limit&gt;=</code> يحدد واحد على مستوى وما فوق. محليا
+على أجهزة 64 بت السقوف <code>gpu_mib</code> 8,192 (محتفظ بها لحصة الجهاز)، <code>mesh_mib</code> 6,144,
+<code>image_mib</code> 2,048, <code>heap_mib</code> 16,384, <code>wasm_mib</code> 4,096 و <code>instances</code> 1,048,576 (كل ملف InstancedMesh
+القدرة معا؛ المضيف API 1.61). المتصفحات وأجهزة 32 بت تجعلهم أقل، وهذا ما قاله مرة واحدة.
+<code>engine.limits.meshes</code> (1008، حتى 4096) و <code>engine.limits.instanced_meshes</code> (1,024، حتى 4,096)
+لا تزال تنطبق. يتم تحميل الصور التي تتجاوز الجانب الأكبر من المستوى بحجم أصغر (<code>engine.textures.fit=false</code>
+يطفئ ذلك). الحدود المرفوعة إلى أسقفها مخصصة لأجهزة الكمبيوتر المكتبية: تتطلب أيضًا ميزانية شبكية كاملة
+حوالي ضعف حجمها في الذاكرة الرئيسية، كومة كاملة حوالي 1.2 مرة. <code>engine.budgets()</code> و <code>game.limits</code>
 تقرير ما ينطبق، و <code>RangeError</code> للحصول على ميزانية كاملة أسماء المفتاح الذي يرفعها.
 يرسل الإطار ما لا يقل عن 96 ميجابايت من الشبكات والصور الجديدة إلى وحدة معالجة الرسومات؛ ما الذي تصنعه اللعبة من الماضي الذي ينتظر
 وينتقل إلى الإطارات التالية، أولاً يدخل أولاً ويخرج أولاً، ويتم رسم الكائنات بمجرد ظهور شبكتها وصورها
