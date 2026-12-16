@@ -4,7 +4,7 @@ lang: "ar"
 title: "الأداء الأصلي للألعاب النصية"
 source_url: "/docs/native-performance.html"
 source_path: "docs/native-performance.md"
-source_hash: "38cad38d2b08927254b791b1fc9a532b0728e9f0a49c8a5779718ce85bf66204"
+source_hash: "96934b4415848396d99faa9dcb759b00403582d490b21fabab043a2186bfd0ef"
 translation: "machine"
 permalink: "/ar/docs/native-performance.html"
 ---
@@ -12,8 +12,7 @@ permalink: "/ar/docs/native-performance.html"
 <h1 id="native-performance-for-script-games">الأداء الأصلي للألعاب النصية</h1>
 <p>تعمل لعبة محرك StarHermit على نفس الحزمة في المتصفحات ومحليًا. يقوم الاثنان بتشغيل التعليمات البرمجية الخاصة بك للغاية
 بشكل مختلف، لذا اختر مكان العمل الثقيل قبل نقله أو كتابته. تغطي هذه الصفحة البرنامج النصي
-السرعة وWebAssembly والمشاهد المرتبطة بوحدة معالجة الرسومات والعاملين والقياس. الأرقام هي قياسات المحرك من
-أكتوبر 2026، اعتبارًا من المحرك 1.26.1.</p>
+السرعة وWebAssembly والمشاهد المرتبطة بوحدة معالجة الرسومات والعاملين والقياس.</p>
 <h2 id="how-your-code-runs">كيف يعمل الكود الخاص بك</h2>
 <table>
 <thead>
@@ -32,7 +31,7 @@ permalink: "/ar/docs/native-performance.html"
 <tr>
 <td>WebAssembly، المجال الرئيسي</td>
 <td>WebAssembly الخاص بالمتصفح</td>
-<td>الكود الأصلي المترجم بواسطة النظام الأساسي من المحرك 1.26.1 (<a href="#compiled-webassembly">تفاصيل</a>); وإلا فإن مترجم المحرك (المضيف API 1.25 والإصدارات الأحدث)</td>
+<td>التعليمات البرمجية الأصلية المترجمة بواسطة النظام الأساسي (<a href="#compiled-webassembly">تفاصيل</a>); وإلا مترجم المحرك</td>
 </tr>
 <tr>
 <td>تجميع الويب في <code>starhermit:script</code> العمال</td>
@@ -51,19 +50,18 @@ WebAssembly أبطأ بحوالي 8–18 مرة من V8.</li>
 بناء المحرك فقط.</li>
 </ul>
 <h2 id="compiled-webassembly">تجميع WebAssembly</h2>
-<p>من المحرك 1.26.1، عند نشر لعبة تحتوي على <code>.wasm</code> الوحدات، تقوم المنصة بتجميع كل منها
-الوحدة مسبقًا في بنية وضع الحماية وتوقيع النتيجة. يقوم وقت التشغيل الأصلي بتنزيله،
-التحقق من التوقيع وتخزينه مؤقتًا وتشغيله كرمز أصلي. لا تحتاج إلى تغيير اللعبة؛
-فقط قم بنشره.</p>
+<p>عند نشر لعبة تحتوي على <code>.wasm</code> الوحدات، تقوم المنصة بتجميع كل وحدة مسبقًا
+بناء وضع الحماية ويوقع النتيجة. يقوم وقت التشغيل الأصلي بتنزيله، والتحقق من التوقيع،
+يقوم بتخزينه مؤقتًا وتشغيله كرمز أصلي. لا تحتاج إلى تغيير اللعبة؛ فقط قم بنشره.</p>
 <ul>
-<li><strong>أين:</strong> أنظمة التشغيل Windows x86-64 وLinux x86-64 وIntel macOS، على وحدات المعالجة المركزية (CPUs) ذات الإصدار x86-64-v2 أو الأحدث
-(SSE4.2 وPOPCNT). لا تزال أجهزة Apple Silicon Mac ووحدات المعالجة المركزية الأقدم تترجم، وكذلك الوحدات التي تقوم بذلك
-استخدم SIMD.</li>
+<li><strong>أين:</strong> Windows x86-64، وLinux x86-64، وIntel macOS، على وحدات المعالجة المركزية (CPUs) بإصدار x86-64-v2 أو الأحدث (SSE4.2 و
+بوبكنت). لا تزال أجهزة Apple Silicon Mac ووحدات المعالجة المركزية (CPU) الأقدم تترجم، وكذلك الوحدات التي تستخدم SIMD.</li>
 <li><strong>متى:</strong> يستمر المثيل الذي تم إنشاؤه قبل تنزيل التعليمات البرمجية المترجمة في التفسير. في وقت لاحق
 تم تجميع مثيلات التشغيل، بما في ذلك الإطلاق التالي، الذي يقوم بتحميله من ذاكرة التخزين المؤقت على القرص.</li>
 <li><strong>نفس النتائج:</strong> يتطابق الكود المترجم مع بت المترجم للبت، بما في ذلك الوقود والفخاخ.</li>
-<li><strong>التحقق والتعطيل:</strong> مع <code>--dev</code>، يظهر السجل لكل وحدة سواء تم تشغيلها مترجمة أو
-تفسيرها ولماذا. <code>STARHERMIT_WASM_AOT=0</code> يقوم بإيقاف تشغيل التجميع.</li>
+<li><strong>التحقق والتعطيل:</strong> <code>stats().wasm</code> تقارير ما إذا كانت كل وحدة تم إنشاء مثيل لها قيد التشغيل
+<code>"native"</code> أو <code>"interpreted"</code>. مع <code>--dev</code>، ويوضح السجل أيضًا السبب. <code>STARHERMIT_WASM_AOT=0</code> المنعطفات
+إيقاف التجميع.</li>
 <li><strong>المتصفحات لم تتغير:</strong> يستخدم المجال الرئيسي WebAssembly الخاص بالمتصفح، ويستخدم العمال
 مترجم المحرك.</li>
 </ul>
@@ -73,10 +71,11 @@ WebAssembly أبطأ بحوالي 8–18 مرة من V8.</li>
 <li><strong>اكتب الرمز الساخن بلغة Rust أو لغة WASM أخرى</strong> وتشغيله كـ WebAssembly، ومن الأفضل أن يكون في ملف
 <code>starhermit:script</code> عامل. بمجرد نشر اللعبة، يتم تشغيلها محليًا بسرعة تقترب من سرعة V8،
 بينما يظل جافا سكريبت العادي أبطأ بحوالي 15-25×.</li>
-<li><strong>اختر المسار مع <code>runtime()</code></strong> من <code>starhermit:engine</code> (المضيف API 1.26). <code>"web"</code> يعني V8، لذلك
-جافا سكريبت جيد هناك. <code>"native"</code> يعني أنك يجب أن تفضل مسار WASM. العمال يأخذون دائما
-المسار الأصلي ولا يمكن الاستيراد <code>starhermit:engine</code>.</li>
-<li><strong>احتفظ بجافا سكريبت العادي لمنطق اللعبة وواجهة المستخدم والتنسيق.</strong> انشر العمل الثقيل النادر عبر الإطارات.</li>
+<li><strong>اختر المسار مع <code>runtime()</code></strong> من <code>starhermit:engine</code>. <code>"web"</code> يعني V8، لذلك جافا سكريبت
+بخير هناك. <code>"native"</code> يعني أنك يجب أن تفضل مسار WASM. يسلك العمال دائمًا المسار الأصلي
+ولا يمكن الاستيراد <code>starhermit:engine</code>.</li>
+<li><strong>احتفظ بجافا سكريبت العادي لمنطق اللعبة وواجهة المستخدم والتنسيق.</strong> انتشر العمل الثقيل النادر عبر
+إطارات.</li>
 <li><strong>لا تقم بتجميع JavaScript أو TypeScript إلى WebAssembly من أجل السرعة.</strong> النتيجة لا تزال بحاجة إلى
 نموذج كائن JavaScript، لذلك لا يكسب شيئًا.</li>
 </ol>
@@ -85,24 +84,31 @@ WebAssembly أبطأ بحوالي 8–18 مرة من V8.</li>
 <h2 id="gpu-bound-scenes">مشاهد مرتبطة بوحدة معالجة الرسومات</h2>
 <p>في الأصل، عادةً ما تصبح وحدة معالجة الرسومات هي الحد الأقصى فقط بعد أن يصبح وقت البرنامج النصي تحت السيطرة.</p>
 <ul>
-<li>يستخدم <code>InstancedMesh.setLevels([...])</code> بمستويات بولي منخفضة ومسافة رسم وثلاثة <code>LOD</code>
-(المضيف API 1.26).</li>
-<li>دور <code>castShadow</code> قبالة للدعائم الصغيرة أو البعيدة.</li>
+<li>يستخدم <code>InstancedMesh.setLevels([...])</code> (أو <code>generateLods</code>) بمستويات منخفضة بولي ومسافة رسم،
+ثلاثة <code>LOD</code>، وعلى مستوى المشهد <code>renderer.lodBudget</code> (<code>LodBudget</code>).</li>
+<li>دور <code>castShadow</code> قم بإيقاف تشغيله للدعائم الصغيرة أو البعيدة، وقم بوضع علامة على الهندسة الثابتة باستخدام <code>movable = false</code>
+و <code>shadow.cascades.cached</code> عند الاقتضاء.</li>
 <li>الحد من شلالات الظل مع <code>shadow.cascades = { count, maxDistance }</code>، امتداد المحرك.</li>
+<li>تعيين <code>engine.pipelines=async</code> في <code>starhermit.txt</code> واتصل <code>renderer.compileAsync(...)</code> لتجنب
+عوائق تجميع خطوط الأنابيب عند بدء التشغيل وانتقالات المشهد.</li>
 <li>تعيين <code>STARHERMIT_GPU_PASS_TIMES=1</code> لطباعة وقت GPU لكل تمريرة.</li>
 </ul>
 <h2 id="workers">العمال</h2>
 <ul>
-<li>قبل Host API 1.27، احتفظ بمرجع لكل عامل تستخدمه، لأن تجميع البيانات المهملة
-ينهيها. من 1.27، يعيش العامل مع المستمعين حتى <code>terminate()</code>.</li>
-<li>يمكن للعمال قراءة ملفات الحزمة (<code>files</code>) من المضيف API 1.26.</li>
-<li>يمكن للعمال إرسال رسائل ثنائية وقابلة للتحويل من المضيف API 1.25.</li>
+<li>في كل من أوقات التشغيل الأصلية والمتصفح، <code>starhermit:script</code> العمال يعملون على موضوعهم الخاص، لفترة طويلة
+الإدخالات لا تمنع إطارات اللعبة.</li>
+<li>العامل مع المستمعين يعيش حتى <code>terminate()</code>، و <code>await worker.terminate()</code> يستقر بمجرد ذلك
+مخارج.</li>
+<li>يمكن للعمال قراءة ملفات الحزمة (<code>files</code>)، وإرسال رسائل ثنائية وقابلة للتحويل، والإبلاغ عن التقدم
+مع <code>reportProgress</code>.</li>
 </ul>
 <h2 id="measuring">القياس</h2>
 <ul>
 <li>قارن بين النسخة الأصلية والويب باستخدام نفس البنية.</li>
-<li>تُبلغ إحصائيات إطار المحرك عن وقت البرنامج بشكل منفصل عن وقت الإطار. أرقام مقاعد البدلاء النصي هي
-مناسبة للاقتباس.</li>
+<li><code>stats()</code> النسب المئوية لإطار التقارير (<code>frameP50Ms</code>, <code>frameP95Ms</code>, <code>frameP99Ms</code>, <code>framesOver33Ms</code>,
+<code>framesOver50Ms</code>)، البرنامج النصي مقابل وقت GPU (<code>stats().gpu</code>، مع <code>approximate</code> حيث الطوابع الزمنية للأجهزة
+غير متوفرة)، والواجهة الخلفية، وحالة إنشاء الإطار/الترقية، ونشاط الدقة الديناميكية التلقائية
+(<code>stats().auto</code>).</li>
 </ul>
 
 {% endraw %}

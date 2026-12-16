@@ -1,67 +1,63 @@
-# Engine features: physics, vehicles, sky, water and rendering
+# Engine features
 
-Engine 1.40.0 (host API 1.40) adds simulation and rendering features for script games: rigid-body
-physics, vehicles, a physical sky and weather, an ocean, procedural surfaces and grass, GPU particles,
-temporal anti-aliasing and screen-space effects, better shadows, compressed textures, and new
-animation and level-of-detail tools. This page gives an overview of each area and what to expect
-from it. Every member, option, unit and limit is documented in your game's
-`.starhermit/starhermit.d.ts` (`starhermit types` writes it); this page does not repeat it.
+Engine **1.71.0** (host API 1.70) provides built-in simulation, rendering, post-processing, audio, UI,
+and platform features for script games. This page gives an overview of each area and what to expect
+from it. Every module, member, option, unit, and limit is documented in the
+[engine API reference](engine-api/index.md) and in your game's `.starhermit/starhermit.d.ts`
+(`starhermit types` writes it); this page does not repeat them.
 
 ## Turning them on
 
-Each feature here applies only to games that declare host API 1.40 or later in `starhermit.txt`:
+Declare the current release and host API minor in `starhermit.txt`:
 
 ```text
 engine.api=1
-engine.version=1.40.0
-engine.minor=40
+engine.version=1.71.0
+engine.minor=70
 ```
 
-A game at `engine.minor=39` or lower keeps 1.39's behaviour, frame for frame. It cannot import the new
-modules (`starhermit:physics`, `starhermit:vehicle`, `starhermit:sky`, `starhermit:weather`,
-`starhermit:water`, `starhermit:surfaces`, `starhermit:particles`): the import throws a `TypeError`. New
-options on existing classes stay unknown options for such a game. Raising `engine.minor` is the whole
-opt-in; check your game on the new runtime first (see
+Raising `engine.minor` opts your game into host API 1.70's modules and behaviour; test on the new
+runtime before publishing (see
 [moving to a newer engine](tutorials/starhermit-engine.md#9-move-to-a-newer-engine)).
 
-Some features follow three.js r185 and keep its names and behaviour. Others are **engine
-extensions**, marked as such in the declarations: they have no three.js equivalent, and code using
-them does not run on three.js.
+Some APIs follow three.js r185 and keep its names and behaviour. Others are **engine extensions**,
+marked as such in the declarations: they have no three.js equivalent and do not run on plain three.js.
 
 ## What to expect on every device
 
-**Every visual feature has a fallback ladder** (full → reduced → minimal → off) on every runtime, native
-and browser. When the device or the player's graphics level cannot run a tier, the engine takes the
-next one down and adds a note in **Options → Graphics** that says what was lowered. Your game keeps
-working; it just looks simpler. You do not need to detect capabilities yourself, though
-`renderer.capabilities` and properties such as `ocean.tier` tell you what was chosen.
-
-**Simulation is deterministic.** Physics, vehicles, the water's wave field (`heightAt`, `sampleAt`,
-`buoyancy`), the wind's `velocityAt`, procedural surfaces and CPU particles give bit-identical results
-natively and in browsers, so lockstep multiplayer can rely on them. GPU particles and everything
-drawn are not deterministic and are not readable by gameplay.
-
-**Native work is charged before it runs.** Calls into the new natives charge
-[fuel](tutorials/starhermit-engine.md#10-limits-and-the-licence) for their work up front, in proportion
-to how much they will do. Each also has hard bounds, so a single oversized call (a huge grass patch, a
-whole-track search, a massive water sample) is refused with an error instead of stalling the frame.
-Counts are capped, for example 64 vehicles, 16 heightfields, 16 tracks and 8 ponds at once.
+- **Every visual feature has a fallback ladder** (full → reduced → minimal → off) on every runtime,
+  native and browser. When the device or the player's graphics settings cannot run a tier, the engine
+  steps down and records a note in **Options → Graphics** saying what was lowered. You do not need to
+  detect capabilities yourself, though `renderer.capabilities` and properties such as `ocean.tier`
+  report what was chosen.
+- **Simulation is deterministic.** Physics, vehicles, navigation, destructible voxels, the water's
+  wave field (`heightAt`, `sampleAt`, `buoyancy`), the wind's `velocityAt`, procedural surfaces, and
+  CPU particles give bit-identical results natively and in browsers, so lockstep multiplayer can rely on
+  them. GPU particles and everything drawn are not deterministic and cannot be read by gameplay.
+- **Native work is charged before it runs.** Calls into native subsystems charge
+  [fuel](tutorials/starhermit-engine.md#10-limits-and-the-licence) up front in proportion to their
+  work, with hard bounds so an oversized call throws a `RangeError` instead of stalling the frame.
+  Counts are capped (for example 64 vehicles, 16 heightfields, 16 tracks, 16 nav meshes, 8 ponds).
+- **Render-target budgets degrade gracefully.** `usage().renderTargets` and `budgets().renderTargets`
+  report render-target usage. Core scene modules (`SkyAtmosphere`, `WeatherEffects`, `WindField`,
+  `Ocean`, `VolumeEffects`) reserve priority over `GPUParticleEmitter`; if a budget fills, modules
+  warn once and step down (for example moving GPU particles to the CPU) rather than throwing.
 
 ## Physics: `starhermit:physics`
 
-`PhysicsWorld` is a 3D rigid-body world (an engine extension; three.js has no physics):
+`PhysicsWorld` is a deterministic 3D rigid-body world (an engine extension):
 
-- **Bodies:** dynamic, static and kinematic, with exact kinematic targets.
-- **Colliders:** sphere, box, capsule, cylinder, cone, convex hull, triangle mesh, heightfield, plane
+- **Bodies:** dynamic, static, and kinematic, with exact kinematic targets.
+- **Colliders:** sphere, box, capsule, cylinder, cone, convex hull, triangle mesh, heightfield, plane,
   and triangle. Meshes and hulls can be built straight from a `BufferGeometry`.
-- **Joints:** fixed, ball, hinge, slider, distance, rope, spring and cone-twist, with limits, motors
+- **Joints:** fixed, ball, hinge, slider, distance, rope, spring, and cone-twist, with limits, motors,
   and breaking.
-- **Queries:** ray casts, shape casts, overlaps and touch events.
-- **Characters:** a kinematic `CharacterController` with sliding, slope limits, autostep and snapping
-  to the ground.
+- **Queries:** ray casts, shape casts, overlaps, and touch events.
+- **Characters:** a kinematic `CharacterController` with sliding, slope limits, autostep, and ground
+  snapping.
 
-Units are metres, kilograms and seconds. Coordinates must stay within 1,000,000 m of the origin.
-Step the world from `onFixedUpdate`, and place attached objects from `onRender`:
+Units are metres, kilograms, and seconds, within 1,000,000 m of the origin. Step from `onFixedUpdate`
+and interpolate visuals in `onRender`:
 
 ```ts
 import { onFixedUpdate, onRender } from "starhermit:engine";
@@ -72,119 +68,178 @@ world.createCollider({ shape: { type: "trimesh", geometry: level.geometry } });
 const crate = world.createBody({ position: [0, 5, 0], object: crateMesh });
 world.createCollider({ shape: { type: "box", halfExtents: [0.5, 0.5, 0.5] } }, crate);
 onFixedUpdate((dt) => world.step(dt));
-onRender((alpha) => world.sync(alpha)); // interpolated between steps
+onRender((alpha) => world.sync(alpha));
 ```
 
 ## Vehicles: `starhermit:vehicle`
 
-`Vehicle` is driving dynamics built from a `.vehicle` text or a spec object. It models Pacejka tyres,
-suspension, a drivetrain (engine, clutch, gearbox, differential, brakes), aerodynamics, and ABS,
-traction and stability control. Cars drive on flat ground, a `Heightfield` or a physics world. `Track`, `LapTimer`,
-`Autopilot` and `formatLapTime` cover circuits, lap and sector timing and AI drivers. Step vehicles
-from `onFixedUpdate`. Read their interpolated body and wheel transforms for visuals.
+`Vehicle` simulates driving dynamics from a `.vehicle` text or spec object: Pacejka tyres,
+suspension, drivetrain (engine, clutch, gearbox, differential, brakes), aerodynamics, ABS, traction
+control, and stability control. Vehicles drive on flat ground, a `Heightfield`, or a `PhysicsWorld`.
+`Track`, `LapTimer`, `Autopilot`, and `formatLapTime` provide circuits, lap/sector timing, and AI
+drivers.
 
-## Sky and weather: `starhermit:sky`, `starhermit:weather`
+## Controls and cameras: `starhermit:controls`
 
-- **`SkyAtmosphere`** is a physically based sky with the sun, the moon at its phase, stars and the
-  Milky Way, placed by time of day, day of year and latitude. It drives a `DirectionalLight` (the sun
-  by day, the moon by night) and, on request, `scene.background` and `scene.environment`. Its
-  **aerial perspective** fogs distant land and sea into the sky without a seam. The haze is mixed in
-  each render pass's own colour space, so it stays correct when the scene is drawn through post
-  buffers (render scale, adaptive resolution, motion vectors). The CPU queries (`sunDirection`,
-  `moonDirection`, `moonPhase`) give the same numbers on every runtime. Its tiers are full, reduced,
-  minimal (Preetham) and off.
-- three.js r185's Preetham **`Sky`** addon is also available, from `starhermit:scene` and
-  `starhermit:sky`.
-- **`WindField`** is wind whose direction veers and whose strength swells and gusts. `velocityAt(x, z, t)`
-  is deterministic and suitable for gameplay. Materials can read the wind field around the camera
-  through a hook. `sway` and `swayMesh` bend grass and trees with it.
-- **`WeatherEffects`** adds weather visuals. They are volumetric clouds as a sky layer, rain that
-  stays out from under roofs, wet surfaces and puddles, and lightning with thunder. The weather comes
-  from `Weather` (the `.weather` text, six built-in kinds), `WeatherState` (easing between weathers)
-  and `WeatherCycle` (changing weather on its own).
+- **three.js camera controls:** `OrbitControls`, `MapControls`, `PointerLockControls`,
+  `FirstPersonControls`, and `TrackballControls`, wired to engine input and gamepads.
+- **Camera rigs and director:** `FollowRig`, `ChaseRig`, `OrbitRig`, `FirstPersonRig`, `TopDownRig`,
+  `SideScrollerRig`, `CameraCollision`, `CameraDirector`, and damping helpers (`smoothDamp`,
+  `smoothDampVector`, `smoothDampAngle`, `smoothstep`).
+- **Player movement:** `PlayerController`, plus built-in movement actions (`engine.movement=walk`,
+  `fly`, or specific action names in `starhermit.txt`) read via `readMovement`, `MOVEMENT_ACTIONS`,
+  and `WALK_ACTIONS`.
+- **Scene editing:** `TransformGizmo` draws interactive handles over an object for mouse or touch
+  translate, rotate, and scale manipulation.
 
-## Water: `starhermit:water`
+## Navigation: `starhermit:nav`
 
-An **`Ocean`** draws FFT waves with reflections, refraction, foam, whitecaps and shoaling over a
-seabed. Its tiers are `"gpu"`, `"cpu"`, `"gerstner"` (the lowest graphics levels) and `"off"`.
-`ocean.tier` and `tierNote` say which one runs. Gameplay reads the deterministic wave field through
-`heightAt`, `sampleAt` and `buoyancy`, whatever tier is drawn. Wind comes from a `WindField`
-(`setWindField`) or `setWind`. `Pond` (up to 8) is still water over a rectangle that the wind ripples.
-`WaterMaterial` gives the same shading to a heightfield mesh, for rivers and flowing water.
+Deterministic native pathfinding and crowd steering (an engine extension):
+
+- **`NavMesh`:** built from triangles with voxelisation and walkable-area filters (`NavQueryFilter`),
+  or pre-baked with `toBytes` / `NavMesh.fromBytes`. Supports A\* pathfinding with string pulling,
+  area costs, off-mesh links (jumps, drops, ladders), nearest-point queries, mesh raycasts, and random
+  points.
+- **`NavGrid`:** A\* pathfinding on 2D tile grids.
+- **`Crowd`:** local steering for up to 256 agents per crowd with arrival, separation, collision, and
+  off-mesh link traversal.
+
+## Destructible voxels: `starhermit:voxel`
+
+`VoxelWorld` and `VoxelDebris` provide deterministic destructible voxel levels with palette materials
+(`hardness`, `density`, `anchor`, `indestructible`), box/sphere/cut edits, explosions that detach
+unsupported islands into rigid-body debris, and optional hooks into `ParticleEmitter` and
+`VolumeEffects` for blast dust, smoke, and fire.
+
+## Sky, weather, and volumes: `starhermit:sky`, `starhermit:weather`, `starhermit:volume`
+
+- **`SkyAtmosphere`** renders a physically based sky with sun, moon (with phase), procedural
+  anti-aliased stars (`twinkle`), and the Milky Way placed by date, time, and latitude — or at an
+  explicit sun direction via `sunOverride`. It drives a `DirectionalLight` and optionally
+  `scene.background` and `scene.environment`, applies colour-space-correct aerial perspective, and
+  exposes `aerialFunctions` (`atmo_aerial`) for custom fog hooks. three.js's Preetham `Sky` addon is
+  also available.
+- **`WindField`** generates deterministic veering/gusting wind (`velocityAt`) with material hooks and
+  `sway` / `swayMesh` for foliage.
+- **`WeatherEffects`** provides volumetric clouds (blended seamlessly with a matching 2D cloud dome),
+  roof-occluded rain with `brightness` and sun/moon/punctual-light `forwardScatter`, wet surfaces and
+  puddles, and lightning with thunder, driven by `Weather`, `WeatherState`, and `WeatherCycle`.
+- **`VolumeEffects` and `VolumeLayer`** render volumetric smoke, fire, explosions, dust, clouds, and
+  fog banks from presets, custom WGSL fields with LOD (`vfx_field_lod`, `vfx_field4`), and `.vdb` /
+  WebVDB grids. Supports froxel frame lighting with temporal reprojection, dual-lobe phase and
+  spectral media, multi-scale scattering (including punctual lights), view-ray `softDepth` /
+  `nearFade`, screen-space occlusion and transparent/sprite veiling (`veilTexture`), and level-set /
+  point-grid geometry (`LevelSetMesh`, `LevelSetSurface`, `VolumePoints`).
+
+## Water and underwater: `starhermit:water`
+
+- **`Ocean`** draws FFT waves (`"gpu"`, `"cpu"`, `"gerstner"`, or `"off"` tiers) with reflections,
+  refraction, foam, whitecaps, and shoaling over a seabed height map (`setSeabed`), driven by a
+  `WindField` or `setWind`. Gameplay reads deterministic waves through `heightAt`, `sampleAt`, and
+  `buoyancy`.
+- **`Pond`** (up to 8) draws wind-rippled still water over a rectangle; **`WaterMaterial`** brings the
+  same shading, capillary ripple refraction (`refraction`), physical Snell refraction (`ior`,
+  `physicalRefraction`), and underwater transparent refraction (`refractTransparents`) to any mesh
+  such as rivers.
+- **Underwater rendering:** `renderer.underwater` marches underwater light, shafts, and horizon
+  scattering (with `"auto"` / `"half"` / `"full"` depth-aware resolution), and
+  `MeshStandardMaterial.underwater` / `MeshPhysicalMaterial.underwater` applies in-water lighting to
+  submerged surfaces.
 
 ## Surfaces and grass: `starhermit:surfaces`
 
-- `generateSurface` bakes any of 20 tiling surfaces by name and seed. They include sand, gravel,
-  grass, rock, snow, marble and five barks. Each comes with colour, normal, ambient occlusion,
-  roughness and metalness maps.
-- `createSurfaceMaterial` turns a baked surface into a material, with optional hooks that hide
-  tiling.
-- `createTerrainMaterial` blends three surfaces by vertex shares.
-- `createGrass` grows grass from a `.grass` breed (meadow, lawn, dry, tall, verge, or your own text):
-  blades, weeds and flowers, ready for wind sway and `generateLods(…, { thin: true })`.
+- `generateSurface` deterministically bakes 20 tiling PBR surfaces (sand, gravel, grass, rock, snow,
+  marble, five barks, and more) with colour, normal, AO, roughness, and metalness maps.
+- `createSurfaceMaterial` and `createTerrainMaterial` turn baked surfaces into materials with optional
+  anti-tiling hooks and three-way vertex-blended terrain.
+- `createGrass` builds wind-ready grass breeds (`meadow`, `lawn`, `dry`, `tall`, `verge`, or custom
+  `.grass` text) compatible with `generateLods(…, { thin: true })`.
 
-Output is identical natively and in browsers.
+## Particles: `starhermit:scene`, `starhermit:particles`
 
-## Particles
+- **`ParticleEmitter`** (`starhermit:scene`) runs deterministically on the CPU with forces (`wind`,
+  `curl`, `buoyancy`, `vortex`, `attract`), plane/heightfield collision, `ring`/`disc` emitters,
+  rotation/spin, and `lit`/`soft`/`billboard` sprites. Invalid `set()` values leave settings unchanged,
+  and queueing past 256 bursts throws a `RangeError`.
+- **`GPUParticleEmitter`** (`starhermit:particles`) simulates up to ~1,000,000 particles per emitter
+  on the GPU with forces, scene-depth collision, flipbook texture sheets, velocity-stretched
+  billboards, two-point beams, distortion particles, Solstice `.particles` effects
+  (`loadParticleEffect`), and automatic state preservation across `deviceResets`. Falls back to CPU
+  (up to 4,096 particles) when GPU targets are unavailable.
 
-`ParticleEmitter` (in `starhermit:scene`) gains:
+## Building games: `starhermit:rooms`, `starhermit:runs`
 
-- **Forces:** `wind`, `curl`, `buoyancy`, `vortex` and `attract`.
-- **Collision:** a `floor` and up to four `colliders` (planes and heightfields) that bounce, clamp,
-  stick or kill.
-- **Motion and spawning:** `sway`, `sizeSpread`, `velocityMode` `"planar"`/`"radial"`, and `"ring"`
-  and `"disc"` shapes.
-- **Rotation:** `rotation`, `rotationSpread`, `spin`, `spinSpread` and `rotationAxis`, for confetti,
-  leaves and debris.
-- **Sprites:** `lit`, `soft` and `billboard` sprites (engine extensions), lit by the sun, the
-  environment and lights.
+- **`starhermit:rooms`** finds enclosed rooms in a grid with stable ids, scores furniture themes and
+  conflict rules loaded from JSON, reports each room's best theme and tier, and emits the events
+  between two classifications (host API 1.60).
+- **`starhermit:runs`**: `buildRun` lays one continuous mesh (walls, fences, hedges, kerbs, pipes) along
+  polylines or occupied grid cells, from a cross-section or a repeated section mesh (host API 1.60).
 
-Emitters stay deterministic. A `set()` the range check refuses now leaves the settings unchanged.
-Queueing more than 256 bursts throws a `RangeError`, where it used to drop them silently.
-
-`GPUParticleEmitter` in `starhermit:particles` is an engine extension. It simulates up to about a
-million particles per emitter on the GPU, within the graphics level's budget, with forces,
-colliders and collision against the scene's depth. It also loads Solstice-style `.particles` effects
-(`loadParticleEffect`). It is not deterministic, and gameplay cannot read it. Without float render
-targets it falls back to a CPU emitter of up to 4,096 particles.
-
-## Rendering and shadows
+## Rendering, shadows, and post-processing
 
 | Feature | API | Notes |
 |---|---|---|
-| Temporal anti-aliasing with upscaling | `renderer.antialias = "taa"` | Falls back to FXAA (with a note) where unsupported; `renderer.resetHistory()` after a cut |
-| Motion vectors | `scene_velocity(uv)` in post programs | Engine extension |
-| Render scale | `setPixelRatio`, `setSize`, `getPixelRatio`, `getSize`, drawing-buffer size | The player's render scale and adaptive resolution now apply to script games |
-| Screen-space reflections, global illumination | `renderer.ssr`, `renderer.ssgi` | Engine extensions; illumination on High and Ultra only |
-| Automatic exposure | `renderer.exposure.auto`, `renderer.exposure.hold` | Engine extension |
-| Sharpening, film grain, specular anti-aliasing | `renderer.sharpen`, `renderer.film`, `renderer.specularAntialiasing` | Engine extensions |
-| Contact shadows | `renderer.contactShadows` | Engine extension, off by default |
-| Point-light shadows | three.js `PointLightShadow` | Dropped first when shadow slots run out |
-| Shadow update control | `shadowMap.autoUpdate`/`needsUpdate`, `light.shadow.autoUpdate`/`needsUpdate` | As three.js r185: keep a map until asked to redraw |
-| Cached cascades | `shadow.cascades.cached` | Engine extension: static casters drawn once, much cheaper shadows |
+| Physical materials & subsurface | `MeshPhysicalMaterial`, `renderer.subsurface` | Iridescence, transmission, sheen, specular, anisotropy, subsurface scattering (per-pixel `Surface.subsurface`, phone `tissueFallback`), glTF `KHR_materials_*` |
+| Clustered lights & probes | `PointLight`, `SpotLight`, `LightProbe`, `SphericalHarmonics3` | Up to 64 clustered point/spot lights per frame plus diffuse light probes |
+| Shadows & ray tracing | `shadow.cascades.cached`, `shadow.penumbra`, `SpotLight` atlas, `PointLightShadow`, `renderer.contactShadows`, `engine.ray_tracing` | Cached cascades, PCSS contact-hardening sun shadows, 4 cascades alongside spot-shadow atlas, contact shadows (`faceAngle`), and hardware ray-traced shadows (including hooked and skinned meshes) on the `raytraced` tier |
+| Decals & distortion | Projected decals (`receiveDecals`), `DistortionMaterial` | Scene-depth projected decals and screen-refraction distortion |
+| Material hooks | `material.hooks`, `ShaderMaterial` | WGSL vertex/surface hooks with lights, sRGB textures, array uniforms, `frame_time()`/`frame_delta()`, `pass_eye()`, `shSurfaceDepth` / `world` depth output, `vertex_previous()` motion vectors, `Vertex.bind_position`, and SSR/SSGI geometry prepass support |
+| Temporal AA, upscalers & frame gen | `renderer.antialias = "taa"`, `renderer.resetHistory()`, `stats().upscaler`, `stats().frameGeneration` | Built-in TAA (falls back to FXAA) plus NVIDIA DLSS/DLAA, Intel XeSS, and AMD FSR 3.1 upscaling and vendor frame generation on supported desktop runtimes |
+| Screen-space effects & exposure | `renderer.ssr`, `renderer.ssgi`, `renderer.exposure.auto` / `.current` | SSR and SSGI (High/Ultra; dropped first under effect budget) and automatic exposure with EV100/scale readback |
+| Lens, bloom, grading & motion blur | `renderer.bloom` (`model: "urp"`), `renderer.colorLut`, `renderer.bokeh` (`nearField`, `autofocus`), `renderer.lens` (`lift`), `renderer.lensFlare`, `renderer.sensorNoise`, `renderer.motionBlur`, `Object3D.motionVectors` / `.motionScale` | URP or three.js bloom, 3D colour LUTs, foreground/background bokeh depth of field, pseudo lens flare, per-object/camera velocity motion blur, sharpening, and film grain |
+| Post-processing composer | `starhermit:postprocessing` (`EffectComposer`, `RenderPass`, `OutputPass`, `ShaderPass`) | Chainable WGSL post passes with built-in three.js-style shaders (`CopyShader`, `DotScreenPass`, `HalftonePass`, `RGBShiftShader`, `SepiaShader`, `VignetteShader`, `LuminosityShader`, `ColorifyShader`) and full-precision `renderer.sceneDepth` |
+| Async pipelines & dynamic resolution | `engine.pipelines=async`, `renderer.compileAsync`, `asyncPipelines`, `setTargetFps`, `stats().auto` | Off-frame pipeline compilation in browsers and on Direct3D 12, dynamic render-scale management, and per-game frame-rate caps |
 
-Over the effect budget, the engine drops global illumination first, then reflections. Each shows a
-note in Options.
+## Textures, media, animation, and LOD
 
-## Textures, animation and levels of detail
+- **Compressed textures and images:** KTX2 (BC1/BC3/BC4/BC5/BC7, up to 22.3 MiB, unpacked to RGBA8
+  where BC is unsupported), `CompressedArrayTexture`, mipmapped `DataArrayTexture`, JPEG/PNG/WebP
+  images, glTF `KHR_texture_basisu`, `Texture.preserveCoverage` for alpha-tested foliage, and
+  `engine.textures.compress=bc` automatic packaging. Inspect GPU allocations with `imageUsage()`.
+- **Video textures:** `VideoTexture` plays WebM (VP8 and VP9) video with Opus or Vorbis audio onto any
+  scene texture.
+- **Animation:** morph targets (including glTF), `AnimationGraph` (layered state machines, blend
+  spaces, bone masks, additive layers), `SkeletonUtils.retarget` / `retargetClip` / `clone`,
+  `compressClip`, `setUpdateIntervals`, shared `AlembicCache` (`clone()`, `timeOffset`), and
+  `InstancedSkinnedMesh` (`bakeSkinnedAnimations`, `fromMatrices`, bone overrides, root offsets).
+- **Levels of detail:** `SimplifyModifier`, `generateLods` (for `LOD` and `InstancedMesh`, with
+  `impostor` and `lockBorders` options), and scene-wide triangle budgets via `LodBudget` /
+  `renderer.lodBudget`.
 
-- **Compressed textures.** KTX2 files with BC1, BC3, BC4, BC5 or BC7 blocks load through
-  `KTX2Loader` and `TextureLoader`. Devices without BC support get them unpacked to RGBA8. To have
-  them written for you, set `engine.textures.compress=bc` and `starhermit package` writes KTX2 files
-  beside your PNG and WebP images. The images stay as a fallback. Basis Universal is not supported.
-  `Texture.preserveCoverage` keeps alpha-tested foliage from thinning out in the distance.
-- **Morph targets** work as in three.js r185, including from glTF.
-- **`AnimationGraph`** (engine extension) provides layered state machines, blend spaces, synced
-  transitions, bone masks and additive layers.
-- **`SkeletonUtils.retarget`, `retargetClip` and `clone`** (three.js addon) carry animations between
-  rigs.
-- **`compressClip`** shrinks animation clips, and `setUpdateIntervals` updates distant characters
-  less often.
-- **Levels of detail.** three.js's `SimplifyModifier`, and the engine's `generateLods`, which builds
-  a `LOD` or an `InstancedMesh`'s levels that switch by on-screen error.
+## Audio, 2D canvas, UI, and platform extensions
+
+- **Audio (`starhermit:audio`):** Web Audio graph with `audio.stream(path)` for Ogg Opus/Vorbis music,
+  per-clip and per-stream `filters`, `WaveShaperNode`, `ConvolverNode`, `DynamicsCompressorNode`,
+  `AnalyserNode`, channel splitters, and channel mergers.
+- **2D canvas (`starhermit:canvas`):** Off-screen `CanvasRenderingContext2D` with CSS `filter`
+  (`blur()`, `drop-shadow()`, colour filters), `imageSmoothingQuality`, extended font properties, and
+  wide-gamut colours (`lab()`, `lch()`, `oklab()`, `oklch()`, `color()`).
+- **UI & Options (`starhermit:ui`, `starhermit:storage`):** Immediate-mode widgets with CSS-like
+  styles, touch fling momentum in `scrollArea`, layout queries (`rectOf`, `hitTest`, `focusedId`),
+  `openMenu({ tab })`, and game-declared settings in the runtime's Options menu (`engine.option.*`
+  localized through `engine.strings`).
+- **Allied drop-in and AI crew (`starhermit:platform`):** Opt in with `engine.drop_in=allies` and
+  `engine.agents=allies` (`engine.agents.max`) so players' allies and local/hosted AI crew can join
+  room seats, receive observations, issue checked actions, and speak in voice chat.
+- **Search, menus and model assets (host API 1.60):** `text.fuzzy` ranks fuzzy matches, `searchList`
+  and `openContextMenu` / `contextMenu` build searchable lists and command menus, `assets` (`prefetch`,
+  `onReady`, `ModelSlot`, `release`) manages model residency, and `renderThumbnail` / `modelIcon` draw
+  a model as an icon.
+- **Device motion (host API 1.59):** `deviceOrientation()` in `starhermit:input` always returns an
+  orientation (sensors with `engine.capabilities=motion`, else a monitor on a desk).
+- **Memory budgets follow the device (host API 1.61–1.63):** unset limits derive from the device and
+  graphics level, oversized textures are fitted down, and `budgets()` / `usage()` report the result
+  (see the [tutorial](tutorials/starhermit-engine.md#10-limits-and-the-licence)).
+- **Auto graphics (host API 1.65–1.70):** Auto reacts within seconds to frames far over budget, steps
+  down for CPU-bound scenes, prewarms neighbouring levels' pipelines and remembers where it settled per
+  game, backend, GPU and window size. Browsers overlap the page's draw with the worker's next frame.
+- **WebAssembly entry modules:** Games can run native-speed AOT-compiled WebAssembly modules in the
+  main realm or in multi-threaded `starhermit:script` workers (see
+  [Native performance](native-performance.md)).
 
 ## Where to read more
 
-- `.starhermit/starhermit.d.ts` in your game: every module, member, option, unit and limit.
-- The [engine tutorial](tutorials/starhermit-engine.md) for the basics of a script game.
-- [Native performance](native-performance.md) for where heavy work should live.
+- [Engine API reference](engine-api/index.md) — every module, member, option, unit, and limit.
+- [Tutorial: build a game with the StarHermit engine](tutorials/starhermit-engine.md) — start from an
+  empty folder and publish.
+- [Native performance for script games](native-performance.md) — where heavy per-frame work belongs.

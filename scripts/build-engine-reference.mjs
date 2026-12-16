@@ -177,23 +177,27 @@ function renderStatements(text, sf, statements) {
 const SUMMARIES = {
   engine: 'Lifecycle (`onStart`, `onFixedUpdate`, `onUpdate`, `onRender`), frames and timing, graphics levels, fuel and busy states, files, the game\'s manifest and runtime information.',
   input: 'Actions bound from `control.*` lines, keyboard, pointer, touch and gamepads, rebinding and the on-screen controls.',
-  storage: 'The game\'s private stores: key-value storage, `localStorage`, settings and cloud saves.',
-  scene: 'The 3D scene after three.js r185: cameras, lights, meshes, geometries, materials, textures, loaders, animation, LOD, particles and the renderer.',
-  volume: 'Volumetric effects: smoke, explosions, fire, dust, clouds and fog banks from presets, grids and `.wvdb` files (an engine extension).',
-  sky: 'A physically based sky (`SkyAtmosphere`) with sun, moon, stars and aerial perspective, and three.js\'s Preetham `Sky` (host API 1.40).',
-  weather: 'Wind (`WindField`), foliage sway, and weather visuals: clouds, rain, wet surfaces and lightning (host API 1.40).',
-  canvas: 'Off-screen 2D canvases after the web\'s CanvasRenderingContext2D, for textures and HUD images.',
+  storage: 'The game\'s private stores: key-value storage, `localStorage`, settings, game-declared Options and cloud saves.',
+  scene: 'The 3D scene after three.js r185: cameras, lights, physical materials, subsurface scattering, meshes, loaders, animation, LOD, particles, video textures and the renderer.',
+  volume: 'Volumetric effects: smoke, explosions, fire, dust, clouds, fog banks, custom fields and `.vdb`/WebVDB level sets and point clouds (an engine extension).',
+  sky: 'A physically based sky (`SkyAtmosphere`) with sun, moon, stars, aerial perspective and custom fog hooks, plus three.js\'s Preetham `Sky`.',
+  weather: 'Wind (`WindField`), foliage sway, and weather visuals: volumetric clouds, rain, wet surfaces and lightning.',
+  canvas: 'Off-screen 2D canvases after the web\'s CanvasRenderingContext2D, with CSS filters and wide-gamut colours, for textures and HUD images.',
   draw: 'The per-frame 2D overlay over the 3D scene (HUDs): shapes, images and text drawn in call order.',
-  ui: 'The engine\'s immediate-mode UI for the game\'s own menus and HUD panels: widgets called every frame, layout, styles and focus.',
-  audio: 'Sounds, music and the mixer after the Web Audio API.',
-  platform: 'The StarHermit platform: the signed-in player, rooms and sockets, leaderboards, achievements, replays, chat and voice.',
+  ui: 'The engine\'s immediate-mode UI for the game\'s own menus and HUD panels: widgets called every frame, layout, styles, queries and focus.',
+  audio: 'Sounds, music streams, clip filters and the mixer after the Web Audio API.',
+  platform: 'The StarHermit platform: the signed-in player, rooms and sockets, allied drop-in, AI crew agents, leaderboards, achievements, replays, chat and voice.',
   world: 'Native per-entity work: tables, kernels and bindings that move thousands of objects without per-object script.',
-  physics: '3D rigid bodies, colliders, joints, queries and a character controller, deterministic on every runtime (host API 1.40).',
-  script: 'Other realms: classic scripts, workers, the platform\'s sandboxed server script run locally, and authorities for client-side prediction.',
-  particles: 'GPU particles (`GPUParticleEmitter`) and Solstice `.particles` effects (host API 1.40).',
-  vehicle: 'Vehicle dynamics, tracks, lap timing and autopilots (host API 1.40).',
-  water: 'FFT oceans, ponds and water shading, with a deterministic wave field for gameplay (host API 1.40).',
-  surfaces: 'Procedural tiling surfaces, terrain blending and grass (host API 1.40).',
+  physics: '3D rigid bodies, colliders, joints, queries and a character controller, deterministic on every runtime.',
+  script: 'Other realms: classic scripts, multi-threaded workers, the platform\'s sandboxed server script run locally, and authorities for client-side prediction.',
+  particles: 'GPU particles (`GPUParticleEmitter`) with flipbooks, beams, distortion and Solstice `.particles` effects.',
+  vehicle: 'Vehicle dynamics, tracks, lap timing and autopilots.',
+  water: 'FFT oceans, ponds, water shading, physical refraction and underwater rendering, with a deterministic wave field for gameplay.',
+  surfaces: 'Procedural tiling surfaces, terrain blending and grass.',
+  controls: 'three.js camera controls, camera rigs, `CameraDirector`, `PlayerController`, built-in movement actions and `TransformGizmo`.',
+  nav: 'Deterministic native navigation: `NavMesh` building and binary baking, A* pathfinding, `NavGrid` and `Crowd` agent steering.',
+  voxel: 'Deterministic destructible voxel levels (`VoxelWorld`) and rigid-body `VoxelDebris`.',
+  postprocessing: 'Chainable WGSL post-processing (`EffectComposer`, `RenderPass`, `OutputPass`, `ShaderPass`) and built-in three.js-style shaders and passes.',
 };
 
 // ---- pages ------------------------------------------------------------------------------------
@@ -240,7 +244,7 @@ ${stamp}
 This is the complete host API of the StarHermit engine for script games: every module a game imports
 by name, every member, unit, limit and error. It follows the latest release only; a game pinned to an
 older release has that release's \`.starhermit/starhermit.d.ts\` (from \`starhermit types\`) as its own
-reference. New in host API 1.40 is summarised in [engine features](../engine-features.md); for a
+reference. Engine capabilities by area are summarised in [engine features](../engine-features.md); for a
 guided start see the [engine tutorial](../tutorials/starhermit-engine.md) and the
 [Football walkthrough](../tutorials/football.md). This reference is in English only.
 

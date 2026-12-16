@@ -1,6 +1,6 @@
 # External links
 
-A StarHermit-engine game (host API 1.24) can open a web page, but only one that StarHermit staff
+A StarHermit-engine game can open a web page, but only one that StarHermit staff
 have approved for your game. Your game opens a link by id and never passes a URL, so it cannot add
 anything to one.
 
@@ -9,14 +9,15 @@ anything to one.
 In `starhermit.txt`:
 
 ```
-engine.minor=24
+engine.minor=70
 engine.capabilities=platform
 engine.link.discord=https://discord.gg/abc
 engine.link.store=https://example.com/game
 ```
 
 - You can declare up to 16 links. Each id is 1–32 characters of `a-z 0-9 -` and may appear only once.
-- Any `engine.link.*` key needs `engine.minor=24`, so older runtimes refuse the game.
+- Declare `engine.minor` in `starhermit.txt` so older runtimes refuse the game instead of ignoring
+  the keys.
 - A production game also needs `engine.capabilities=platform`, because the runtime checks approval
   with the player's launch token. Without it, `openLink` resolves `"unavailable"` outside
   development and the manifest gets a warning.

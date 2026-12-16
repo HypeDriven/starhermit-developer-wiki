@@ -86,7 +86,7 @@ patterns, not the subject of the docs.
   to the English reference). Never edit them by hand; `npm test` fails when they are not current with
   the snapshot. After every engine release run `npm run engine-release` (`scripts/engine-release.mjs`):
   it checks the store's newest release and tools by hash, refreshes the snapshot, the tools page and its
-  `latest.json`, moves the engine tutorial, the Football walkthrough and `docs/api/engine.md` to the new
+  `latest.json`, moves the engine tutorial, engine features guide, Football walkthrough, manifest/links examples, and `docs/api/engine.md` to the new
   version, regenerates this reference and the translations, and runs `npm test`; then review and commit.
 - `docs/tutorials/football.md` — the engine example: a step-by-step breakdown of how the public game
   [starhermit-football](https://github.com/HypeDriven/starhermit-football) uses the engine (manifest,
@@ -96,25 +96,31 @@ patterns, not the subject of the docs.
   source links pinned to a commit. Like the engine tutorial it describes the **latest engine release
   only** (`npm test` checks both name it); when the engine releases, re-check it and update its version
   and any changed API.
-- `docs/engine-features.md` — an overview of host API 1.40's script-game features by area (physics,
-  vehicles, sky and weather, water, surfaces and grass, CPU and GPU particles, TAA and screen-space
-  effects, shadows, compressed textures, animation, levels of detail): the `engine.minor=40` opt-in,
-  engine extensions versus three.js API, fallback ladders with Options → Graphics notes, determinism
-  and up-front fuel. It names APIs and semantics only; `starhermit.d.ts` holds the detail. The engine
-  session supplies the feature list; unreleased engine work is not documented.
-- `docs/native-performance.md` — native performance guidance for engine games: JavaScript on the engine's
-  JIT-free interpreter versus V8, WebAssembly speed and platform ahead-of-time compilation (engine 1.26.1), where heavy
-  per-frame work belongs (`runtime()`, workers), GPU-bound scenes, workers' lifetime and measuring. The
-  engine session keeps its figures current.
+- `docs/engine-features.md` — an overview of the latest StarHermit engine's script-game features by
+  area (physics, vehicles, rooms and run meshes, controls and camera rigs, navigation, destructible voxels, sky and weather,
+  volumes, water and underwater, surfaces and grass, CPU and GPU particles, physical/subsurface
+  materials, clustered lights, shadows and hardware ray tracing, TAA/upscalers/frame generation,
+  post-processing composer, async pipelines, compressed/video textures, animation, LOD budgets, audio,
+  2D canvas, game-declared Options, and allied drop-in/AI crew): the `engine.minor` opt-in, engine
+  extensions versus three.js API, fallback ladders with Options → Graphics notes, determinism,
+  render-target budget degradation, and up-front fuel. It names APIs and semantics only;
+  `starhermit.d.ts` holds the detail. The engine session supplies the feature list; unreleased engine
+  work is not documented.
+- `docs/native-performance.md` — native performance guidance for engine games: JavaScript on the
+  engine's JIT-free interpreter versus V8, WebAssembly speed and platform ahead-of-time compilation
+  (with `stats().wasm`), where heavy per-frame work belongs (`runtime()`, multi-threaded workers,
+  `starhermit:world`), GPU-bound scenes (`LodBudget`, cached cascades, `engine.pipelines=async`),
+  workers' lifetime and capabilities, and measuring (`stats()`). The engine session keeps its figures
+  current.
 - `docs/developer-tools.md` — standalone developer-tool downloads and guide for macOS
   (Apple Silicon and Intel), Linux and Windows: package validation, web/native packaging,
   automated publishing with the developer’s own credentials, and stdio development MCP.
-  From 1.43 the archives and their `.sha256` checksums are on the engine store,
+  Archives and their `.sha256` checksums are on the engine store,
   `https://engine.starhermit.com/engine/tools/<version>/`, and the store's
   `https://engine.starhermit.com/engine/tools/latest.json` is the always-current list; the page's
   Downloads table links them there (written by `npm run engine-release`). These releases are
-  independent of pinned game runtimes. Native runtimes, macOS included from engine 1.26.2, come from
-  engine releases rather than the tools, and MCP never publishes.
+  independent of pinned game runtimes. Native runtimes (Windows, Linux, macOS, and Android preview)
+  come from engine releases rather than the tools, and MCP never publishes.
 - `engine/tools/README.md` — the tools' old download address (`/engine/tools/README.html`), kept as a
   short page with the same Downloads table (store links) pointing at `docs/developer-tools.md`;
   `engine/tools/latest.json` beside it is a copy of the store's, for anything still reading the old
@@ -132,8 +138,7 @@ patterns, not the subject of the docs.
   renders as `/engine/` (the area's layout and publishing steps; it lists no releases and links no
   downloads, pointing developers at the API instead). It is hosting, not documentation: the platform reads `versions.json` from it and
   serves the files' URLs through its API, and older loader pages import runtimes from it, so it stays. Its files are published verbatim (no `_`/`.` names, no front matter but the
-  README's) and it is not translated; release 1.0.0 is Windows-only, 1.1.0 has the web runtime and
-  Windows.
+  README's) and it is not translated.
 - `docs/starhermit-txt.md` — the manifest every published game needs (including `control.*` declarations), where it must sit in the uploaded
   folder, and why that folder should be the distributable build (everything beside the manifest is
   uploaded and served). It also documents matchmaking start deadlines, AI-seat limits and empty-seat behavior,

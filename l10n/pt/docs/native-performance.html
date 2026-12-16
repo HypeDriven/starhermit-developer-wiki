@@ -4,7 +4,7 @@ lang: "pt"
 title: "Desempenho nativo para jogos de script"
 source_url: "/docs/native-performance.html"
 source_path: "docs/native-performance.md"
-source_hash: "38cad38d2b08927254b791b1fc9a532b0728e9f0a49c8a5779718ce85bf66204"
+source_hash: "96934b4415848396d99faa9dcb759b00403582d490b21fabab043a2186bfd0ef"
 translation: "machine"
 permalink: "/pt/docs/native-performance.html"
 ---
@@ -12,8 +12,7 @@ permalink: "/pt/docs/native-performance.html"
 <h1 id="native-performance-for-script-games">Desempenho nativo para jogos de script</h1>
 <p>Um jogo com motor StarHermit executa o mesmo pacote em navegadores e nativamente. Os dois executam seu código muito
 de forma diferente, então escolha onde fica o trabalho pesado antes de transferi-lo ou escrevê-lo. Esta página cobre o script
-velocidade, WebAssembly, cenas vinculadas a GPU, trabalhadores e medição. Os números são medições do motor de
-Outubro de 2026, a partir do motor 1.26.1.</p>
+velocidade, WebAssembly, cenas vinculadas à GPU, trabalhadores e medição.</p>
 <h2 id="how-your-code-runs">Como seu código é executado</h2>
 <table>
 <thead>
@@ -32,7 +31,7 @@ Outubro de 2026, a partir do motor 1.26.1.</p>
 <tr>
 <td>WebAssembly, domínio principal</td>
 <td>O WebAssembly do navegador</td>
-<td>Código nativo compilado pela plataforma do mecanismo 1.26.1 (<a href="#compiled-webassembly">detalhes</a>); caso contrário, o interpretador do mecanismo (API host 1.25 e posterior)</td>
+<td>Código nativo compilado pela plataforma (<a href="#compiled-webassembly">detalhes</a>); caso contrário, o intérprete do motor</td>
 </tr>
 <tr>
 <td>WebAssembly em <code>starhermit:script</code> trabalhadores</td>
@@ -51,19 +50,18 @@ O WebAssembly é cerca de 8–18× mais lento que o V8.</li>
 apenas construção do motor.</li>
 </ul>
 <h2 id="compiled-webassembly">WebAssembly compilado</h2>
-<p>A partir do motor 1.26.1, quando você publica um jogo contendo <code>.wasm</code> módulos, a plataforma compila cada
-módulo antecipadamente em uma construção em sandbox e assina o resultado. O tempo de execução nativo faz o download,
-verifica a assinatura, armazena-a em cache e executa-a como código nativo. Você não precisa mudar o jogo;
-basta publicá-lo.</p>
+<p>Quando você publica um jogo contendo <code>.wasm</code> módulos, a plataforma compila cada módulo antecipadamente em
+uma construção em sandbox e assina o resultado. O tempo de execução nativo faz o download, verifica a assinatura,
+armazena-o em cache e executa-o como código nativo. Você não precisa mudar o jogo; basta publicá-lo.</p>
 <ul>
-<li><strong>Onde:</strong> Windows x86-64, Linux x86-64 e Intel macOS, em CPUs x86-64-v2 ou mais recentes
-(SSE4.2 e POPCNT). Apple Silicon Macs e CPUs mais antigas ainda interpretam, assim como módulos que
-usar SIMD.</li>
+<li><strong>Onde:</strong> Windows x86-64, Linux x86-64 e Intel macOS, em CPUs x86-64-v2 ou mais recentes (SSE4.2 e
+POPCNT). Apple Silicon Macs e CPUs mais antigas ainda interpretam, assim como módulos que usam SIMD.</li>
 <li><strong>Quando:</strong> uma instância criada antes do download do código compilado continua sendo interpretada. Mais tarde
 as instâncias são executadas compiladas, incluindo a próxima inicialização, que as carrega do cache do disco.</li>
 <li><strong>Mesmos resultados:</strong> o código compilado corresponde ao interpretador bit por bit, incluindo combustível e armadilhas.</li>
-<li><strong>Verifique e desative:</strong> com <code>--dev</code>, o log mostra para cada módulo se ele executou compilado ou
-interpretado e por quê. <code>STARHERMIT_WASM_AOT=0</code> desativa a compilação.</li>
+<li><strong>Verifique e desative:</strong> <code>stats().wasm</code> informa se cada módulo instanciado está em execução
+<code>"native"</code> ou <code>"interpreted"</code>. Com <code>--dev</code>, o log também mostra o porquê. <code>STARHERMIT_WASM_AOT=0</code> voltas
+compilação desligada.</li>
 <li><strong>Os navegadores permanecem inalterados:</strong> o domínio principal usa o WebAssembly do navegador e os trabalhadores usam o
 intérprete do motor.</li>
 </ul>
@@ -73,10 +71,11 @@ intérprete do motor.</li>
 <li><strong>Escreva o código quente em Rust ou outra linguagem WASM</strong> e executá-lo como WebAssembly, de preferência em um
 <code>starhermit:script</code> trabalhador. Depois que o jogo é publicado ele roda nativamente próximo à velocidade V8
 enquanto o JavaScript simples permanece cerca de 15–25× mais lento.</li>
-<li><strong>Escolha um caminho com <code>runtime()</code></strong> de <code>starhermit:engine</code> (host API 1.26). <code>"web"</code> significa V8, então
-JavaScript está bem aí. <code>"native"</code> significa que você deve preferir o caminho WASM. Os trabalhadores sempre levam o
-caminho nativo e não é possível importar <code>starhermit:engine</code>.</li>
-<li><strong>Mantenha JavaScript simples para lógica de jogo, UI e orquestração.</strong> Espalhe trabalhos pesados ​​raros entre quadros.</li>
+<li><strong>Escolha um caminho com <code>runtime()</code></strong> de <code>starhermit:engine</code>. <code>"web"</code> significa V8, então JavaScript é
+tudo bem aí. <code>"native"</code> significa que você deve preferir o caminho WASM. Os trabalhadores sempre seguem o caminho nativo
+e não consigo importar <code>starhermit:engine</code>.</li>
+<li><strong>Mantenha JavaScript simples para lógica de jogo, UI e orquestração.</strong> Espalhe trabalhos pesados raros
+quadros.</li>
 <li><strong>Não compile JavaScript ou TypeScript para WebAssembly para obter velocidade.</strong> O resultado ainda precisa de um
 Modelo de objeto JavaScript, portanto não ganha nada.</li>
 </ol>
@@ -85,24 +84,31 @@ execute nativamente também.</p>
 <h2 id="gpu-bound-scenes">Cenas vinculadas à GPU</h2>
 <p>Nativamente, a GPU geralmente se torna o limite somente depois que o tempo do script está sob controle.</p>
 <ul>
-<li>Usar <code>InstancedMesh.setLevels([...])</code> com níveis low-poly e uma distância de desenho, e três <code>LOD</code>
-(host API 1.26).</li>
-<li>Vez <code>castShadow</code> desligado para adereços pequenos ou distantes.</li>
+<li>Usar <code>InstancedMesh.setLevels([...])</code> (ou <code>generateLods</code>) com níveis low-poly e distância de visão,
+três <code>LOD</code>e uma cena em toda a cena <code>renderer.lodBudget</code> (<code>LodBudget</code>).</li>
+<li>Vez <code>castShadow</code> para suportes pequenos ou distantes e marque a geometria estática com <code>movable = false</code>
+e <code>shadow.cascades.cached</code> quando apropriado.</li>
 <li>Limite as cascatas de sombras com <code>shadow.cascades = { count, maxDistance }</code>, uma extensão do motor.</li>
+<li>Definir <code>engine.pipelines=async</code> em <code>starhermit.txt</code> e ligue <code>renderer.compileAsync(...)</code> evitar
+problemas de compilação de pipeline na inicialização e nas transições de cena.</li>
 <li>Definir <code>STARHERMIT_GPU_PASS_TIMES=1</code> para imprimir o tempo da GPU para cada passagem.</li>
 </ul>
 <h2 id="workers">Trabalhadores</h2>
 <ul>
-<li>Antes do host API 1.27, mantenha uma referência para cada trabalhador que você usa, porque a coleta de lixo
-termina. A partir de 1.27, um trabalhador com ouvintes vive até <code>terminate()</code>.</li>
-<li>Os trabalhadores podem ler arquivos de pacote (<code>files</code>) da API do host 1.26.</li>
-<li>Os trabalhadores podem enviar mensagens binárias e transferíveis do host API 1.25.</li>
+<li>Em tempos de execução nativos e de navegador, <code>starhermit:script</code> trabalhadores rodam em seu próprio thread, por tanto tempo
+as entradas não bloqueiam os frames do jogo.</li>
+<li>Um trabalhador com ouvintes vive até <code>terminate()</code>, e <code>await worker.terminate()</code> resolve uma vez que
+saídas.</li>
+<li>Os trabalhadores podem ler arquivos de pacote (<code>files</code>), enviar mensagens binárias e transferíveis e relatar o progresso
+com <code>reportProgress</code>.</li>
 </ul>
 <h2 id="measuring">Medindo</h2>
 <ul>
 <li>Compare nativo e web usando a mesma construção.</li>
-<li>As estatísticas de quadro do mecanismo relatam o tempo do script separadamente do tempo do quadro. Os números do banco de scripts são
-adequado para citar.</li>
+<li><code>stats()</code> percentis de quadros de relatórios (<code>frameP50Ms</code>, <code>frameP95Ms</code>, <code>frameP99Ms</code>, <code>framesOver33Ms</code>,
+<code>framesOver50Ms</code>), script versus tempo de GPU (<code>stats().gpu</code>, com <code>approximate</code> onde carimbos de data e hora de hardware
+estão indisponíveis), back-end, estado de upscaler/geração de quadros e atividade de resolução dinâmica automática
+(<code>stats().auto</code>).</li>
 </ul>
 
 {% endraw %}

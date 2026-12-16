@@ -2,15 +2,14 @@
 
 A StarHermit engine game runs the same package in browsers and natively. The two run your code very
 differently, so choose where heavy work lives before you port or write it. This page covers script
-speed, WebAssembly, GPU-bound scenes, workers and measurement. Figures are engine measurements from
-October 2026, as of engine 1.26.1.
+speed, WebAssembly, GPU-bound scenes, workers, and measurement.
 
 ## How your code runs
 
 | | In browsers | Natively |
 |---|---|---|
 | Game JavaScript | The browser's V8, full speed | The engine's own interpreter, no JIT (by design, for security) |
-| WebAssembly, main realm | The browser's WebAssembly | Platform-compiled native code from engine 1.26.1 ([details](#compiled-webassembly)); otherwise the engine's interpreter (host API 1.25 and later) |
+| WebAssembly, main realm | The browser's WebAssembly | Platform-compiled native code ([details](#compiled-webassembly)); otherwise the engine's interpreter |
 | WebAssembly in `starhermit:script` workers | The engine's interpreter, for bit-exact results | Platform-compiled native code, as in the main realm |
 
 - Natively, real game JavaScript is about **15–25× slower than V8**. Micro-benchmarks can suggest
@@ -23,33 +22,33 @@ October 2026, as of engine 1.26.1.
 
 ## Compiled WebAssembly
 
-From engine 1.26.1, when you publish a game containing `.wasm` modules, the platform compiles each
-module ahead of time in a sandboxed build and signs the result. The native runtime downloads it,
-verifies the signature, caches it and runs it as native code. You don't need to change the game;
-just publish it.
+When you publish a game containing `.wasm` modules, the platform compiles each module ahead of time in
+a sandboxed build and signs the result. The native runtime downloads it, verifies the signature,
+caches it, and runs it as native code. You don't need to change the game; just publish it.
 
-- **Where:** Windows x86-64, Linux x86-64 and Intel macOS, on CPUs at x86-64-v2 or newer
-  (SSE4.2 and POPCNT). Apple Silicon Macs and older CPUs still interpret, and so do modules that
-  use SIMD.
+- **Where:** Windows x86-64, Linux x86-64, and Intel macOS, on CPUs at x86-64-v2 or newer (SSE4.2 and
+  POPCNT). Apple Silicon Macs and older CPUs still interpret, and so do modules that use SIMD.
 - **When:** an instance created before the compiled code has downloaded keeps interpreting. Later
   instances run compiled, including the next launch, which loads it from the disk cache.
 - **Same results:** compiled code matches the interpreter bit for bit, including fuel and traps.
-- **Check and disable:** with `--dev`, the log shows for each module whether it ran compiled or
-  interpreted, and why. `STARHERMIT_WASM_AOT=0` turns compilation off.
+- **Check and disable:** `stats().wasm` reports whether each instantiated module is running
+  `"native"` or `"interpreted"`. With `--dev`, the log also shows why. `STARHERMIT_WASM_AOT=0` turns
+  compilation off.
 - **Browsers are unchanged:** the main realm uses the browser's WebAssembly, and workers use the
   engine's interpreter.
 
 ## Heavy per-frame work
 
-Simulation, meshing, pathfinding and entity builds are the usual hot spots.
+Simulation, meshing, pathfinding, and entity builds are the usual hot spots.
 
 1. **Write the hot code in Rust or another WASM language** and run it as WebAssembly, ideally in a
    `starhermit:script` worker. Once the game is published, it runs natively at close to V8 speed,
    while plain JavaScript stays about 15–25× slower.
-2. **Choose a path with `runtime()`** from `starhermit:engine` (host API 1.26). `"web"` means V8, so
-   JavaScript is fine there. `"native"` means you should prefer the WASM path. Workers always take the
-   native path and can't import `starhermit:engine`.
-3. **Keep plain JavaScript for game logic, UI and orchestration.** Spread rare heavy work across frames.
+2. **Choose a path with `runtime()`** from `starhermit:engine`. `"web"` means V8, so JavaScript is
+   fine there. `"native"` means you should prefer the WASM path. Workers always take the native path
+   and can't import `starhermit:engine`.
+3. **Keep plain JavaScript for game logic, UI, and orchestration.** Spread rare heavy work across
+   frames.
 4. **Don't compile JavaScript or TypeScript to WebAssembly for speed.** The result still needs a
    JavaScript object model, so it gains nothing.
 
@@ -60,21 +59,28 @@ run natively too.
 
 Natively, the GPU usually becomes the limit only after script time is under control.
 
-- Use `InstancedMesh.setLevels([...])` with low-poly levels and a draw distance, and three's `LOD`
-  (host API 1.26).
-- Turn `castShadow` off for small or distant props.
+- Use `InstancedMesh.setLevels([...])` (or `generateLods`) with low-poly levels and a draw distance,
+  three's `LOD`, and a scene-wide `renderer.lodBudget` (`LodBudget`).
+- Turn `castShadow` off for small or distant props, and mark static geometry with `movable = false`
+  and `shadow.cascades.cached` where appropriate.
 - Limit shadow cascades with `shadow.cascades = { count, maxDistance }`, an engine extension.
+- Set `engine.pipelines=async` in `starhermit.txt` and call `renderer.compileAsync(...)` to avoid
+  pipeline-compilation hitches on startup and scene transitions.
 - Set `STARHERMIT_GPU_PASS_TIMES=1` to print GPU time for each pass.
 
 ## Workers
 
-- Before host API 1.27, keep a reference to every worker you use, because garbage collection
-  terminates it. From 1.27, a worker with listeners lives until `terminate()`.
-- Workers can read package files (`files`) from host API 1.26.
-- Workers can send binary and transferable messages from host API 1.25.
+- In both native and browser runtimes, `starhermit:script` workers run on their own thread, so long
+  entries do not block game frames.
+- A worker with listeners lives until `terminate()`, and `await worker.terminate()` settles once it
+  exits.
+- Workers can read package files (`files`), send binary and transferable messages, and report progress
+  with `reportProgress`.
 
 ## Measuring
 
 - Compare native and web using the same build.
-- The engine's frame stats report script time separately from frame time. Script-bench numbers are
-  suitable for citing.
+- `stats()` reports frame percentiles (`frameP50Ms`, `frameP95Ms`, `frameP99Ms`, `framesOver33Ms`,
+  `framesOver50Ms`), script vs GPU time (`stats().gpu`, with `approximate` where hardware timestamps
+  are unavailable), backend, upscaler/frame-generation state, and Auto dynamic-resolution activity
+  (`stats().auto`).

@@ -116,12 +116,21 @@ const date = release.date;
 const edits = {
   [tutorial]: t => t
     .replace(/(Engine \S+ from https:\/\/engine\.starhermit\.com\/engine \(manifest )sha384-[A-Za-z0-9+/=]+/, `$1${release.web.manifest}`)
-    .replace(/(starhermit \S+ \(host API )\d+\.\d+/, `$1${api.major}.${api.minor}`),
+    .replace(/(starhermit \S+ \(host API )\d+\.\d+/, `$1${api.major}.${api.minor}`)
+    .replace(new RegExp(`engine\\.minor=${oldMinor}\\b`, 'g'), `engine.minor=${api.minor}`)
+    .replace(new RegExp(`host API ${api.major}\\.${oldMinor}\\b`, 'g'), `host API ${api.major}.${api.minor}`),
+  'docs/engine-features.md': t => t
+    .replace(new RegExp(`engine\\.minor=${oldMinor}\\b`, 'g'), `engine.minor=${api.minor}`)
+    .replace(new RegExp(`host API ${api.major}\\.${oldMinor}\\b`, 'g'), `host API ${api.major}.${api.minor}`),
   'docs/tutorials/football.md': t => t
     .replace(new RegExp(`(\`engine\\.minor\` to )${oldMinor}\\b`), `$1${api.minor}`)
     .replace(new RegExp(`host API ${api.major}\\.${oldMinor}\\b`, 'g'), `host API ${api.major}.${api.minor}`),
   'docs/api/engine.md': t => t
     .replace(/("api": \{"major": \d+, "minor": )\d+(\}, "revoked": false, "date": ")[^"]+"/, `$1${api.minor}$2${date}"`),
+  'docs/api/game-links.md': t => t
+    .replace(new RegExp(`engine\\.minor=${oldMinor}\\b`, 'g'), `engine.minor=${api.minor}`),
+  'docs/starhermit-txt.md': t => t
+    .replace(new RegExp(`(\`)${oldMinor}(\` for engine )${esc(old)}`), `$1${api.minor}$2${version}`),
 };
 for (const [file, edit] of old === version ? [] : Object.entries(edits)) {
   // Every mention of the old release becomes the new one, except history ("from 1.42.0", "From 1.42.0").

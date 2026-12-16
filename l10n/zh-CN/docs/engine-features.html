@@ -1,65 +1,65 @@
 ---
 layout: "wiki"
 lang: "zh-CN"
-title: "引擎功能：物理、车辆、天空、水和渲染"
+title: "发动机特点"
 source_url: "/docs/engine-features.html"
 source_path: "docs/engine-features.md"
-source_hash: "181149b5b0b48ea8bb58f3a23619e41566823ace71e6c6f1e085943975deff60"
+source_hash: "ae98b41ef3d0b4fac5f9f9a31b29fe54075c17dbe3725c208a4acd6f551e6c0b"
 translation: "machine"
 permalink: "/zh-CN/docs/engine-features.html"
 ---
 {% raw %}
-<h1 id="engine-features-physics-vehicles-sky-water-and-rendering">引擎功能：物理、车辆、天空、水和渲染</h1>
-<p>引擎1.40.0（主机API 1.40）添加了脚本游戏的模拟和渲染功能：刚体
-物理、车辆、物理天空和天气、海洋、程序表面和草地、GPU 粒子、
-时间抗锯齿和屏幕空间效果、更好的阴影、压缩纹理和新的
-动画和细节层次工具。此页面概述了每个区域以及预期内容
-从它。每个成员、选项、单位和限制都记录在您的游戏中
-<code>.starhermit/starhermit.d.ts</code> (<code>starhermit types</code> 写道）；本页不再重复。</p>
+<h1 id="engine-features">发动机特点</h1>
+<p>引擎 <strong>1.71.0</strong> （主机API 1.70）提供内置模拟、渲染、后处理、音频、UI、
+以及脚本游戏的平台功能。此页面概述了每个区域以及预期内容
+从它。每个模块、成员、选项、单位和限制都记录在
+<a href="/docs/engine-api/index.html">引擎API参考</a> 并在你的游戏中 <code>.starhermit/starhermit.d.ts</code>
+(<code>starhermit types</code> 写道）；本页不再重复。</p>
 <h2 id="turning-them-on">打开它们</h2>
-<p>此处的每个功能仅适用于声明主机 API 1.40 或更高版本的游戏 <code>starhermit.txt</code>:</p>
+<p>声明当前版本和主机 API 次要版本 <code>starhermit.txt</code>:</p>
 <pre><code class="language-text">engine.api=1
-engine.version=1.40.0
-engine.minor=40
+engine.version=1.71.0
+engine.minor=70
 </code></pre>
-<p>一场比赛在 <code>engine.minor=39</code> 或更低，逐帧保持 1.39 的行为。无法导入新的
-模块（<code>starhermit:physics</code>, <code>starhermit:vehicle</code>, <code>starhermit:sky</code>, <code>starhermit:weather</code>,
-<code>starhermit:water</code>, <code>starhermit:surfaces</code>, <code>starhermit:particles</code>): 导入会抛出一个 <code>TypeError</code>。新
-现有类别的选项对于此类游戏来说仍然是未知的选项。提高 <code>engine.minor</code> 是整体
-选择加入；首先在新的运行时上检查您的游戏（请参阅
+<p>提高 <code>engine.minor</code> 选择您的游戏加入主机 API 1.70 的模块和行为；对新的进行测试
+发布前运行时（请参阅
 <a href="/zh-CN/docs/tutorials/starhermit-engine.html#9-move-to-a-newer-engine">转向更新的引擎</a>).</p>
-<p>一些功能遵循 Three.js r185 并保留其名称和行为。其他的是 <strong>发动机
-扩展</strong>，在声明中标记为这样：它们没有等效的 Three.js，并且代码使用
-它们不在 Three.js 上运行。</p>
+<p>一些 API 遵循 Three.js r185 并保留其名称和行为。其他的是 <strong>发动机扩展</strong>,
+在声明中标记为这样：它们没有 Three.js 等效项，并且不能在普通的 Three.js 上运行。</p>
 <h2 id="what-to-expect-on-every-device">每台设备上的预期内容</h2>
-<p><strong>每个视觉特征都有一个后备梯子</strong> （完整→减少→最小→关闭）在每个运行时，本机
-和浏览器。当设备或玩家的图形级别无法运行某个层时，引擎会采用
-下一个并添加注释 <strong>选项 → 图形</strong> 这说明了被降低的内容。你的游戏保持
-工作；它只是看起来更简单。不过，您不需要自己检测功能
-<code>renderer.capabilities</code> 和属性，例如 <code>ocean.tier</code> 告诉你选择了什么。</p>
-<p><strong>模拟是确定性的。</strong> 物理、车辆、水波场（<code>heightAt</code>, <code>sampleAt</code>,
-<code>buoyancy</code>），风的 <code>velocityAt</code>，程序表面和 CPU 粒子给出相同的结果
-在本机和浏览器中，因此同步多人游戏可以依赖它们。 GPU 粒子和一切
-绘制的内容不是确定性的，并且无法通过游戏玩法读取。</p>
-<p><strong>本机工作在运行前收费。</strong> 召集新当地人负责
-<a href="/zh-CN/docs/tutorials/starhermit-engine.html#10-limits-and-the-licence">燃料</a> 按比例预先完成他们的工作
-他们会做多少。每个都有硬边界，因此单个超大调用（一块巨大的草地，一个
-全轨搜索（大量水样本）被错误拒绝，而不是停止帧。
-数量有上限，例如同时有 64 辆车、16 个高地、16 条跑道和 8 个池塘。</p>
-<h2 id="physics-starhermitphysics">物理： <code>starhermit:physics</code></h2>
-<p><code>PhysicsWorld</code> 是一个 3D 刚体世界（引擎扩展； Three.js 没有物理）：</p>
 <ul>
-<li><strong>机构：</strong> 动态、静态和运动，具有精确的运动目标。</li>
-<li><strong>碰撞器：</strong> 球体、盒子、胶囊、圆柱体、圆锥体、凸包、三角形网格、高度场、平面
+<li><strong>每个视觉特征都有一个后备梯子</strong> （完全→减少→最小→关闭）在每个运行时，
+本机和浏览器。当设备或玩家的图形设置无法运行层时，引擎
+走下来并记录下笔记 <strong>选项 → 图形</strong> 说了什么被降低了。你不需要
+不过，你自己检测一下能力 <code>renderer.capabilities</code> 和属性，例如 <code>ocean.tier</code>
+报告所选择的内容。</li>
+<li><strong>模拟是确定性的。</strong> 物理、车辆、导航、可破坏体素、水
+波场（<code>heightAt</code>, <code>sampleAt</code>, <code>buoyancy</code>），风的 <code>velocityAt</code>、程序曲面，以及
+CPU 粒子在本机和浏览器中提供位相同的结果，因此锁步多人游戏可以依赖
+他们。 GPU 粒子和绘制的所有内容都不是确定性的，无法通过游戏玩法读取。</li>
+<li><strong>本机工作在运行前收费。</strong> 对本机子系统的调用收费
+<a href="/zh-CN/docs/tutorials/starhermit-engine.html#10-limits-and-the-licence">燃料</a> 按照他们的比例预先
+工作，有硬界限，因此过大的调用会抛出 <code>RangeError</code> 而不是让框架停顿。
+计数有上限（例如 64 辆车、16 个高度场、16 个轨道、16 个导航网格、8 个池塘）。</li>
+<li><strong>渲染目标预算会适度降低。</strong> <code>usage().renderTargets</code> 和 <code>budgets().renderTargets</code>
+报告渲染目标的使用情况。核心场景模块（<code>SkyAtmosphere</code>, <code>WeatherEffects</code>, <code>WindField</code>,
+<code>Ocean</code>, <code>VolumeEffects</code>) 保留优先权 <code>GPUParticleEmitter</code>;如果预算充足，模块
+警告一次并退出（例如将 GPU 粒子移动到 CPU）而不是抛出。</li>
+</ul>
+<h2 id="physics-starhermitphysics">物理： <code>starhermit:physics</code></h2>
+<p><code>PhysicsWorld</code> 是一个确定性的 3D 刚体世界（引擎扩展）：</p>
+<ul>
+<li><strong>机构：</strong> 动态、静态和运动学，具有精确的运动学目标。</li>
+<li><strong>碰撞器：</strong> 球体、盒子、胶囊、圆柱体、圆锥体、凸包、三角形网格、高度场、平面、
 和三角形。网格和外壳可以直接从 <code>BufferGeometry</code>.</li>
-<li><strong>关节：</strong> 固定、球、铰链、滑块、距离、绳索、弹簧和锥扭转、带限制、电机
+<li><strong>关节：</strong> 固定、球、铰链、滑块、距离、绳索、弹簧和锥扭转、带限制、电机、
 和打破。</li>
 <li><strong>查询：</strong> 光线投射、形状投射、重叠和触摸事件。</li>
-<li><strong>人物：</strong> 运动学的 <code>CharacterController</code> 具有滑动、坡度限制、自动步进和捕捉功能
-到地面。</li>
+<li><strong>人物：</strong> 运动学的 <code>CharacterController</code> 具有滑动、坡度限制、自动台阶和地面
+啪嗒啪嗒。</li>
 </ul>
-<p>单位为米、千克和秒。坐标必须保持在原点 1,000,000 米以内。
-迈出世界一步 <code>onFixedUpdate</code>，并放置附加对象 <code>onRender</code>:</p>
+<p>单位为米、千克和秒，距离原点 1,000,000 米以内。步从 <code>onFixedUpdate</code>
+并在其中插入视觉效果 <code>onRender</code>:</p>
 <pre><code class="language-ts">import { onFixedUpdate, onRender } from "starhermit:engine";
 import { PhysicsWorld } from "starhermit:physics";
 
@@ -68,74 +68,108 @@ world.createCollider({ shape: { type: "trimesh", geometry: level.geometry } });
 const crate = world.createBody({ position: [0, 5, 0], object: crateMesh });
 world.createCollider({ shape: { type: "box", halfExtents: [0.5, 0.5, 0.5] } }, crate);
 onFixedUpdate((dt) =&gt; world.step(dt));
-onRender((alpha) =&gt; world.sync(alpha)); // interpolated between steps
+onRender((alpha) =&gt; world.sync(alpha));
 </code></pre>
 <h2 id="vehicles-starhermitvehicle">车辆： <code>starhermit:vehicle</code></h2>
-<p><code>Vehicle</code> 是由一个 <code>.vehicle</code> 文本或规范对象。它为 Pacejka 轮胎建模，
-悬架、传动系统（发动机、离合器、变速箱、差速器、制动器）、空气动力学和 ABS，
-牵引力和稳定性控制。汽车在平坦的地面上行驶， <code>Heightfield</code> 或物理世界。 <code>Track</code>, <code>LapTimer</code>,
-<code>Autopilot</code> 和 <code>formatLapTime</code> 涵盖赛道、圈速和扇区计时以及人工智能驱动程序。步车
-来自 <code>onFixedUpdate</code>。阅读他们插值的身体和车轮变换以获得视觉效果。</p>
-<h2 id="sky-and-weather-starhermitsky-starhermitweather">天空和天气： <code>starhermit:sky</code>, <code>starhermit:weather</code></h2>
+<p><code>Vehicle</code> 模拟驾驶动态 <code>.vehicle</code> 文本或规格对象：Pacejka 轮胎，
+悬架、传动系统（发动机、离合器、变速箱、差速器、制动器）、空气动力学、ABS、牵引力
+控制、稳定控制。车辆在平坦的地面上行驶， <code>Heightfield</code>，或一个 <code>PhysicsWorld</code>.
+<code>Track</code>, <code>LapTimer</code>, <code>Autopilot</code>， 和 <code>formatLapTime</code> 提供赛道、圈/扇区计时和人工智能
+司机。</p>
+<h2 id="controls-and-cameras-starhermitcontrols">控制器和摄像头： <code>starhermit:controls</code></h2>
 <ul>
-<li><strong><code>SkyAtmosphere</code></strong> 是一个基于物理的天空，包含太阳、月相、星星和
-银河系，按一天中的时间、一年中的日期和纬度排列。它驱动一个 <code>DirectionalLight</code> （太阳
-白天，晚上月亮）并且根据要求， <code>scene.background</code> 和 <code>scene.environment</code>。它是
-<strong>空中透视</strong> 将遥远的陆地和海洋雾化到天空中，没有接缝。雾霾混杂其中
-每个渲染通道都有自己的色彩空间，因此当通过后期绘制场景时它保持正确
-缓冲区（渲染比例、自适应分辨率、运动矢量）。 CPU 查询（<code>sunDirection</code>,
-<code>moonDirection</code>, <code>moonPhase</code>）在每个运行时给出相同的数字。它的层数是满的、减少的、
-最小（Preetham）并关闭。</li>
-<li>Three.js r185 的 Preetham <strong><code>Sky</code></strong> 插件也可用，来自 <code>starhermit:scene</code> 和
-<code>starhermit:sky</code>.</li>
-<li><strong><code>WindField</code></strong> 是风，方向改变，强度增强，阵风猛烈。 <code>velocityAt(x, z, t)</code>
-是确定性的并且适合游戏玩法。材料可以读取相机周围的风场
-通过一个钩子。 <code>sway</code> 和 <code>swayMesh</code> 用它弯曲草和树。</li>
-<li><strong><code>WeatherEffects</code></strong> 添加天气视觉效果。它们是天空层的体积云，雨
-远离屋顶、潮湿的表面和水坑以及闪电和雷声。天气来了
-来自 <code>Weather</code> （这 <code>.weather</code> 文本，六种内置类型）， <code>WeatherState</code> （天气之间的缓和）
-和 <code>WeatherCycle</code> （天气自行改变）。</li>
+<li><strong>三.js相机控制：</strong> <code>OrbitControls</code>, <code>MapControls</code>, <code>PointerLockControls</code>,
+<code>FirstPersonControls</code>， 和 <code>TrackballControls</code>，连接到引擎输入和游戏手柄。</li>
+<li><strong>摄影机和​​导演：</strong> <code>FollowRig</code>, <code>ChaseRig</code>, <code>OrbitRig</code>, <code>FirstPersonRig</code>, <code>TopDownRig</code>,
+<code>SideScrollerRig</code>, <code>CameraCollision</code>, <code>CameraDirector</code>，和阻尼助手（<code>smoothDamp</code>,
+<code>smoothDampVector</code>, <code>smoothDampAngle</code>, <code>smoothstep</code>).</li>
+<li><strong>球员动作：</strong> <code>PlayerController</code>，加上内置的运动动作（<code>engine.movement=walk</code>,
+<code>fly</code>，或具体的动作名称 <code>starhermit.txt</code>）通过读取 <code>readMovement</code>, <code>MOVEMENT_ACTIONS</code>，
+和 <code>WALK_ACTIONS</code>.</li>
+<li><strong>场景编辑：</strong> <code>TransformGizmo</code> 在对象上绘制用于鼠标或触摸的交互式手柄
+平移、旋转和缩放操作。</li>
 </ul>
-<h2 id="water-starhermitwater">水： <code>starhermit:water</code></h2>
-<p>一个 <strong><code>Ocean</code></strong> 绘制带有反射、折射、泡沫、白浪和浅滩的 FFT 波
-海底。它的层级是 <code>"gpu"</code>, <code>"cpu"</code>, <code>"gerstner"</code> （最低图形级别）和 <code>"off"</code>.
-<code>ocean.tier</code> 和 <code>tierNote</code> 说出哪一个运行。游戏玩法通过读取确定性波场
-<code>heightAt</code>, <code>sampleAt</code> 和 <code>buoyancy</code>，无论抽到哪一层。风来自于一个 <code>WindField</code>
-(<code>setWindField</code>） 或者 <code>setWind</code>. <code>Pond</code> （最多8个）静止的水在风吹起的长方形上泛起涟漪。
-<code>WaterMaterial</code> 对于河流和流水，为高度场网格提供相同的阴影。</p>
+<h2 id="navigation-starhermitnav">导航： <code>starhermit:nav</code></h2>
+<p>确定性本机寻路和人群引导（引擎扩展）：</p>
+<ul>
+<li><strong><code>NavMesh</code>:</strong> 由具有体素化和可步行区域过滤器的三角形构建（<code>NavQueryFilter</code>),
+或预先烘烤 <code>toBytes</code> / <code>NavMesh.fromBytes</code>。支持A*拉线寻路，
+面积成本、离网链接（跳跃、下降、梯子）、最近点查询、网格光线投射和随机
+点。</li>
+<li><strong><code>NavGrid</code>:</strong> A* 2D 网格上的寻路。</li>
+<li><strong><code>Crowd</code>:</strong> 为每个人群最多 256 名座席提供本地指导，包括到达、分离、碰撞和
+离网链接遍历。</li>
+</ul>
+<h2 id="destructible-voxels-starhermitvoxel">可破坏的体素： <code>starhermit:voxel</code></h2>
+<p><code>VoxelWorld</code> 和 <code>VoxelDebris</code> 使用调色板材质提供确定性的可破坏体素级别
+(<code>hardness</code>, <code>density</code>, <code>anchor</code>, <code>indestructible</code>）、盒子/球体/剪切编辑、分离爆炸
+无支撑的岛屿变成刚体碎片，可选的钩子进入 <code>ParticleEmitter</code> 和
+<code>VolumeEffects</code> 用于防爆粉尘、烟雾和火灾。</p>
+<h2 id="sky-weather-and-volumes-starhermitsky-starhermitweather-starhermitvolume">天空、天气和体积： <code>starhermit:sky</code>, <code>starhermit:weather</code>, <code>starhermit:volume</code></h2>
+<ul>
+<li><strong><code>SkyAtmosphere</code></strong> 渲染基于物理的天空，包括太阳、月亮（有相位）、程序
+抗锯齿星形（<code>twinkle</code>），以及按日期、时间和纬度放置的银河系，或者按日期、时间和纬度放置的银河系
+明确的太阳方向通过 <code>sunOverride</code>。它驱动一个 <code>DirectionalLight</code> 以及可选的
+<code>scene.background</code> 和 <code>scene.environment</code>，应用色彩空间正确的空中透视，并且
+暴露 <code>aerialFunctions</code> (<code>atmo_aerial</code>）用于定制雾钩。 Three.js 的 Preetham <code>Sky</code> 插件是
+也可用。</li>
+<li><strong><code>WindField</code></strong> 产生确定性转向/阵风（<code>velocityAt</code>）带有材料挂钩和
+<code>sway</code> / <code>swayMesh</code> 对于树叶。</li>
+<li><strong><code>WeatherEffects</code></strong> 提供体积云（与匹配的 2D 云顶无缝混合），
+屋顶被遮挡的雨 <code>brightness</code> 和太阳/月亮/准时光 <code>forwardScatter</code>、潮湿表面和
+水坑、闪电和雷声，由 <code>Weather</code>, <code>WeatherState</code>， 和 <code>WeatherCycle</code>.</li>
+<li><strong><code>VolumeEffects</code> 和 <code>VolumeLayer</code></strong> 渲染体积烟雾、火焰、爆炸、灰尘、云和
+来自预设的雾库、具有 LOD 的自定义 WGSL 字段（<code>vfx_field_lod</code>, <code>vfx_field4</code>）， 和 <code>.vdb</code> /
+WebVDB 网格。支持具有时间重投影、双瓣相位和
+光谱介质、多尺度散射（包括点状光）、视射线 <code>softDepth</code> /
+<code>nearFade</code>，屏幕空间遮挡和透明/精灵遮蔽（<code>veilTexture</code>) 和水平集 /
+点网格几何（<code>LevelSetMesh</code>, <code>LevelSetSurface</code>, <code>VolumePoints</code>).</li>
+</ul>
+<h2 id="water-and-underwater-starhermitwater">水和水下： <code>starhermit:water</code></h2>
+<ul>
+<li><strong><code>Ocean</code></strong> 绘制 FFT 波（<code>"gpu"</code>, <code>"cpu"</code>, <code>"gerstner"</code>， 或者 <code>"off"</code> 层）与反射，
+海底高度图上的折射、泡沫、白浪和浅滩（<code>setSeabed</code>），由一个驱动
+<code>WindField</code> 或者 <code>setWind</code>。游戏玩法读取确定性波 <code>heightAt</code>, <code>sampleAt</code>， 和
+<code>buoyancy</code>.</li>
+<li><strong><code>Pond</code></strong> （最多 8 个）在矩形上绘制风起涟漪的静水； <strong><code>WaterMaterial</code></strong> 带来了
+相同的阴影，毛细波纹折射（<code>refraction</code>), 物理斯涅尔折射 (<code>ior</code>,
+<code>physicalRefraction</code>）和水下透明折射（<code>refractTransparents</code>）到任何网格
+例如河流。</li>
+<li><strong>水下渲染：</strong> <code>renderer.underwater</code> 行进水下的灯光、竖井和地平线
+散射（与 <code>"auto"</code> / <code>"half"</code> / <code>"full"</code> 深度感知分辨率），以及
+<code>MeshStandardMaterial.underwater</code> / <code>MeshPhysicalMaterial.underwater</code> 应用水中照明
+浸没的表面。</li>
+</ul>
 <h2 id="surfaces-and-grass-starhermitsurfaces">表面和草地： <code>starhermit:surfaces</code></h2>
 <ul>
-<li><code>generateSurface</code> 按名称和种子烘焙 20 个瓷砖表面中的任何一个。它们包括沙子、砾石、
-草、岩石、雪、大理石和五种树皮。每个都带有颜色、正常、环境光遮挡、
-粗糙度和金属度贴图。</li>
-<li><code>createSurfaceMaterial</code> 将烘烤的表面变成一种材料，并带有可选的隐藏挂钩
-平铺。</li>
-<li><code>createTerrainMaterial</code> 通过共享顶点来混合三个曲面。</li>
-<li><code>createGrass</code> 长出草来 <code>.grass</code> 品种（草地、草坪、干燥、高、边缘或您自己的文本）：
-叶片、杂草和花朵，准备好随风摇摆 <code>generateLods(…, { thin: true })</code>.</li>
+<li><code>generateSurface</code> 确定性地烘焙 20 个平铺 PBR 表面（沙子、砾石、草、岩石、雪、
+大理石、五树皮等）以及颜色、法线、AO、粗糙度和金属度贴图。</li>
+<li><code>createSurfaceMaterial</code> 和 <code>createTerrainMaterial</code> 将烘焙表面变成具有可选材料的材料
+抗平铺钩子和三向顶点混合地形。</li>
+<li><code>createGrass</code> 培育抗风草品种（<code>meadow</code>, <code>lawn</code>, <code>dry</code>, <code>tall</code>, <code>verge</code>，或自定义
+<code>.grass</code> 文本）兼容 <code>generateLods(…, { thin: true })</code>.</li>
 </ul>
-<p>输出在本机和浏览器中是相同的。</p>
-<h2 id="particles">颗粒</h2>
-<p><code>ParticleEmitter</code> （在 <code>starhermit:scene</code>）收益：</p>
+<h2 id="particles-starhermitscene-starhermitparticles">颗粒： <code>starhermit:scene</code>, <code>starhermit:particles</code></h2>
 <ul>
-<li><strong>力量：</strong> <code>wind</code>, <code>curl</code>, <code>buoyancy</code>, <code>vortex</code> 和 <code>attract</code>.</li>
-<li><strong>碰撞：</strong> a <code>floor</code> 最多四个 <code>colliders</code> （平面和高度场）弹跳、夹紧、
-坚持或杀死。</li>
-<li><strong>运动和产卵：</strong> <code>sway</code>, <code>sizeSpread</code>, <code>velocityMode</code> <code>"planar"</code>/<code>"radial"</code>， 和 <code>"ring"</code>
-和 <code>"disc"</code> 形状。</li>
-<li><strong>旋转：</strong> <code>rotation</code>, <code>rotationSpread</code>, <code>spin</code>, <code>spinSpread</code> 和 <code>rotationAxis</code>, 对于五彩纸屑,
-树叶和碎片。</li>
-<li><strong>精灵：</strong> <code>lit</code>, <code>soft</code> 和 <code>billboard</code> 精灵（引擎扩展），被太阳照亮，
-环境和灯光。</li>
+<li><strong><code>ParticleEmitter</code></strong> (<code>starhermit:scene</code>）在 CPU 上确定性地运行，力为（<code>wind</code>,
+<code>curl</code>, <code>buoyancy</code>, <code>vortex</code>, <code>attract</code>），平面/高度场碰撞， <code>ring</code>/<code>disc</code> 发射器,
+旋转/旋转，以及 <code>lit</code>/<code>soft</code>/<code>billboard</code> 精灵。无效的 <code>set()</code> 值保持设置不变，
+排队超过 256 个突发会抛出 <code>RangeError</code>.</li>
+<li><strong><code>GPUParticleEmitter</code></strong> (<code>starhermit:particles</code>) 每个发射器模拟多达 ~1,000,000 个粒子
+在 GPU 上使用力、场景深度碰撞、翻页纹理表、速度拉伸
+广告牌、两点光束、扭曲粒子、Solstice <code>.particles</code> 效果
+（<code>loadParticleEffect</code>），并自动保存状态 <code>deviceResets</code>。回退到 CPU
+当 GPU 目标不可用时（最多 4,096 个粒子）。</li>
 </ul>
-<p>发射器保持确定性。一个 <code>set()</code> 范围检查拒绝现在使设置保持不变。
-排队超过 256 个突发会抛出 <code>RangeError</code>，它曾经把它们默默地扔在那里。</p>
-<p><code>GPUParticleEmitter</code> 在 <code>starhermit:particles</code> 是一个引擎扩展。它模拟了大约
-GPU 上每个发射器上百万个粒子，在图形级别的预算内，具有力，
-碰撞器和场景深度的碰撞。它还加载 Solstice 风格 <code>.particles</code> 效果
-（<code>loadParticleEffect</code>）。它不是确定性的，游戏无法读取它。没有浮动渲染
-目标是回落到最多 4,096 个粒子的 CPU 发射器。</p>
-<h2 id="rendering-and-shadows">渲染和阴影</h2>
+<h2 id="building-games-starhermitrooms-starhermitruns">搭建游戏： <code>starhermit:rooms</code>, <code>starhermit:runs</code></h2>
+<ul>
+<li><strong><code>starhermit:rooms</code></strong> 在网格中找到具有稳定 ID 的封闭房间，对家具主题进行评分，
+从 JSON 加载冲突规则，报告每个房间的最佳主题和层级，并发出事件
+两个分类之间（主机 API 1.60）。</li>
+<li><strong><code>starhermit:runs</code></strong>: <code>buildRun</code> 沿线铺设一个连续的网格（墙壁、栅栏、树篱、路缘、管道）
+来自横截面或重复截面网格的折线或占用的网格单元（主机 API 1.60）。</li>
+</ul>
+<h2 id="rendering-shadows-and-post-processing">渲染、阴影和后处理</h2>
 <table>
 <thead>
 <tr>
@@ -146,81 +180,110 @@ GPU 上每个发射器上百万个粒子，在图形级别的预算内，具有�
 </thead>
 <tbody>
 <tr>
-<td>通过放大进行时间抗锯齿</td>
-<td><code>renderer.antialias = "taa"</code></td>
-<td>在不受支持的情况下回退到 FXAA（带注释）； <code>renderer.resetHistory()</code> 切割后</td>
+<td>物理材料 &amp; 地下</td>
+<td><code>MeshPhysicalMaterial</code>, <code>renderer.subsurface</code></td>
+<td>虹彩、透射、光泽、镜面反射、各向异性、次表面散射（每像素 <code>Surface.subsurface</code>， 电话 <code>tissueFallback</code>), GLTF <code>KHR_materials_*</code></td>
 </tr>
 <tr>
-<td>运动矢量</td>
-<td><code>scene_velocity(uv)</code> 在后期节目中</td>
-<td>发动机加长</td>
+<td>簇状灯 &amp; 探针</td>
+<td><code>PointLight</code>, <code>SpotLight</code>, <code>LightProbe</code>, <code>SphericalHarmonics3</code></td>
+<td>每帧多达 64 个聚集点/聚光灯以及漫射光探头</td>
 </tr>
 <tr>
-<td>渲染比例</td>
-<td><code>setPixelRatio</code>, <code>setSize</code>, <code>getPixelRatio</code>, <code>getSize</code>, 绘图缓冲区大小</td>
-<td>玩家的渲染比例和自适应分辨率现在适用于脚本游戏</td>
+<td>阴影 &amp; 光线追踪</td>
+<td><code>shadow.cascades.cached</code>, <code>shadow.penumbra</code>, <code>SpotLight</code> 阿特拉斯， <code>PointLightShadow</code>, <code>renderer.contactShadows</code>, <code>engine.ray_tracing</code></td>
+<td>缓存级联、PCSS 接触硬化太阳阴影、4 个级联以及点阴影图集、接触阴影 (<code>faceAngle</code>），以及硬件光线追踪阴影（包括钩状和蒙皮网格） <code>raytraced</code> 层</td>
 </tr>
 <tr>
-<td>屏幕空间反射、全局照明</td>
-<td><code>renderer.ssr</code>, <code>renderer.ssgi</code></td>
-<td>发动机扩展；仅高和超高照明</td>
+<td>贴花 &amp; 失真</td>
+<td>投影贴花（<code>receiveDecals</code>), <code>DistortionMaterial</code></td>
+<td>场景深度投影贴花和屏幕折射失真</td>
 </tr>
 <tr>
-<td>自动曝光</td>
-<td><code>renderer.exposure.auto</code>, <code>renderer.exposure.hold</code></td>
-<td>发动机加长</td>
+<td>材料挂钩</td>
+<td><code>material.hooks</code>, <code>ShaderMaterial</code></td>
+<td>WGSL 顶点/表面挂钩，带有灯光、sRGB 纹理、数组制服、 <code>frame_time()</code>/<code>frame_delta()</code>, <code>pass_eye()</code>, <code>shSurfaceDepth</code> / <code>world</code> 深度输出， <code>vertex_previous()</code> 运动矢量， <code>Vertex.bind_position</code>，以及 SSR/SSGI 几何预通道支持</td>
 </tr>
 <tr>
-<td>锐化、胶片颗粒、镜面抗锯齿</td>
-<td><code>renderer.sharpen</code>, <code>renderer.film</code>, <code>renderer.specularAntialiasing</code></td>
-<td>发动机扩展</td>
+<td>时间 AA，升级器 &amp; 帧生成</td>
+<td><code>renderer.antialias = "taa"</code>, <code>renderer.resetHistory()</code>, <code>stats().upscaler</code>, <code>stats().frameGeneration</code></td>
+<td>内置 TAA（回退到 FXAA）以及 NVIDIA DLSS/DLAA、Intel XeSS 和 AMD FSR 3.1 在受支持的桌面运行时上进行升级和供应商帧生成</td>
 </tr>
 <tr>
-<td>接触阴影</td>
-<td><code>renderer.contactShadows</code></td>
-<td>引擎扩展，默认关闭</td>
+<td>屏幕空间效果 &amp; 接触</td>
+<td><code>renderer.ssr</code>, <code>renderer.ssgi</code>, <code>renderer.exposure.auto</code> / <code>.current</code></td>
+<td>SSR 和 SSGI（高/超；首先降低了效果预算）以及带有 EV100/比例回读的自动曝光</td>
 </tr>
 <tr>
-<td>点光源阴影</td>
-<td>three.js <code>PointLightShadow</code></td>
-<td>当影子槽耗尽时首先掉落</td>
+<td>镜头、光晕、分级 &amp; 运动模糊</td>
+<td><code>renderer.bloom</code> (<code>model: "urp"</code>), <code>renderer.colorLut</code>, <code>renderer.bokeh</code> (<code>nearField</code>, <code>autofocus</code>), <code>renderer.lens</code> (<code>lift</code>), <code>renderer.lensFlare</code>, <code>renderer.sensorNoise</code>, <code>renderer.motionBlur</code>, <code>Object3D.motionVectors</code> / <code>.motionScale</code></td>
+<td>URP 或 Three.js 绽放、3D 彩色 LUT、前景/背景散景景深、伪镜头光晕、每个对象/相机速度运动模糊、锐化和胶片颗粒</td>
 </tr>
 <tr>
-<td>影子更新控制</td>
-<td><code>shadowMap.autoUpdate</code>/<code>needsUpdate</code>, <code>light.shadow.autoUpdate</code>/<code>needsUpdate</code></td>
-<td>如三.js r185：保留地图直到要求重绘</td>
+<td>后期处理作曲家</td>
+<td><code>starhermit:postprocessing</code> (<code>EffectComposer</code>, <code>RenderPass</code>, <code>OutputPass</code>, <code>ShaderPass</code>)</td>
+<td>具有内置三.js 风格着色器的可链接 WGSL 后期通道（<code>CopyShader</code>, <code>DotScreenPass</code>, <code>HalftonePass</code>, <code>RGBShiftShader</code>, <code>SepiaShader</code>, <code>VignetteShader</code>, <code>LuminosityShader</code>, <code>ColorifyShader</code>）和全精度 <code>renderer.sceneDepth</code></td>
 </tr>
 <tr>
-<td>缓存级联</td>
-<td><code>shadow.cascades.cached</code></td>
-<td>引擎扩展：静态脚轮绘制一次，阴影更便宜</td>
+<td>异步管道 &amp; 动态分辨率</td>
+<td><code>engine.pipelines=async</code>, <code>renderer.compileAsync</code>, <code>asyncPipelines</code>, <code>setTargetFps</code>, <code>stats().auto</code></td>
+<td>浏览器和 Direct3D 12 中的离帧管道编译、动态渲染规模管理和每游戏帧速率上限</td>
 </tr>
 </tbody>
 </table>
-<p>在效果预算范围内，引擎首先降低全局照明，然后降低反射。每个显示一个
-选项中的注释。</p>
-<h2 id="textures-animation-and-levels-of-detail">纹理、动画和细节层次</h2>
+<h2 id="textures-media-animation-and-lod">纹理、媒体、动画和 LOD</h2>
 <ul>
-<li><strong>压缩纹理。</strong> 带有 BC1、BC3、BC4、BC5 或 BC7 块的 KTX2 文件通过加载
-<code>KTX2Loader</code> 和 <code>TextureLoader</code>。不支持 BC 的设备会将其解压为 RGBA8。拥有
-它们是为你写的，设置 <code>engine.textures.compress=bc</code> 和 <code>starhermit package</code> 写入 KTX2 文件
-在 PNG 和 WebP 图像旁边。这些图像保留作为后备。不支持基础通用。
-<code>Texture.preserveCoverage</code> 防止经过阿尔法测试的树叶在远处稀疏。</li>
-<li><strong>变形目标</strong> 与在 Three.js r185 中一样工作，包括来自 glTF。</li>
-<li><strong><code>AnimationGraph</code></strong> （引擎扩展）提供分层状态机、混合空间、同步
-过渡、骨骼蒙版和附加层。</li>
-<li><strong><code>SkeletonUtils.retarget</code>, <code>retargetClip</code> 和 <code>clone</code></strong> （三.js 插件）之间携带动画
-钻机。</li>
-<li><strong><code>compressClip</code></strong> 缩小动画剪辑，以及 <code>setUpdateIntervals</code> 更新远处的字符
-较少。</li>
-<li><strong>细节层次。</strong> 三.js <code>SimplifyModifier</code>，以及发动机的 <code>generateLods</code>，它构建了
-一个 <code>LOD</code> 或一个 <code>InstancedMesh</code>通过屏幕上的错误切换的级别。</li>
+<li><strong>压缩纹理和图像：</strong> KTX2（BC1/BC3/BC4/BC5/BC7，高达 22.3 MiB，解压为 RGBA8
+不支持 BC）， <code>CompressedArrayTexture</code>, 纹理贴图 <code>DataArrayTexture</code>, JPEG/PNG/WebP
+图像、glTF <code>KHR_texture_basisu</code>, <code>Texture.preserveCoverage</code> 对于经过阿尔法测试的叶子，和
+<code>engine.textures.compress=bc</code> 自动包装。检查 GPU 分配 <code>imageUsage()</code>.</li>
+<li><strong>视频纹理：</strong> <code>VideoTexture</code> 在任何设备上播放带有 Opus 或 Vorbis 音频的 WebM（VP8 和 VP9）视频
+场景纹理。</li>
+<li><strong>动画片：</strong> 变形目标（包括 glTF）， <code>AnimationGraph</code> （分层状态机，混合
+空间、骨骼掩模、附加层）， <code>SkeletonUtils.retarget</code> / <code>retargetClip</code> / <code>clone</code>,
+<code>compressClip</code>, <code>setUpdateIntervals</code>, 共享 <code>AlembicCache</code> (<code>clone()</code>, <code>timeOffset</code>）， 和
+<code>InstancedSkinnedMesh</code> (<code>bakeSkinnedAnimations</code>, <code>fromMatrices</code>、骨骼覆盖、根偏移）。</li>
+<li><strong>详细程度：</strong> <code>SimplifyModifier</code>, <code>generateLods</code> （为了 <code>LOD</code> 和 <code>InstancedMesh</code>， 和
+<code>impostor</code> 和 <code>lockBorders</code> 选项），以及场景范围的三角形预算 <code>LodBudget</code> /
+<code>renderer.lodBudget</code>.</li>
+</ul>
+<h2 id="audio-2d-canvas-ui-and-platform-extensions">音频、2D 画布、UI 和平台扩展</h2>
+<ul>
+<li><strong>声音的 （<code>starhermit:audio</code>):</strong> 网络音频图 <code>audio.stream(path)</code> 对于 Ogg Opus/Vorbis 音乐，
+每个剪辑和每个流 <code>filters</code>, <code>WaveShaperNode</code>, <code>ConvolverNode</code>, <code>DynamicsCompressorNode</code>,
+<code>AnalyserNode</code>、渠道拆分和渠道合并。</li>
+<li><strong>2D 画布 (<code>starhermit:canvas</code>):</strong> 离屏 <code>CanvasRenderingContext2D</code> 与CSS <code>filter</code>
+(<code>blur()</code>, <code>drop-shadow()</code>、滤色片）、 <code>imageSmoothingQuality</code>、扩展字体属性，以及
+广色域颜色（<code>lab()</code>, <code>lch()</code>, <code>oklab()</code>, <code>oklch()</code>, <code>color()</code>).</li>
+<li><strong>用户界面 &amp; 选项 （<code>starhermit:ui</code>, <code>starhermit:storage</code>):</strong> 具有类似 CSS 的立即模式小部件
+风格，触摸猛烈冲力 <code>scrollArea</code>，布局查询（<code>rectOf</code>, <code>hitTest</code>, <code>focusedId</code>),
+<code>openMenu({ tab })</code>，以及运行时选项菜单中游戏声明的设置（<code>engine.option.*</code>
+本地化通过 <code>engine.strings</code>).</li>
+<li><strong>盟军随行人员和人工智能人员（<code>starhermit:platform</code>):</strong> 选择加入 <code>engine.drop_in=allies</code> 和
+<code>engine.agents=allies</code> (<code>engine.agents.max</code>）这样玩家的盟友和本地/托管的人工智能团队就可以加入
+房间座位，接收观察结果，发出检查的操作，并在语音聊天中说话。</li>
+<li><strong>搜索、菜单和模型资源（主机 API 1.60）：</strong> <code>text.fuzzy</code> 对模糊匹配进行排名， <code>searchList</code>
+和 <code>openContextMenu</code> / <code>contextMenu</code> 构建可搜索列表和命令菜单， <code>assets</code> (<code>prefetch</code>,
+<code>onReady</code>, <code>ModelSlot</code>, <code>release</code>) 管理模范驻地，以及 <code>renderThumbnail</code> / <code>modelIcon</code> 画
+模型作为图标。</li>
+<li><strong>设备运动（主机 API 1.59）：</strong> <code>deviceOrientation()</code> 在 <code>starhermit:input</code> 总是返回一个
+方向（传感器与 <code>engine.capabilities=motion</code>，或者桌子上的显示器）。</li>
+<li><strong>内存预算遵循设备（主机 API 1.61–1.63）：</strong> 未设置的限制源自设备并且
+图形级别，超大纹理被安装下来，并且 <code>budgets()</code> / <code>usage()</code> 报告结果
+（参见 <a href="/zh-CN/docs/tutorials/starhermit-engine.html#10-limits-and-the-licence">教程</a>).</li>
+<li><strong>自动图形（主机 API 1.65–1.70）：</strong> 自动在几秒钟内对远远超出预算的帧做出反应，步骤
+对于受 CPU 限制的场景，预热相邻关卡的管道并记住它在每个关卡中的位置
+游戏、后端、GPU 和窗口大小。浏览器将页面的绘制与工作人员的下一帧重叠。</li>
+<li><strong>WebAssembly 入口模块：</strong> 游戏可以在以下环境中运行本机速度的 AOT 编译的 WebAssembly 模块
+主领域或多线程中 <code>starhermit:script</code> 工人（见
+<a href="/zh-CN/docs/native-performance.html">原生性能</a>).</li>
 </ul>
 <h2 id="where-to-read-more">哪里可以阅读更多内容</h2>
 <ul>
-<li><code>.starhermit/starhermit.d.ts</code> 在你的游戏中：每个模块、成员、选项、单位和限制。</li>
-<li>这 <a href="/zh-CN/docs/tutorials/starhermit-engine.html">引擎教程</a> 了解脚本游戏的基础知识。</li>
-<li><a href="/zh-CN/docs/native-performance.html">原生性能</a> 适合繁重工作的地方。</li>
+<li><a href="/docs/engine-api/index.html">引擎API参考</a> — 每个模块、成员、选项、单位和限制。</li>
+<li><a href="/zh-CN/docs/tutorials/starhermit-engine.html">教程：使用 StarHermit 引擎构建游戏</a> — 从一个开始
+清空文件夹并发布。</li>
+<li><a href="/zh-CN/docs/native-performance.html">脚本游戏的本机性能</a> — 繁重的每帧工作所属的地方。</li>
 </ul>
 
 {% endraw %}

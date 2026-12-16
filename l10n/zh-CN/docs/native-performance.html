@@ -4,7 +4,7 @@ lang: "zh-CN"
 title: "脚本游戏的本机性能"
 source_url: "/docs/native-performance.html"
 source_path: "docs/native-performance.md"
-source_hash: "38cad38d2b08927254b791b1fc9a532b0728e9f0a49c8a5779718ce85bf66204"
+source_hash: "96934b4415848396d99faa9dcb759b00403582d490b21fabab043a2186bfd0ef"
 translation: "machine"
 permalink: "/zh-CN/docs/native-performance.html"
 ---
@@ -12,8 +12,7 @@ permalink: "/zh-CN/docs/native-performance.html"
 <h1 id="native-performance-for-script-games">脚本游戏的本机性能</h1>
 <p>StarHermit 引擎游戏在浏览器和本机中运行相同的包。两者运行你的代码非常
 不同的是，因此在移植或编写繁重的工作之前选择它所在的位置。本页涵盖脚本
-速度、WebAssembly、GPU 绑定场景、工作人员和测量。数字是发动机测量值
-2026 年 10 月，自引擎 1.26.1 起。</p>
+速度、WebAssembly、GPU 绑定场景、工作人员和测量。</p>
 <h2 id="how-your-code-runs">你的代码如何运行</h2>
 <table>
 <thead>
@@ -32,7 +31,7 @@ permalink: "/zh-CN/docs/native-performance.html"
 <tr>
 <td>WebAssembly，主要领域</td>
 <td>浏览器的 WebAssembly</td>
-<td>来自引擎 1.26.1 的平台编译的本机代码（<a href="#compiled-webassembly">细节</a>）；否则引擎的解释器（主机 API 1.25 及更高版本）</td>
+<td>平台编译的本机代码（<a href="#compiled-webassembly">细节</a>）；否则引擎的解释器</td>
 </tr>
 <tr>
 <td>WebAssembly 中 <code>starhermit:script</code> 工人</td>
@@ -51,19 +50,18 @@ WebAssembly 比 V8 慢大约 8-18 倍。</li>
 仅引擎构建。</li>
 </ul>
 <h2 id="compiled-webassembly">编译后的WebAssembly</h2>
-<p>从引擎 1.26.1 开始，当您发布包含 <code>.wasm</code> 模块，平台编译每个
-在沙盒构建中提前模块并对结果进行签名。本机运行时下载它，
-验证签名，缓存它并将其作为本机代码运行。你不需要改变游戏；
-只是发布它。</p>
+<p>当您发布包含以下内容的游戏时 <code>.wasm</code> 模块，平台提前编译每个模块
+沙盒构建并对结果进行签名。本机运行时下载它，验证签名，
+缓存它，并将其作为本机代码运行。你不需要改变游戏；只是发布它。</p>
 <ul>
-<li><strong>在哪里：</strong> Windows x86-64、Linux x86-64 和 Intel macOS，使用 x86-64-v2 或更高版本的 CPU
-（SSE4.2 和 POPCNT）。 Apple Silicon Mac 和较旧的 CPU 仍然可以解释，模块也可以解释
-使用SIMD。</li>
+<li><strong>在哪里：</strong> Windows x86-64、Linux x86-64 和 Intel macOS，在 x86-64-v2 或更高版本的 CPU（SSE4.2 和
+POPCNT）。 Apple Silicon Mac 和较旧的 CPU 仍然可以解释，使用 SIMD 的模块也是如此。</li>
 <li><strong>什么时候：</strong> 在编译代码下载之前创建的实例会继续解释。后来
 实例运行已编译，包括下一次启动，它从磁盘缓存加载它。</li>
 <li><strong>相同的结果：</strong> 编译后的代码与解释器逐位匹配，包括燃料和陷阱。</li>
-<li><strong>检查并禁用：</strong> 和 <code>--dev</code>，日志显示每个模块是否运行编译或
-解释，以及为什么。 <code>STARHERMIT_WASM_AOT=0</code> 关闭编译。</li>
+<li><strong>检查并禁用：</strong> <code>stats().wasm</code> 报告每个实例化模块是否正在运行
+<code>"native"</code> 或者 <code>"interpreted"</code>。和 <code>--dev</code>，日志也显示了原因。 <code>STARHERMIT_WASM_AOT=0</code> 轮流
+编译关闭。</li>
 <li><strong>浏览器不变：</strong> 主领域使用浏览器的 WebAssembly，工作人员使用
 引擎的解释器。</li>
 </ul>
@@ -73,10 +71,11 @@ WebAssembly 比 V8 慢大约 8-18 倍。</li>
 <li><strong>用 Rust 或其他 WASM 语言编写热代码</strong> 并将其作为 WebAssembly 运行，最好在
 <code>starhermit:script</code> 工人。游戏一旦发布，就会以接近 V8 的速度原生运行，
 而纯 JavaScript 的速度却慢了大约 15-25 倍。</li>
-<li><strong>选择一条路径 <code>runtime()</code></strong> 从 <code>starhermit:engine</code> （主机 API 1.26）。 <code>"web"</code> 意味着V8，所以
-JavaScript 在那里很好。 <code>"native"</code> 意味着您应该更喜欢 WASM 路径。工人们总是把
-本机路径，无法导入 <code>starhermit:engine</code>.</li>
-<li><strong>为游戏逻辑、UI 和编排保留简单的 JavaScript。</strong> 将罕见的繁重工作分散到各个框架之间。</li>
+<li><strong>选择一条路径 <code>runtime()</code></strong> 从 <code>starhermit:engine</code>. <code>"web"</code> 意味着V8，所以JavaScript是
+那里很好。 <code>"native"</code> 意味着您应该更喜欢 WASM 路径。工人总是走本土道路
+并且无法导入 <code>starhermit:engine</code>.</li>
+<li><strong>为游戏逻辑、UI 和编排保留简单的 JavaScript。</strong> 分散罕见的繁重工作
+帧。</li>
 <li><strong>不要为了速度而将 JavaScript 或 TypeScript 编译为 WebAssembly。</strong> 结果还需要
 JavaScript 对象模型，因此它一无所获。</li>
 </ol>
@@ -85,24 +84,31 @@ JavaScript 对象模型，因此它一无所获。</li>
 <h2 id="gpu-bound-scenes">GPU 密集场景</h2>
 <p>本质上，GPU 通常只有在脚本时间得到控制后才成为限制。</p>
 <ul>
-<li>使用 <code>InstancedMesh.setLevels([...])</code> 具有低多边形水平和绘制距离，以及三 <code>LOD</code>
-（主机 API 1.26）。</li>
-<li>转动 <code>castShadow</code> 关闭小或远距离的道具。</li>
+<li>使用 <code>InstancedMesh.setLevels([...])</code> （或者 <code>generateLods</code>）具有低多边形水平和绘制距离，
+三的 <code>LOD</code>，以及全场景 <code>renderer.lodBudget</code> (<code>LodBudget</code>).</li>
+<li>转动 <code>castShadow</code> 关闭小或远距离的道具，并用 <code>movable = false</code>
+和 <code>shadow.cascades.cached</code> 在适当的情况下。</li>
 <li>限制阴影级联 <code>shadow.cascades = { count, maxDistance }</code>，引擎扩展。</li>
+<li>放 <code>engine.pipelines=async</code> 在 <code>starhermit.txt</code> 并打电话 <code>renderer.compileAsync(...)</code> 避免
+管道编译在启动和场景转换时出现问题。</li>
 <li>放 <code>STARHERMIT_GPU_PASS_TIMES=1</code> 打印每次传递的 GPU 时间。</li>
 </ul>
 <h2 id="workers">工人</h2>
 <ul>
-<li>在主机 API 1.27 之前，请保留对您使用的每个工作线程的引用，因为垃圾收集
-终止它。从 1.27 开始，一个有听众的工人生活到 <code>terminate()</code>.</li>
-<li>工作人员可以读取包文件（<code>files</code>）来自主机 API 1.26。</li>
-<li>Worker 可以从主机 API 1.25 发送二进制和可传输消息。</li>
+<li>在本机和浏览器运行时中， <code>starhermit:script</code> 工作人员在自己的线程上运行，这么长时间
+条目不会阻塞游戏框架。</li>
+<li>一个有听众的工人会活到 <code>terminate()</code>， 和 <code>await worker.terminate()</code> 一旦解决
+退出。</li>
+<li>工作人员可以读取包文件（<code>files</code>），发送二进制和可传输消息，并报告进度
+与 <code>reportProgress</code>.</li>
 </ul>
 <h2 id="measuring">测量</h2>
 <ul>
 <li>使用相同的构建来比较本机和网络。</li>
-<li>引擎的帧统计数据将脚本时间与帧时间分开报告。脚本台编号是
-适合引用。</li>
+<li><code>stats()</code> 报告框架百分位数 (<code>frameP50Ms</code>, <code>frameP95Ms</code>, <code>frameP99Ms</code>, <code>framesOver33Ms</code>,
+<code>framesOver50Ms</code>)、脚本与 GPU 时间 (<code>stats().gpu</code>， 和 <code>approximate</code> 其中硬件时间戳
+不可用）、后端、升级器/帧生成状态和自动动态分辨率活动
+(<code>stats().auto</code>).</li>
 </ul>
 
 {% endraw %}

@@ -257,19 +257,28 @@ See [Tutorial: add controls to your game](tutorials/game-controls.md).
 ### Keys for a StarHermit engine game
 
 A game played by the [StarHermit engine](tutorials/starhermit-engine.md) (a script game) declares the
-engine it runs on with `engine.*` keys. The engine reads them together with `name=`, `server=` and the
-`control.*` lines; the StarHermit Windows client plays a game natively when it finds `engine.version`
-and `engine.entry`, and browsers play it from the loader page `starhermit package --web` writes.
+engine it runs on with `engine.*` keys. The engine reads them together with `name=`, `server=`, and
+the `control.*` lines; the StarHermit client plays a game natively when it finds `engine.version` and
+`engine.entry`, and browsers play it from the loader page `starhermit package --web` writes.
 
 | Key | Meaning |
 |---|---|
 | `engine.api` | The host API's major version the game is written for (`1`). |
 | `engine.entry` | The module the engine starts, such as `src/main.ts`. |
 | `engine.version` | The exact [engine release](api/engine.md) the game runs on, `X.Y.Z`; its major is `engine.api`. The platform records it at every publish and serves a script game's pages under the engine's [Content-Security-Policy](api/engine.md#script-games-on-the-platform). |
-| `engine.minor` | Optional: the host API minor version the game needs; an engine that offers less refuses it. |
+| `engine.minor` | Optional: the host API minor version the game requires (`70` for engine 1.71.0); an engine that offers less refuses it. |
 | `engine.capabilities` | Optional, comma-separated: `platform`, `voice`, `clipboard`, `storage`. |
-| `engine.gamepad.<action>` | Default gamepad controls for an action the `control.*` lines declare. |
-| `engine.limits.<name>` | Optional: lowers one of the engine's limits for the game. |
+| `engine.gamepad.<action>` | Default gamepad controls for an action declared with `control.*`. |
+| `engine.group.<action>` | Starts a named section heading at `<action>` in Options → Controls. |
+| `engine.movement` | Optional: `walk`, `fly`, or action names to add the engine's built-in movement actions (`starhermit:controls`). |
+| `engine.option.*` / `engine.strings` | Optional: declare game-specific settings shown in the runtime's Options menu and JSON string tables used to localize them. |
+| `engine.link.<id>` | Optional: declare up to 16 staff-reviewed external HTTPS links opened via `openLink(id)` ([External links](api/game-links.md)). |
+| `engine.limits.<name>` | Optional: adjust engine budgets (`fuel_ms`, `gpu_mib`, `heap_mib`, `image_mib`, `images`, `mesh_mib`, `meshes`, `instanced_meshes`, `audio_clips`, `effect_mib`, and more). |
+| `engine.remote.files` / `engine.remote.urls` | Optional: declare large remote assets hash-pinned by packaging and fetched on demand (`platform` hosts them on StarHermit). |
+| `engine.textures.compress` | Optional: `bc` tells packaging to generate BC-compressed KTX2 files beside PNG/WebP textures. |
+| `engine.pipelines` | Optional: `async` enables off-frame pipeline creation in browsers and on Direct3D 12. |
+| `engine.ray_tracing` | Optional: set `off` to opt out of the hardware ray-traced shadow tier. |
+| `engine.drop_in` / `engine.agents` / `engine.agents.max` | Optional: enable allied drop-in (`allies`) and AI crew seats (`allies`, with an optional seat cap). |
 
 ### Keys for a game with server logic
 
