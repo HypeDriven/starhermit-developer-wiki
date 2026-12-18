@@ -1602,6 +1602,58 @@ declare module "starhermit:engine" {
    * yet, or removed) waits until it is added again. Older games readmit in
    * node order. */
   export const INSTANCE_READMIT_IN_SCENE_MINOR: number;
+  // -- Host API 1.71's minors (since API_MINOR 71) ----------------------------
+  /** 71: the `starhermit:flow` module, native grid simulation: fields on 2D
+   * grids stepped by programs of built-in ops (shallow water, erosion,
+   * thermal slides, seepage, diffusion, advection, sources) and declarative
+   * stencils, the same bits natively and in browsers at any thread count.
+   * Older games' imports throw a TypeError. */
+  export const FLOW_MINOR: number;
+  /** 71: on OpenGL ES, a custom material whose whole lit stage the driver
+   * cannot link draws with its plain or bare lit stage where one links, and
+   * is otherwise left out of the camera's passes (its shadows still drawn),
+   * said once in the log. Older games' frames fail as before where such a
+   * material is in view. Other backends are unchanged. */
+  export const UNLINKABLE_FALLBACK_MINOR: number;
+  /** 71: `setFixedRate(hz, { maxSteps })` sets the most fixed steps a frame
+   * catches up, a whole 1 to 5 (5 without it). Older games' options are not
+   * read and they keep 5. */
+  export const FIXED_MAX_STEPS_MINOR: number;
+  /** 71: in a native window, vendor upscaling and frame generation are on
+   * by default where the device has them and the player has not chosen
+   * otherwise (a saved choice, Off included, always wins): the Upscaler
+   * mode follows the share of the window the level draws at, frame
+   * generation holds off while the frames' work is slower than 30 a second,
+   * and NVIDIA Reflex is On while frames generate. A game that never
+   * assigns `renderer.antialias` draws through the vendor's path where one
+   * runs; an assigned mode is kept. Older games keep Quality, frame
+   * generation off and Reflex off unless chosen. Browsers, macOS and
+   * Android are unchanged. */
+  export const UPSCALE_DEFAULTS_MINOR: number;
+  /** 71: with `engine.pipelines=async`, Vulkan (Android, Linux, Windows on
+   * Vulkan) stops waiting for pipelines: a window pass, and one into a
+   * render target marked `asyncPipelines`, leaves out the objects whose
+   * pipelines are not made yet, whole (their shadows, depth and other
+   * passes too), and draws them from the frame their pipelines are made,
+   * as browsers and Direct3D 12 do (`PIPELINES_OFF_FRAME_MINOR`);
+   * `renderer.compileAsync` settles once they are made. Older games, games
+   * without `engine.pipelines=async` and other backends are unchanged. */
+  export const NATIVE_PIPELINES_OFF_FRAME_MINOR: number;
+  /** 71: with `engine.pipelines=async`, a custom material's program is
+   * checked on the game's thread only as far as the game's code can be
+   * wrong (the same errors at the same point), and its backends' code is
+   * generated on a background thread; objects drawing with it are left out
+   * until it is made. A failure only the generated code shows is reported
+   * as a resource failure when the renderer meets it. */
+  export const PROGRAMS_AHEAD_MINOR: number;
+  /** 71: natively, the script collector keeps to the heap the device would
+   * give the game when its `heap_mib` asks for more (a quarter of system
+   * memory): collections come sooner as the live data nears it. Not a
+   * limit; what scripts compute and their fuel are the same.
+   * `budgets().heapTargetBytes` and `stats().heapTargetBytes` report it
+   * (null without one). Older games' collections pace by the limit
+   * alone. */
+  export const HEAP_TARGET_MINOR: number;
 
   /** Removes the callback or listener it was returned for. */
   export type Unsubscribe = () => void;
@@ -1740,8 +1792,20 @@ declare module "starhermit:engine" {
   export function onOverlay(callback: (open: boolean) => void): Unsubscribe;
 
   /** Fixed steps per second, 1–240 (60 until set); RangeError otherwise.
-   * A change takes effect from the next frame. */
-  export function setFixedRate(hz: number): void;
+   * A change takes effect from the next frame. Since API_MINOR 71
+   * (`FIXED_MAX_STEPS_MINOR`): `options.maxSteps`, the most fixed steps a
+   * frame catches up, a whole 1 to 5 (5 without it, and for older games,
+   * whose options are not read); time beyond them is dropped and counted in
+   * `stats()`. A simulation slower than its rate on a device (interpreted
+   * code on an old phone) then drops time sooner instead of running five
+   * slow steps a frame. RangeError outside 1 to 5, TypeError for options
+   * that are not an object. Each call sets both: `setFixedRate(hz)` alone
+   * puts maxSteps back to 5. */
+  export function setFixedRate(hz: number, options?: FixedRateOptions): void;
+  /** `setFixedRate`'s options (since API_MINOR 71). */
+  export interface FixedRateOptions {
+    maxSteps?: number;
+  }
   export function fixedRate(): number;
   /** Since API_MINOR 49 (`FRAME_CAP_MINOR`; undefined before): caps the
    * game's frame rate at `fps` frames a second (a whole 1 to 1000), or
@@ -2197,6 +2261,14 @@ declare module "starhermit:engine" {
      * `navigator.deviceMemory` (1 GiB without it) and at most 2 GiB;
      * never held below 512 MiB. Read-only: it changes with the level. */
     readonly effectBudgetBytes?: number | null;
+    /** The heap the collector keeps to under `heapLimitBytes`, in bytes
+     * (since API_MINOR 71, `HEAP_TARGET_MINOR`; absent before and in
+     * browsers, where `heapBytes` is too): `budgets().heapTargetBytes`, or
+     * null without one. Past it the collector runs sooner (after an eighth
+     * of the live data more is allocated rather than a half), so less
+     * garbage waits in memory; nothing fails there, and the limit stays
+     * where allocation fails. Results and fuel are the same either way. */
+    readonly heapTargetBytes?: number | null;
     /** Each WebAssembly module the game's script instantiated so far, by
      * its package path (`"wasm/sim.wasm"`; `"module:<hash>"` for bytes no
      * package file holds), and how its latest instance runs: `"native"`
@@ -2637,6 +2709,18 @@ declare module "starhermit:engine" {
      * tests derive from a device of which nothing is known, so their
      * budgets never depend on the machine. */
     readonly level?: GraphicsLevel;
+    /** Since API_MINOR 71 (`HEAP_TARGET_MINOR`; undefined before): the
+     * script heap the collector keeps to under `game.limits.heapMib`, in
+     * bytes, or null without one. Natively on 64-bit machines it is a
+     * quarter of system memory (at least 256 MiB) where the heap limit
+     * is higher (a manifest's raised `heap_mib` on a phone); null where
+     * the limit is no higher, where system memory is unknown, in
+     * browsers and on 32-bit machines. It is not a limit: past it the
+     * collector runs sooner, and allocation fails only at the limit. A
+     * game holding more live data than this is likelier to be ended by
+     * the device for its memory: trim caches past it
+     * (`stats().heapBytes`). */
+    readonly heapTargetBytes?: number | null;
   }
   /** What the game holds against its budgets now. In a browser, read
    * between the engine's calls (script the browser resumes outside a
@@ -13638,7 +13722,10 @@ declare module "starhermit:scene" {
      * linear light). "msaa" takes 4 samples; since API_MINOR 14 the
      * graphics level's `msaaSamples` (8 at cosmic and infinite, lowered to
      * what the device supports) for games declaring `engine.minor=14` or
-     * later. */
+     * later. Since API_MINOR 71, never assigned, a native window where a
+     * vendor upscaler runs (NVIDIA DLSS/DLAA, Intel XeSS, AMD FSR) draws the
+     * scene as with "taa" through the vendor (the getter still says
+     * "off"); assign any mode, "off" included, to keep your own. */
     antialias: AntialiasMode;
     /** three.js `toneMapping` (`NoToneMapping`, `LinearToneMapping`,
      * `ReinhardToneMapping`, `CineonToneMapping`, `ACESFilmicToneMapping`,
@@ -24685,4 +24772,271 @@ declare module "starhermit:runs" {
     profile: RunProfile | RunSection,
     options?: RunOptions,
   ): RunMesh;
+}
+
+declare module "starhermit:flow" {
+  // Native grid simulation (since API_MINOR 71, `FLOW_MINOR`; for a game
+  // declaring an older `engine.minor` the import throws a TypeError as the
+  // module evaluates). An engine extension: three.js has none. Water that
+  // flows over terrain, erodes it and soaks into it; heat, smoke or
+  // pollution that spreads; anything a game would loop over a grid of cells
+  // for every frame, run natively (starhermit-flow) instead of in script:
+  // on the job pool where the machine has cores, and the same bits natively
+  // and in browsers, at any thread count (lockstep games and replays can
+  // rely on it).
+  //
+  // A FlowGrid holds named fields: a number a cell, f32 or f16 (half the
+  // memory; values rounded to half floats after every op). Cell (x, z)'s
+  // centre is at origin + ((x + 0.5) * cell, (z + 0.5) * cell) in world x, z.
+  // Fields come out of the game's heap (`engine.limits.heap_mib`): one past
+  // what is left throws a RangeError before it is made. A program's ops make
+  // fields of their own too (faces, temporaries), in the same heap.
+  //
+  // A FlowProgram is a list of ops run in order on `step(dt)`. Every op
+  // reads its inputs as they were when it started and writes each cell
+  // once; tiles of 16 x 16 cells where nothing can change (dry ground, no
+  // slope past the talus) sleep, with exactly the results of running them.
+  // Ops (JSON-like objects; every number optional unless said):
+  // - { op: "water", depth, ground, gravity: 9.81, friction: 0.012 (Manning
+  //   n), damping: 0.12, maxSpeed: 8, courant: 0.5, maxSubsteps: 12 (1 to 64),
+  //   film: 0.02 (metres below which friction stops flow), edges: "closed" |
+  //   { drain: rate } (per second, at the grid's border), tracers: [name |
+  //   { field, kind: "amount" | "concentration" }], velocity: [vx, vz],
+  //   sleep }: shallow water as virtual pipes between cells over the ground
+  //   (both f32 fields), substepped for stability; mass-conserving with
+  //   closed edges; tracers ride the flow (amounts move with the water,
+  //   concentrations mix); velocity fields, if named, get each cell's flow
+  //   in m/s.
+  // - { op: "erode", ground, depth, velocity: [vx, vz], sediment, hardness,
+  //   floor, capacity: 0.1, pickup: 0.5, settle: 0.5, minSlope: 0.02, ramp:
+  //   0.05, maxChange: 0.01 }: flowing water picks up ground up to its
+  //   carrying capacity (slope x speed x depth ramp) and drops the rest;
+  //   ground + sediment is conserved. `hardness` (0..1, a field) slows
+  //   pickup; ground never goes below `floor` (a field).
+  // - { op: "thermal", height, movable, talus: 0.8, wetTalus, wet, wetDepth:
+  //   0.001, rate: 4 }: material slides down slopes steeper than the talus
+  //   (rise over run; `wetTalus` where field `wet` is deeper than
+  //   `wetDepth`), at most `movable` of it; height is conserved.
+  // - { op: "seep", depth, moisture, rate: 1e-5 (m/s), permeability (a field
+  //   scaling rate), capacity: 0.3 (a number or a field), evaporate: 0,
+  //   drain: 0 }: surface water soaks into moisture up to the capacity;
+  //   evaporation and drainage take water out (counted in the stats).
+  // - { op: "diffuse", field, rate }: spreads a field (rate in m²/s),
+  //   conserving its sum.
+  // - { op: "advect", field, velocity: [vx, vz] }: carries a field along a
+  //   velocity (semi-Lagrangian).
+  // - { op: "source", field, x, z, radius, rate | amount, mode: "add" |
+  //   "set" | "min" | "max" | "multiply", falloff: "smooth" | "linear" |
+  //   "constant", min, max }: a brush every step, `rate` per second or
+  //   `amount` per step (springs, rain, drains with a negative rate).
+  // - { op: "stencil", code, params: { name: value }, seed, region: [x0, z0,
+  //   x1, z1] }: per-cell formulas, one `field' = expression` line per field
+  //   written (and `let name = expression` lines). Expressions read fields
+  //   (`water`, or a neighbour `water[1, 0]`, offsets -4 to 4, clamped at
+  //   the border), `$params`, dt, x, z, cell, time, step, pi; + - * / %,
+  //   comparisons (1 or 0), && || !, `c ? a : b`; abs, min, max, clamp,
+  //   floor, ceil, round, fract, sqrt, exp, log, pow, sin, cos, tan, atan2,
+  //   tanh, mix, step, smoothstep, sign, hash(a, b), rand() (deterministic
+  //   per cell, step and seed), lap(f) (the 5-point Laplacian over cell²).
+  //   Every right side reads the values from before the op.
+  //
+  // FlowMesh draws fields' summed heights (ground, or ground + water) as a
+  // Group of chunk Meshes whose BufferGeometry is written natively in place.
+  // `update()` meshes again only the chunks whose fields changed since they
+  // were meshed (at most `maxChunkMeshes`, nearest the camera first), and
+  // those whose stride changed: `lod` sets the stride by distance from
+  // `setCamera`'s position. Skirts hang `skirt` metres from every chunk's
+  // edges to hide the seams between strides. With `mask`, cells where the
+  // mask field is at most `min` drop `drop` metres below the first height
+  // field (a water surface that hides over dry ground).
+  //
+  // Fuel: a step costs its work (cells times each op's cost, times water
+  // substeps) over the threads that did it; reads, writes, brushes and
+  // meshes cost by the cells or vertices they touch. A browser's grids run
+  // on one thread. `timeCapMs` stops water substeps natively once that much
+  // time has passed: the result then depends on the machine, so lockstep
+  // games leave it out, and do not branch on `threads` (the stats' and the
+  // grid's), which are the machine's too. Values a field takes from the
+  // game, a brush or a stencil are held within ±1e9 (f16 fields ±65504),
+  // NaN as 0.
+  import type { DataTexture, Group, Material } from "starhermit:scene";
+  export interface FlowRect { x: number; z: number; width: number; depth: number }
+  export interface FlowStepStats {
+    /** Water substeps run (the most of any water op). */
+    substeps: number;
+    maxDepth: number;
+    maxSpeed: number;
+    /** Volume the open edges drained (m³). */
+    outflow: number;
+    /** Volume sources added (negative: took), field units x m². */
+    sources: number;
+    infiltrated: number;
+    evaporated: number;
+    drained: number;
+    /** The most threads a pass used. */
+    threads: number;
+    /** Whether `timeCapMs` cut water substeps. */
+    capped: boolean;
+    /** Water seconds of the step not simulated: `maxSubsteps` reached, the water ran slower than real time (0 within
+     * the cap). */
+    lag: number;
+    /** What each source op moved this step (field units x m², negative: took), in the program's order (at most 16):
+     * sources, sinks, pumps and drains. */
+    perSource: { moved: number }[];
+  }
+  /** A layer's (or the rock's) material. */
+  export interface FlowMaterial {
+    /** Pick-up rate factor of erosion (layers default 1; the rock 0: never eroded). */
+    erodibility?: number;
+    /** Soak rate factor of seepage (layers default 1; 0: impermeable, as clay or rock). */
+    permeability?: number;
+    /** Water a metre of it holds (layers default 0.3). */
+    porosity?: number;
+    /** tan of the angles of repose [dry, wet] (layers default [0.7, 0.45]; the rock never slides). */
+    repose?: [number, number];
+  }
+  /** The ground as layers (thickness fields, top first) over bedrock (`base`, its surface height). `ground` is derived:
+   * the base plus the layers, recomputed wherever any of them changes (writes, fills, brushes, stencils and ops).
+   * The exposed material (the first layer thicker than `exposed`, default 0.001 m, else the rock) sets a cell's
+   * repose, erosion rate and soak rate. Ops opt in with `strata: true`: erode (pick-ups leave from the top down,
+   * deposits go to `deposit`, a layer's name; `shares`, one a layer then the rock's, scale each material for this
+   * op: two erode ops make two grain classes), thermal (each layer slides as itself, at its repose; `wetMax` caps a
+   * slide into a wet cell, m/s) and seep (the exposed material's permeability; the layers above the first
+   * impermeable one hold the moisture). */
+  export interface FlowStrata {
+    ground: string;
+    base: string;
+    layers: (FlowMaterial & { field: string })[];
+    rock?: FlowMaterial;
+    exposed?: number;
+  }
+  export interface FlowHit { distance: number; point: [number, number, number]; normal: [number, number, number] }
+  /** An op (docs/flow.md has every key): water (`courant`, `deepCourant` and `courantDepths` [from, to] metres to
+   * ease it with the deepest water, `maxSubsteps` 1 to 64), erode, thermal and seep (`strata: true`, see FlowStrata),
+   * stencil (`code`, `params`, `seed`, `region`, `clamps: { field: [lo, hi] }`), and the rest. */
+  export type FlowOp = { op: "water" | "erode" | "thermal" | "seep" | "diffuse" | "advect" | "source" | "stencil"; [key: string]: unknown };
+  type Vec3Like = ArrayLike<number> | { x: number; y: number; z: number };
+
+  export class FlowGrid {
+    /** `width` x `depth` cells (1 to 8192 a side, at most 2^26), `cell` metres (default 1), corner at `origin` [x, z]. */
+    constructor(options: { width: number; depth: number; cell?: number; origin?: [number, number]; threads?: number });
+    readonly width: number;
+    readonly depth: number;
+    readonly cell: number;
+    readonly origin: [number, number];
+    /** Adds a field (1 to 32 letters, digits and _), `value` everywhere. */
+    addField(name: string, options?: { storage?: "f32" | "f16"; value?: number }): this;
+    has(name: string): boolean;
+    readonly fields: string[];
+    /** Writes a rectangle's values (the whole grid without `rect`), row by row. */
+    write(name: string, values: ArrayLike<number>, rect?: FlowRect): this;
+    /** Reads a rectangle's values (the whole grid without `rect`). */
+    read(name: string, out?: Float32Array, rect?: FlowRect): Float32Array;
+    get(name: string, x: number, z: number): number;
+    fill(name: string, value: number): this;
+    /** Changes a field within `radius` metres of world (x, z) (falloff smooth by default); the amount added times the cells' area. */
+    brush(name: string, brush: { x: number; z: number; radius: number; amount: number; mode?: "add" | "set" | "min" | "max" | "multiply"; falloff?: "smooth" | "linear" | "constant"; min?: number; max?: number }): number;
+    sum(name: string, rect?: FlowRect): number;
+    mean(name: string, rect?: FlowRect): number;
+    min(name: string, rect?: FlowRect): number;
+    max(name: string, rect?: FlowRect): number;
+    /** Cells above `threshold`. */
+    count(name: string, threshold: number, rect?: FlowRect): number;
+    /** The fields' sum at world (x, z), bilinear between cell centres. */
+    sample(names: string | readonly string[], x: number, z: number): number;
+    samples(names: string | readonly string[], points: Float32Array, out?: Float32Array): Float32Array;
+    /** The first hit on the fields' summed surface (two triangles a cell between centres), within `max` metres (default 1e4). */
+    raycast(names: string | readonly string[], origin: Vec3Like, direction: Vec3Like, max?: number): FlowHit | null;
+    program(ops: readonly FlowOp[] | { ops: readonly FlowOp[]; sleep?: boolean }): FlowProgram;
+    /** Sets the ground's layers (null: none) and derives `ground` everywhere (FlowStrata). */
+    setStrata(strata: FlowStrata | null): this;
+    /** A layered brush: `amount` metres at the centre (times the falloff, default smooth) laid on `layer` (default
+     * the top one), or with a negative amount dug from the top down (never the rock); the volume moved (m³). */
+    strataBrush(brush: { x: number; z: number; radius: number; amount: number; falloff?: "smooth" | "linear" | "constant"; layer?: string }): number;
+    /** One to four fields as a DataTexture kept up to date after each step, brush, write and fill (FlowTexture). */
+    texture(names: string | readonly string[], options?: FlowTextureOptions): FlowTexture;
+    /** Bumped by every change. */
+    readonly version: number;
+    /** Whether any of the fields changed after `version` within `rect` (whole tiles of 16 cells). */
+    changed(names: string | readonly string[], version: number, rect?: FlowRect): boolean;
+    /** Bytes the fields hold (programs' own included). */
+    readonly bytes: number;
+    readonly steps: number;
+    readonly time: number;
+    /** Threads a pass uses at most (default the machine's less one; browsers one). Results are the same at any count. */
+    threads: number;
+    /** Frees its fields and programs. */
+    dispose(): void;
+  }
+  export class FlowProgram {
+    readonly grid: FlowGrid;
+    /** Runs the ops for `dt` seconds (over 0, at most 10). */
+    step(dt: number, options?: { timeCapMs?: number }): FlowStepStats;
+    /** Sets `$name` in its stencils; how many have it. */
+    setParam(name: string, value: number): number;
+    /** Runs its stencils (a program of stencils alone) as a brush over a disc (world metres; falloff default smooth)
+     * or a rectangle of cells: `brush` in their text is each cell's weight; cells of weight 0 keep their values
+     * (smooth, flatten, seal tools). dt defaults to 1/30. */
+    apply(area: { x: number; z: number; radius: number; falloff?: "smooth" | "linear" | "constant" } | { rect: FlowRect }, dt?: number): void;
+    /** Moves source op `index` (counting source ops from 0) and sets its rate (or amount). */
+    setSource(index: number, source: { x: number; z: number; radius: number; rate?: number; amount?: number }): void;
+    dispose(): void;
+  }
+  export interface FlowTextureOptions {
+    /** "f32" (exact; sampled nearest where the device does not filter 32-bit floats, and held as half floats on
+     * WebGPU devices without float32-filterable), "f16" (half floats within
+     * ±65504, about 3 significant digits; filter everywhere), "u8" (bytes over `ranges`: fractions, material ids) or
+     * "auto" (default: f32, or f16 with `filter: "linear"`). */
+    format?: "auto" | "f32" | "f16" | "u8";
+    /** Default "nearest". */
+    filter?: "nearest" | "linear";
+    /** For "u8": each field's [min, max], mapped to 0..1 (rounded to 1/255; outside clamps). */
+    ranges?: readonly (readonly [number, number])[];
+  }
+  /** One to four fields as a DataTexture's channels: R, RG, or RGBA (three fields: alpha 1). Texel (x, z) is cell
+   * (x, z): sample cell (x, z) at uv ((x + 0.5) / width, (z + 0.5) / depth). After each step, brush, write and fill
+   * only the 16 x 16 tiles that changed are written natively and uploaded (the texture's update regions): no
+   * per-frame read-back. Every backend (WebGPU, WebGL2, Vulkan, Direct3D 12, Metal, OpenGL ES 3) samples all three
+   * formats; f16 and u8 filter everywhere. */
+  export class FlowTexture {
+    readonly grid: FlowGrid;
+    readonly texture: DataTexture;
+    readonly format: "f32" | "f16" | "u8";
+    readonly fields: readonly string[];
+    /** Catches up with changes (called for you after the grid's and its programs' calls). */
+    update(): void;
+    /** Stops updating and disposes the texture. */
+    dispose(): void;
+  }
+  export interface FlowMeshOptions {
+    heights: string | readonly string[];
+    /** Default a MeshStandardMaterial. */
+    material?: Material;
+    /** Cells a chunk spans a side (16 to 1024; default 64). */
+    chunk?: number;
+    /** Skirt depth in metres (default a cell; 0: none). */
+    skirt?: number;
+    /** Strides by distance from `setCamera`'s position, nearest first. */
+    lod?: readonly { distance: number; stride: number }[];
+    mask?: { field: string; min?: number; drop?: number };
+    /** Chunks meshed again an update at most (default 16). */
+    maxChunkMeshes?: number;
+    /** A vec4 vertex attribute (default name "color") of one to four fields at each vertex (missing channels 0, a
+     * missing fourth 1); compute it with a stencil op (water colour from turbidity, salinity and depth). */
+    attribute?: { name?: string; fields: string | readonly string[] };
+    castShadow?: boolean;
+    receiveShadow?: boolean;
+  }
+  export class FlowMesh extends Group {
+    constructor(grid: FlowGrid, options: FlowMeshOptions);
+    readonly grid: FlowGrid;
+    material: Material;
+    maxChunkMeshes: number;
+    lod: { distance: number; stride: number }[];
+    setCamera(position: { x: number; y: number; z: number }): this;
+    /** Meshes again the chunks due (at most `max`); how many. */
+    update(max?: number): number;
+    updateAll(): void;
+    dispose(): void;
+  }
 }

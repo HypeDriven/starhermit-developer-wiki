@@ -1,6 +1,6 @@
 # Engine features
 
-Engine **1.71.0** (host API 1.70) provides built-in simulation, rendering, post-processing, audio, UI,
+Engine **1.72.0** (host API 1.70) provides built-in simulation, rendering, post-processing, audio, UI,
 and platform features for script games. This page gives an overview of each area and what to expect
 from it. Every module, member, option, unit, and limit is documented in the
 [engine API reference](engine-api/index.md) and in your game's `.starhermit/starhermit.d.ts`
@@ -12,7 +12,7 @@ Declare the current release and host API minor in `starhermit.txt`:
 
 ```text
 engine.api=1
-engine.version=1.71.0
+engine.version=1.72.0
 engine.minor=70
 ```
 

@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:engine`
 
-Engine **1.71.0** (host API 1.70), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.72.0** (host API 1.71), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:engine";
@@ -2293,6 +2293,78 @@ export const INSTANCE_READMIT_IN_SCENE_MINOR: number;
 
 70: room freed in the instance budget goes to held-back InstancedMeshes in the scene; one out of it (dropped and not collected yet, or removed) waits until it is added again. Older games readmit in node order.
 
+## Host API 1.71's minors (since API\_MINOR 71)
+
+### FLOW\_MINOR
+
+*const*
+
+```ts
+export const FLOW_MINOR: number;
+```
+
+71: the `starhermit:flow` module, native grid simulation: fields on 2D grids stepped by programs of built-in ops (shallow water, erosion, thermal slides, seepage, diffusion, advection, sources) and declarative stencils, the same bits natively and in browsers at any thread count. Older games' imports throw a TypeError.
+
+### UNLINKABLE\_FALLBACK\_MINOR
+
+*const*
+
+```ts
+export const UNLINKABLE_FALLBACK_MINOR: number;
+```
+
+71: on OpenGL ES, a custom material whose whole lit stage the driver cannot link draws with its plain or bare lit stage where one links, and is otherwise left out of the camera's passes (its shadows still drawn), said once in the log. Older games' frames fail as before where such a material is in view. Other backends are unchanged.
+
+### FIXED\_MAX\_STEPS\_MINOR
+
+*const*
+
+```ts
+export const FIXED_MAX_STEPS_MINOR: number;
+```
+
+71: `setFixedRate(hz, { maxSteps })` sets the most fixed steps a frame catches up, a whole 1 to 5 (5 without it). Older games' options are not read and they keep 5.
+
+### UPSCALE\_DEFAULTS\_MINOR
+
+*const*
+
+```ts
+export const UPSCALE_DEFAULTS_MINOR: number;
+```
+
+71: in a native window, vendor upscaling and frame generation are on by default where the device has them and the player has not chosen otherwise (a saved choice, Off included, always wins): the Upscaler mode follows the share of the window the level draws at, frame generation holds off while the frames' work is slower than 30 a second, and NVIDIA Reflex is On while frames generate. A game that never assigns `renderer.antialias` draws through the vendor's path where one runs; an assigned mode is kept. Older games keep Quality, frame generation off and Reflex off unless chosen. Browsers, macOS and Android are unchanged.
+
+### NATIVE\_PIPELINES\_OFF\_FRAME\_MINOR
+
+*const*
+
+```ts
+export const NATIVE_PIPELINES_OFF_FRAME_MINOR: number;
+```
+
+71: with `engine.pipelines=async`, Vulkan (Android, Linux, Windows on Vulkan) stops waiting for pipelines: a window pass, and one into a render target marked `asyncPipelines`, leaves out the objects whose pipelines are not made yet, whole (their shadows, depth and other passes too), and draws them from the frame their pipelines are made, as browsers and Direct3D 12 do (`PIPELINES_OFF_FRAME_MINOR`); `renderer.compileAsync` settles once they are made. Older games, games without `engine.pipelines=async` and other backends are unchanged.
+
+### PROGRAMS\_AHEAD\_MINOR
+
+*const*
+
+```ts
+export const PROGRAMS_AHEAD_MINOR: number;
+```
+
+71: with `engine.pipelines=async`, a custom material's program is checked on the game's thread only as far as the game's code can be wrong (the same errors at the same point), and its backends' code is generated on a background thread; objects drawing with it are left out until it is made. A failure only the generated code shows is reported as a resource failure when the renderer meets it.
+
+### HEAP\_TARGET\_MINOR
+
+*const*
+
+```ts
+export const HEAP_TARGET_MINOR: number;
+```
+
+71: natively, the script collector keeps to the heap the device would give the game when its `heap_mib` asks for more (a quarter of system memory): collections come sooner as the live data nears it. Not a limit; what scripts compute and their fuel are the same. `budgets().heapTargetBytes` and `stats().heapTargetBytes` report it (null without one). Older games' collections pace by the limit alone.
+
 ### Unsubscribe
 
 *type*
@@ -2470,10 +2542,22 @@ The runtime's own interface opened or closed over the game (Options, a permissio
 *function*
 
 ```ts
-export function setFixedRate(hz: number): void;
+export function setFixedRate(hz: number, options?: FixedRateOptions): void;
 ```
 
-Fixed steps per second, 1–240 (60 until set); RangeError otherwise. A change takes effect from the next frame.
+Fixed steps per second, 1–240 (60 until set); RangeError otherwise. A change takes effect from the next frame. Since API\_MINOR 71 (`FIXED_MAX_STEPS_MINOR`): `options.maxSteps`, the most fixed steps a frame catches up, a whole 1 to 5 (5 without it, and for older games, whose options are not read); time beyond them is dropped and counted in `stats()`. A simulation slower than its rate on a device (interpreted code on an old phone) then drops time sooner instead of running five slow steps a frame. RangeError outside 1 to 5, TypeError for options that are not an object. Each call sets both: `setFixedRate(hz)` alone puts maxSteps back to 5.
+
+### FixedRateOptions
+
+*interface*
+
+`setFixedRate`'s options (since API\_MINOR 71).
+
+```ts
+export interface FixedRateOptions { … }
+```
+
+- `maxSteps?: number;`
 
 ### fixedRate
 
@@ -2928,6 +3012,10 @@ export interface FrameStats { … }
 
   The effect budget the frames are drawn with, in bytes (since API\_MINOR 56, `EFFECT_BUDGET_MINOR`; absent before, when it is 512 MiB at every level; null until the runtime knows): the GPU memory the shadow maps and post buffers may use together, past which multisampling halves and then screen-space illumination, reflections, ambient occlusion and bloom are left out. It is the graphics level's (`levelSettings().effectMib`) or the manifest's `engine.limits.effect_mib=` (1 to 8,192 MiB, lower or higher), held to the device's share of its memory: natively a quarter of its dedicated video memory or an eighth of unified memory (1 GiB where the graphics API says nothing), in browsers a quarter of `navigator.deviceMemory` (1 GiB without it) and at most 2 GiB; never held below 512 MiB. Read-only: it changes with the level.
 
+- `readonly heapTargetBytes?: number | null;`
+
+  The heap the collector keeps to under `heapLimitBytes`, in bytes (since API\_MINOR 71, `HEAP_TARGET_MINOR`; absent before and in browsers, where `heapBytes` is too): `budgets().heapTargetBytes`, or null without one. Past it the collector runs sooner (after an eighth of the live data more is allocated rather than a half), so less garbage waits in memory; nothing fails there, and the limit stays where allocation fails. Results and fuel are the same either way.
+
 - `readonly wasm?: Readonly<Record<string, "native" | "interpreted">>;`
 
   Each WebAssembly module the game's script instantiated so far, by its package path (`"wasm/sim.wasm"`; `"module:<hash>"` for bytes no package file holds), and how its latest instance runs: `"native"` on the platform's ahead-of-time compiled code, `"interpreted"` on the runtime's interpreter (no artefact for this platform yet, still arriving, or refused; the runtime's log says why). Workers' modules are not listed. Since API\_MINOR 46 (`WASM_STATS_MINOR`); absent before, and in browsers, which run WebAssembly themselves.
@@ -3257,6 +3345,10 @@ export interface Budgets { … }
   - `instances`: the level's ask (262,144 to terrestrial, 393,216, 524,288, 786,432, then 1,048,576) held to the ceiling (1,048,576, or 524,288 in browsers).
 
   Browsers say nothing of video memory: their share comes from `navigator.deviceMemory` where the browser gives it. Checks and tests derive from a device of which nothing is known, so their budgets never depend on the machine.
+
+- `readonly heapTargetBytes?: number | null;`
+
+  Since API\_MINOR 71 (`HEAP_TARGET_MINOR`; undefined before): the script heap the collector keeps to under `game.limits.heapMib`, in bytes, or null without one. Natively on 64-bit machines it is a quarter of system memory (at least 256 MiB) where the heap limit is higher (a manifest's raised `heap_mib` on a phone); null where the limit is no higher, where system memory is unknown, in browsers and on 32-bit machines. It is not a limit: past it the collector runs sooner, and allocation fails only at the limit. A game holding more live data than this is likelier to be ended by the device for its memory: trim caches past it (`stats().heapBytes`).
 
 ### usage
 

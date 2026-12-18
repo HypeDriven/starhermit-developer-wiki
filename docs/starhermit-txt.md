@@ -266,7 +266,7 @@ the `control.*` lines; the StarHermit client plays a game natively when it finds
 | `engine.api` | The host API's major version the game is written for (`1`). |
 | `engine.entry` | The module the engine starts, such as `src/main.ts`. |
 | `engine.version` | The exact [engine release](api/engine.md) the game runs on, `X.Y.Z`; its major is `engine.api`. The platform records it at every publish and serves a script game's pages under the engine's [Content-Security-Policy](api/engine.md#script-games-on-the-platform). |
-| `engine.minor` | Optional: the host API minor version the game requires (`70` for engine 1.71.0); an engine that offers less refuses it. |
+| `engine.minor` | Optional: the host API minor version the game requires (`70` for engine 1.72.0); an engine that offers less refuses it. |
 | `engine.capabilities` | Optional, comma-separated: `platform`, `voice`, `clipboard`, `storage`. |
 | `engine.gamepad.<action>` | Default gamepad controls for an action declared with `control.*`. |
 | `engine.group.<action>` | Starts a named section heading at `<action>` in Options → Controls. |

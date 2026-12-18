@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:scene`
 
-Engine **1.71.0** (host API 1.70), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.72.0** (host API 1.71), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:scene";
@@ -10642,7 +10642,7 @@ export interface Renderer { … }
 
 - `antialias: AntialiasMode;`
 
-  Default "off", never assigned: three.js's canvas look (see `AntialiasMode`; an assigned "off" draws as the other modes do, in linear light). "msaa" takes 4 samples; since API\_MINOR 14 the graphics level's `msaaSamples` (8 at cosmic and infinite, lowered to what the device supports) for games declaring `engine.minor=14` or later.
+  Default "off", never assigned: three.js's canvas look (see `AntialiasMode`; an assigned "off" draws as the other modes do, in linear light). "msaa" takes 4 samples; since API\_MINOR 14 the graphics level's `msaaSamples` (8 at cosmic and infinite, lowered to what the device supports) for games declaring `engine.minor=14` or later. Since API\_MINOR 71, never assigned, a native window where a vendor upscaler runs (NVIDIA DLSS/DLAA, Intel XeSS, AMD FSR) draws the scene as with "taa" through the vendor (the getter still says "off"); assign any mode, "off" included, to keep your own.
 
 - `toneMapping: number;`
 

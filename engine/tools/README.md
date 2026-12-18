@@ -8,15 +8,15 @@ installing and using them is [StarHermit developer tools](../../docs/developer-t
 
 ## Downloads
 
-Developer tools 1.71.0 (macOS, Linux and Windows) are separate from the engine
+Developer tools 1.72.0 (macOS, Linux and Windows) are separate from the engine
 runtime a game pins. They are served from engine.starhermit.com.
 
 | Computer | Download | Checksum file | SHA-256 |
 |---|---|---|---|
-| macOS, Apple Silicon | [starhermit-tools-1.71.0-macos-aarch64.tar.gz](https://engine.starhermit.com/engine/tools/1.71.0/starhermit-tools-1.71.0-macos-aarch64.tar.gz) | [checksum](https://engine.starhermit.com/engine/tools/1.71.0/starhermit-tools-1.71.0-macos-aarch64.tar.gz.sha256) | `6a7757ae1db52c65a62885b9f70f3f8a3016ecfeb8a9877ceabbb6c5d789e183` |
-| macOS, Intel | [starhermit-tools-1.71.0-macos-x86_64.tar.gz](https://engine.starhermit.com/engine/tools/1.71.0/starhermit-tools-1.71.0-macos-x86_64.tar.gz) | [checksum](https://engine.starhermit.com/engine/tools/1.71.0/starhermit-tools-1.71.0-macos-x86_64.tar.gz.sha256) | `ed625bac78b5e8a948d6966d0974f3024200d72566429dec76a16fb7a48e1318` |
-| Linux, x86-64 | [starhermit-tools-1.71.0-linux-x86_64.tar.gz](https://engine.starhermit.com/engine/tools/1.71.0/starhermit-tools-1.71.0-linux-x86_64.tar.gz) | [checksum](https://engine.starhermit.com/engine/tools/1.71.0/starhermit-tools-1.71.0-linux-x86_64.tar.gz.sha256) | `cbcc8b7bc5c91dae08432e3f445e21b7a8dd3b3e1045d5c53610676181fe4f1a` |
-| Windows, x86-64 | [starhermit-tools-1.71.0-windows-x86_64.zip](https://engine.starhermit.com/engine/tools/1.71.0/starhermit-tools-1.71.0-windows-x86_64.zip) | [checksum](https://engine.starhermit.com/engine/tools/1.71.0/starhermit-tools-1.71.0-windows-x86_64.zip.sha256) | `1eada7318717762d8a0184cc7412037b20e15db1d38790433c165bef8191ade8` |
+| macOS, Apple Silicon | [starhermit-tools-1.72.0-macos-aarch64.tar.gz](https://engine.starhermit.com/engine/tools/1.72.0/starhermit-tools-1.72.0-macos-aarch64.tar.gz) | [checksum](https://engine.starhermit.com/engine/tools/1.72.0/starhermit-tools-1.72.0-macos-aarch64.tar.gz.sha256) | `89545f864f09dc50eeedef1a7bde350c922319cd7720bcbcb232d32bd8d4923d` |
+| macOS, Intel | [starhermit-tools-1.72.0-macos-x86_64.tar.gz](https://engine.starhermit.com/engine/tools/1.72.0/starhermit-tools-1.72.0-macos-x86_64.tar.gz) | [checksum](https://engine.starhermit.com/engine/tools/1.72.0/starhermit-tools-1.72.0-macos-x86_64.tar.gz.sha256) | `7c59d8ea18199779f9850ce16d73bc6c3c9d5e64469fc02ca8ebf00aac913aa5` |
+| Linux, x86-64 | [starhermit-tools-1.72.0-linux-x86_64.tar.gz](https://engine.starhermit.com/engine/tools/1.72.0/starhermit-tools-1.72.0-linux-x86_64.tar.gz) | [checksum](https://engine.starhermit.com/engine/tools/1.72.0/starhermit-tools-1.72.0-linux-x86_64.tar.gz.sha256) | `65078e5578696360cdc6f3525f5bfb01f5dee12373a058591f74c39e5628abc3` |
+| Windows, x86-64 | [starhermit-tools-1.72.0-windows-x86_64.zip](https://engine.starhermit.com/engine/tools/1.72.0/starhermit-tools-1.72.0-windows-x86_64.zip) | [checksum](https://engine.starhermit.com/engine/tools/1.72.0/starhermit-tools-1.72.0-windows-x86_64.zip.sha256) | `ae4228f4b0f51a71bf908dcc0375977ede05253291f367e44aef848e4e79988b` |
 
 [https://engine.starhermit.com/engine/tools/latest.json](https://engine.starhermit.com/engine/tools/latest.json) always lists the
 newest tools: each download's address, size, SHA-256 and version.

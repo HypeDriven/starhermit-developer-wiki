@@ -7,7 +7,7 @@ english_only: true
 
 # Engine API reference
 
-Engine **1.71.0** (host API 1.70), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game.
+Engine **1.72.0** (host API 1.71), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game.
 
 This is the complete host API of the StarHermit engine for script games: every module a game imports
 by name, every member, unit, limit and error. It follows the latest release only; a game pinned to an
@@ -43,6 +43,7 @@ guided start see the [engine tutorial](../tutorials/starhermit-engine.md) and th
 | [`starhermit:postprocessing`](postprocessing.md) | Chainable WGSL post-processing (`EffectComposer`, `RenderPass`, `OutputPass`, `ShaderPass`) and built-in three.js-style shaders and passes. |
 | [`starhermit:rooms`](rooms.md) | Enclosed rooms and what they are furnished as, for building and colony games (since API\_MINOR 60, `ROOMS_MINOR`; for a game declaring an older `engine.minor` the import throws a TypeError as the module evaluates). |
 | [`starhermit:runs`](runs.md) | Run meshes (since API\_MINOR 60, `RUN_MESH_MINOR`; for a game declaring an older `engine.minor` the import throws a TypeError as the module evaluates). |
+| [`starhermit:flow`](flow.md) | Native grid simulation (since API\_MINOR 71, `FLOW_MINOR`; for a game declaring an older `engine.minor` the import throws a TypeError as the module evaluates). |
 | [Globals](globals.md) | `console`, timers and the other built-ins available without an import. |
 
 ## Conventions for every module
