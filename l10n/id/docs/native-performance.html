@@ -4,7 +4,7 @@ lang: "id"
 title: "Performa asli untuk permainan skrip"
 source_url: "/docs/native-performance.html"
 source_path: "docs/native-performance.md"
-source_hash: "96934b4415848396d99faa9dcb759b00403582d490b21fabab043a2186bfd0ef"
+source_hash: "8d8f0d93e0aa5fed875140881416dcbe3ef8add347c7d9ff72459c8f098d2f37"
 translation: "machine"
 permalink: "/id/docs/native-performance.html"
 ---
@@ -80,7 +80,12 @@ bingkai.</li>
 Model objek JavaScript, jadi tidak menghasilkan apa-apa.</li>
 </ol>
 <p>Bagi banyak entitas serupa, <a href="/id/docs/tutorials/starhermit-engine.html#6-many-things-at-once-starhermitworld"><code>starhermit:world</code> kernel</a>
-berjalan secara asli juga.</p>
+berjalan secara asli juga. Untuk pekerjaan pada jaringan sel 2D (air, erosi, panas, asap, polusi),
+<code>starhermit:flow</code> program berjalan secara asli di seluruh thread dengan hasil yang sedikit identik (lihat
+<a href="/id/docs/engine-features.html#grid-simulation-starhermitflow">Fitur mesin</a>).</p>
+<p>Jika simulasi langkah tetap itu sendiri lebih lambat dibandingkan kecepatannya pada perangkat yang lemah, batasi kecepatannya
+<code>setFixedRate(hz, { maxSteps })</code> (host API 1.71) sehingga frame yang lambat menurunkan waktu alih-alih berjalan hingga
+lima langkah lambat.</p>
 <h2 id="gpu-bound-scenes">Adegan yang terikat GPU</h2>
 <p>Biasanya, GPU biasanya menjadi batasnya hanya setelah waktu skrip terkendali.</p>
 <ul>
@@ -90,7 +95,8 @@ tiga <code>LOD</code>, dan seluruh adegan <code>renderer.lodBudget</code> (<code
 Dan <code>shadow.cascades.cached</code> jika sesuai.</li>
 <li>Batasi bayangan kaskade dengan <code>shadow.cascades = { count, maxDistance }</code>, ekstensi mesin.</li>
 <li>Mengatur <code>engine.pipelines=async</code> di dalam <code>starhermit.txt</code> dan menelepon <code>renderer.compileAsync(...)</code> untuk menghindari
-hambatan kompilasi pipeline pada startup dan transisi adegan.</li>
+hambatan kompilasi pipeline pada startup dan transisi adegan. Dari host API 1.71 Vulkan, seperti
+browser dan Direct3D 12, menggambar objek dari bingkai, saluran pipanya sudah siap alih-alih menunggu.</li>
 <li>Mengatur <code>STARHERMIT_GPU_PASS_TIMES=1</code> untuk mencetak waktu GPU untuk setiap lintasan.</li>
 </ul>
 <h2 id="workers">Pekerja</h2>
@@ -109,6 +115,9 @@ dengan <code>reportProgress</code>.</li>
 <code>framesOver50Ms</code>), skrip vs waktu GPU (<code>stats().gpu</code>, dengan <code>approximate</code> di mana stempel waktu perangkat keras
 tidak tersedia), backend, status peningkatan skala/pembuatan bingkai, dan aktivitas resolusi dinamis otomatis
 (<code>stats().auto</code>).</li>
+<li>Secara asli, simpan data skrip langsung (<code>stats().heapBytes</code>) di bawah <code>stats().heapTargetBytes</code> dimana itu
+sudah diatur (host API 1.71); melewatinya kolektor berjalan lebih sering dan perangkat kemungkinan besar akan habis
+permainan.</li>
 </ul>
 
 {% endraw %}

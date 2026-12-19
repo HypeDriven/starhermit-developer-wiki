@@ -4,13 +4,13 @@ lang: "id"
 title: "Fitur mesin"
 source_url: "/docs/engine-features.html"
 source_path: "docs/engine-features.md"
-source_hash: "f08160df4830b423fad78f04fa05c1982a1e479d35d2530bb8f0192ae4ac1ac1"
+source_hash: "e1b817d95b5d817f7ad2c4825124ec7e2e45c24284de41377e9fc27b08eef20d"
 translation: "machine"
 permalink: "/id/docs/engine-features.html"
 ---
 {% raw %}
 <h1 id="engine-features">Fitur mesin</h1>
-<p>Mesin <strong>1.72.0</strong> (host API 1.70) menyediakan simulasi bawaan, rendering, pasca-pemrosesan, audio, UI,
+<p>Mesin <strong>1.72.0</strong> (host API 1.71) menyediakan simulasi bawaan, rendering, pasca-pemrosesan, audio, UI,
 dan fitur platform untuk permainan skrip. Halaman ini memberikan ikhtisar setiap area dan apa yang diharapkan
 dari itu. Setiap modul, anggota, opsi, unit, dan batasan didokumentasikan dalam
 <a href="/docs/engine-api/index.html">referensi API mesin</a> dan di permainanmu <code>.starhermit/starhermit.d.ts</code>
@@ -19,9 +19,9 @@ dari itu. Setiap modul, anggota, opsi, unit, dan batasan didokumentasikan dalam
 <p>Deklarasikan rilis saat ini dan host API minor di <code>starhermit.txt</code>:</p>
 <pre><code class="language-text">engine.api=1
 engine.version=1.72.0
-engine.minor=70
+engine.minor=71
 </code></pre>
-<p>Pemeliharaan <code>engine.minor</code> mengikutsertakan game Anda ke dalam modul dan perilaku Host API 1.70; tes pada yang baru
+<p>Pemeliharaan <code>engine.minor</code> mengikutsertakan game Anda ke dalam modul dan perilaku Host API 1.71; tes pada yang baru
 runtime sebelum diterbitkan (lihat
 <a href="/id/docs/tutorials/starhermit-engine.html#9-move-to-a-newer-engine">pindah ke mesin yang lebih baru</a>).</p>
 <p>Beberapa API mengikuti three.js r185 dan tetap mempertahankan nama dan perilakunya. Yang lainnya adalah <strong>ekstensi mesin</strong>,
@@ -33,8 +33,8 @@ asli dan browser. Ketika perangkat atau pengaturan grafis pemain tidak dapat men
 mundur dan mencatat catatan <strong>Pilihan → Grafik</strong> mengatakan apa yang diturunkan. Anda tidak perlu melakukannya
 mendeteksi kemampuan sendiri <code>renderer.capabilities</code> dan properti seperti <code>ocean.tier</code>
 laporkan apa yang dipilih.</li>
-<li><strong>Simulasi bersifat deterministik.</strong> Fisika, kendaraan, navigasi, voxel yang dapat dirusak, air
-bidang gelombang (<code>heightAt</code>, <code>sampleAt</code>, <code>buoyancy</code>), angin <code>velocityAt</code>, permukaan prosedural, dan
+<li><strong>Simulasi bersifat deterministik.</strong> Fisika, kendaraan, navigasi, voxel yang dapat dirusak, jaringan
+simulasi (<code>starhermit:flow</code>, tanpa <code>timeCapMs</code>), bidang gelombang air (<code>heightAt</code>, <code>sampleAt</code>, <code>buoyancy</code>), angin <code>velocityAt</code>, permukaan prosedural, dan
 Partikel CPU memberikan hasil yang sedikit identik secara asli dan di browser, sehingga multipemain lockstep dapat diandalkan
 mereka. Partikel GPU dan semua yang digambar tidak bersifat deterministik dan tidak dapat dibaca oleh gameplay.</li>
 <li><strong>Pekerjaan asli dikenakan biaya sebelum dijalankan.</strong> Panggilan ke subsistem asli dikenakan biaya
@@ -105,6 +105,23 @@ traversal tautan off-mesh.</li>
 (<code>hardness</code>, <code>density</code>, <code>anchor</code>, <code>indestructible</code>), editan kotak/bola/potong, ledakan yang terlepas
 pulau-pulau yang tidak didukung menjadi puing-puing berbadan tegar, dan pengait opsional ke dalamnya <code>ParticleEmitter</code> Dan
 <code>VolumeEffects</code> untuk debu ledakan, asap, dan api.</p>
+<h2 id="grid-simulation-starhermitflow">Simulasi jaringan: <code>starhermit:flow</code></h2>
+<p>Ekstensi mesin (host API 1.71) untuk game apa pun yang jika tidak akan dilingkarkan pada kisi sel 2D
+setiap frame, dijalankan secara asli di kumpulan pekerjaan, bukan di skrip:</p>
+<ul>
+<li><strong><code>FlowGrid</code></strong> memegang nama <code>f32</code> atau <code>f16</code> bidang (hingga 8.192 sel di satu sisi) dengan penulisan, pembacaan,
+kuas, jumlah, bilinear <code>sample</code>/<code>samples</code> Dan <code>raycast</code> terhadap permukaan yang dijumlahkan. <code>setStrata</code>
+menggambarkan tanah sebagai lapisan material di atas batuan dasar (erodibilitas, permeabilitas, porositas, istirahat).</li>
+<li><strong><code>FlowProgram</code></strong> langkah daftar operasi bawaan secara berurutan: dangkal <code>water</code> (pelestarian massal, dengan
+pelacak dan keluaran kecepatan), <code>erode</code>, <code>thermal</code> slide, <code>seep</code>, <code>diffuse</code>, <code>advect</code>, <code>source</code>
+kuas, dan deklaratif per sel <code>stencil</code> rumus dengan deterministik <code>rand()</code>. Tenang 16 × 16
+ubin tidur dengan hasil yang persis sama dengan menjalankannya.</li>
+<li><strong><code>FlowTexture</code></strong> Dan <strong><code>FlowMesh</code></strong> bidang gambar tanpa pembacaan kembali per frame: a <code>DataTexture</code> milik siapa
+ubin yang diubah saja yang diunggah, dan potongan medan atau jaring air dengan langkah jarak jauh, rok
+dan masker sel kering.</li>
+</ul>
+<p>Hasilnya sedikit identik secara asli dan di browser pada jumlah thread berapa pun (browser menggunakan satu). Meninggalkan
+<code>timeCapMs</code> keluar dari permainan yang berurutan, dan jangan bercabang <code>threads</code>.</p>
 <h2 id="sky-weather-and-volumes-starhermitsky-starhermitweather-starhermitvolume">Langit, cuaca, dan volume: <code>starhermit:sky</code>, <code>starhermit:weather</code>, <code>starhermit:volume</code></h2>
 <ul>
 <li><strong><code>SkyAtmosphere</code></strong> menjadikan langit berbasis fisik dengan matahari, bulan (dengan fase), prosedural
@@ -207,7 +224,7 @@ polylines atau sel grid yang ditempati, dari penampang melintang atau mesh bagia
 <tr>
 <td>AA temporal, peningkat skala &amp; bingkai gen</td>
 <td><code>renderer.antialias = "taa"</code>, <code>renderer.resetHistory()</code>, <code>stats().upscaler</code>, <code>stats().frameGeneration</code></td>
-<td>TAA bawaan (kembali ke FXAA) ditambah peningkatan NVIDIA DLSS/DLAA, Intel XeSS, dan AMD FSR 3.1 serta pembuatan bingkai vendor pada runtime desktop yang didukung</td>
+<td>TAA bawaan (kembali ke FXAA) ditambah peningkatan NVIDIA DLSS/DLAA, Intel XeSS, dan AMD FSR 3.1 serta pembuatan bingkai vendor pada runtime desktop yang didukung; dari host API 1.71 ini diaktifkan secara default di windows asli kecuali pemain memilih sebaliknya atau game menetapkannya <code>renderer.antialias</code></td>
 </tr>
 <tr>
 <td>Efek ruang layar &amp; paparan</td>
@@ -227,7 +244,7 @@ polylines atau sel grid yang ditempati, dari penampang melintang atau mesh bagia
 <tr>
 <td>Saluran pipa asinkron &amp; resolusi dinamis</td>
 <td><code>engine.pipelines=async</code>, <code>renderer.compileAsync</code>, <code>asyncPipelines</code>, <code>setTargetFps</code>, <code>stats().auto</code></td>
-<td>Kompilasi alur di luar bingkai di browser dan di Direct3D 12, manajemen skala render dinamis, dan batas kecepatan bingkai per game</td>
+<td>Kompilasi alur di luar bingkai di browser, pada Direct3D 12 dan (host API 1.71) di Vulkan, program materi khusus yang dihasilkan pada thread latar belakang, manajemen skala render dinamis, dan batas kecepatan bingkai per game</td>
 </tr>
 </tbody>
 </table>
@@ -274,6 +291,10 @@ tingkat grafis, tekstur besar dipasang, dan <code>budgets()</code> / <code>usage
 <li><strong>Grafik otomatis (host API 1.65–1.70):</strong> Otomatis bereaksi dalam hitungan detik terhadap bingkai yang jauh melebihi anggaran, langkah
 turun untuk adegan yang terikat dengan CPU, menghangatkan saluran pipa tingkat tetangga dan mengingat di mana ia menetap
 game, backend, GPU, dan ukuran jendela. Browser menindih gambar halaman dengan frame pekerja berikutnya.</li>
+<li><strong>Pengejaran langkah tetap dan kecepatan heap (host API 1.71):</strong> <code>setFixedRate(hz, { maxSteps })</code> topi bagaimana
+banyak langkah tetap yang dikejar frame lambat (1–5), sehingga perangkat yang lemah menurunkan waktu alih-alih jatuh
+jauh di belakang; aslinya, sang kolektor mondar-mandir ke sana <code>budgets().heapTargetBytes</code> Kapan <code>heap_mib</code> bertanya
+lebih dari yang bisa diberikan perangkat.</li>
 <li><strong>Modul entri WebAssembly:</strong> Game dapat menjalankan modul WebAssembly yang dikompilasi AOT dengan kecepatan asli di
 ranah utama atau dalam multi-utas <code>starhermit:script</code> pekerja (lihat
 <a href="/id/docs/native-performance.html">Performa asli</a>).</li>

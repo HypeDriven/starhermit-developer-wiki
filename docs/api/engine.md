@@ -102,7 +102,7 @@ hashes, and the runtime checks every other file it loads against the manifest.
 A game's loader page (`index.html`, written by `starhermit package --web`) loads `starhermit.js` and
 `manifest.json` from `https://engine.starhermit.com/engine/X.Y.Z/`, with the same SRI hashes as the
 URLs under `web.base`, which name the same store for every release. Use `engine.starhermit.com` in
-any loader page you write yourself: it keeps every release. Tools from 1.26.0 write `engine.starhermit.com` by default (`--loader-base URL` or
+any loader page you write yourself: it keeps every release. The packaging tools write `engine.starhermit.com` by default (`--loader-base URL` or
 `STARHERMIT_WEB_LOADER_BASE` overrides it). For a hosted game packaged by older tools, the platform
 rewrites the two engine URLs when the release is no longer under `web.base`; repackage games hosted
 elsewhere. A revoked release is not served from either origin.

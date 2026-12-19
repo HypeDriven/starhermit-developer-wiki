@@ -1,0 +1,109 @@
+---
+layout: "wiki"
+lang: "es"
+title: "Mejores prácticas para hacer un juego"
+source_url: "/docs/game-development-best-practices.html"
+source_path: "docs/game-development-best-practices.md"
+source_hash: "c63a56b9b31b168f703d91fe7def8519e76b4874d190bf0a9322f682f8727d32"
+translation: "machine"
+permalink: "/es/docs/game-development-best-practices.html"
+---
+{% raw %}
+<h1 id="best-practices-for-making-a-game">Mejores prácticas para hacer un juego</h1>
+<p>Consejos que se aplican a cualquier juego, sea cual sea el motor o plataforma que utilice. Donde StarHermit tiene una herramienta o
+página de una práctica, está enlazada; la práctica se aplica sin él.</p>
+<h2 id="scope-and-plan">Alcance y plan</h2>
+<ul>
+<li><strong>Empieza más pequeño de lo que crees.</strong> Termina un juego que puedas construir unas semanas antes de comenzar uno.
+eso lleva un año. Un juego pequeño terminado enseña más que uno grande sin terminar.</li>
+<li><strong>Primero busque el bucle central.</strong> Anota la acción de 30 segundos que repite el jugador (apuntar, disparar,
+recoger; colocar, esperar, cosechar). Prototipo solo eso, con formas de marcador de posición, hasta que sea divertido.
+Después vienen el contenido, los menús y el arte.</li>
+<li><strong>Haga un corte vertical antes de escalar el contenido.</strong> Un nivel o combinación con arte de calidad final,
+El audio, la interfaz de usuario y la sensación muestran lo que realmente cuesta crear un nivel completo.</li>
+<li><strong>Mantenga una lista de cortes.</strong> Decide qué dejarás caer cuando el tiempo se acabe antes de que te falte tiempo.</li>
+</ul>
+<h2 id="structure-the-code">Estructurar el código</h2>
+<ul>
+<li><strong>Separe la simulación de la presentación.</strong> Estado de actualización de las reglas del juego; renderizado, audio y lectura de UI
+eso. Esa separación hace posible guardar archivos, repeticiones, multijugador, pruebas y servidores sin cabeza.</li>
+<li><strong>Paso la simulación a un ritmo fijo</strong> (por ejemplo, 60 Hz) y dibujar a la velocidad de la pantalla,
+interpolando entre los dos últimos pasos. Limite los pasos de puesta al día para que un dispositivo lento pierda tiempo
+de espiral. El <a href="/es/docs/tutorials/starhermit-engine.html#4-write-the-first-version">tutorial del motor</a>
+muestra el patrón.</li>
+<li><strong>Mantenga la simulación determinista</strong> Si quieres multijugador o repeticiones: uno sembrado al azar
+generador, sin tiempo de reloj de pared ni orden de iteración de mapas desordenados en reglas, y sin lectura posterior
+de la GPU.</li>
+<li><strong>Asigne entradas a acciones, nunca a claves.</strong> Las reglas preguntan "es <code>jump</code> apretado", entonces teclado, gamepad y
+toca todo el trabajo y los jugadores pueden volver a vincularse. Ver <a href="/es/docs/tutorials/game-controls.html">controles del juego</a>.</li>
+<li><strong>Utilice datos para el contenido.</strong> Los niveles, elementos, números de afinación y cadenas pertenecen a archivos de datos, no a códigos.
+para que los diseñadores puedan cambiarlos sin necesidad de reconstruirlos y los traductores puedan llegar a cada cadena.</li>
+<li><strong>Perfil antes de optimizar.</strong> Mida el tiempo de fotograma en su dispositivo objetivo más débil, encuentre el punto de acceso,
+luego arreglarlo. Lotes o instancias de mallas repetidas, agrupar objetos de corta duración y mover en masa por entidad
+o trabajo por celda sin guión (<a href="/es/docs/native-performance.html">rendimiento nativo</a>).</li>
+</ul>
+<h2 id="feel-and-readability">Sensación y legibilidad</h2>
+<ul>
+<li><strong>Responder a cada entrada dentro de un marco</strong>, con sonido, animación o una señal visual, incluso cuando el
+se rechaza la acción.</li>
+<li><strong>Melodía "sensación de juego" deliberadamente:</strong> curvas de aceleración, buffering de entrada, tiempo de coyote, hit-stop,
+El movimiento de la pantalla y la relajación de la cámara son a menudo la diferencia entre rigidez y satisfacción.</li>
+<li><strong>Enseñe jugando, no enviando mensajes de texto.</strong> Introduzca un mecánico a la vez en un espacio seguro antes de probarlo.
+bajo presión.</li>
+<li><strong>Haga que el estado sea legible de un vistazo:</strong> La salud, los objetivos y las amenazas deben estar claros desde la forma,
+color y movimiento, no solo color.</li>
+</ul>
+<h2 id="players-on-every-device">Reproductores en todos los dispositivos</h2>
+<ul>
+<li><strong>Ofrezca opciones de accesibilidad con antelación</strong>, cuando es barato agregarlos: controles reenlazables, subtítulos
+con opciones de tamaño y fondo, paletas seguras para daltónicos, reducción de parpadeo y vibración de la pantalla,
+alternativas de mantener presionado para alternar y velocidad o dificultad del juego ajustable.</li>
+<li><strong>Proporcionar configuración de gráficos, audio, controles y idioma.</strong>, con un valor predeterminado Auto que se ajusta al
+dispositivo. Ver <a href="/es/docs/tutorials/graphics-options.html">opciones de gráficos</a>, <a href="/es/docs/tutorials/audio-options.html">opciones de audio</a>
+y <a href="/es/docs/tutorials/game-localization.html">localización</a>.</li>
+<li><strong>Planifique la localización desde el principio:</strong> sin texto integrado en imágenes, espacio para cadenas más largas,
+diseños de derecha a izquierda y cada cadena en una tabla de traducción.</li>
+<li><strong>Diseño para interrupción:</strong> haga una pausa cuando pierda el foco, guarde con frecuencia y reanude limpiamente después de una llamada telefónica
+o una tapa cerrada.</li>
+<li><strong>Establecer un presupuesto por objetivo</strong> (tiempo de fotograma, memoria, tamaño de descarga) y pruebe en el dispositivo más débil que pueda
+soporte, no sólo su máquina de desarrollo.</li>
+</ul>
+<h2 id="saves-and-data">Guardados y datos</h2>
+<ul>
+<li><strong>Versione su formato de guardado</strong> y migrar viejos guardados hacia adelante; valide un guardado antes de adoptarlo.</li>
+<li><strong>Guardar en los puntos de control y al salir</strong>y nunca sobrescribas un archivo guardado más nuevo con uno más antiguo. Ver
+<a href="/es/docs/tutorials/cloud-save-sync.html">ahorros seguros en la nube</a>.</li>
+<li><strong>Nunca confíes en el cliente</strong> para cualquier cosa que sea importante para otros jugadores: puntuaciones, moneda, clasificaciones
+y los resultados de los partidos deben ser decididos o verificados por un servidor.</li>
+</ul>
+<h2 id="multiplayer">Multijugador</h2>
+<ul>
+<li><strong>Elija primero el modelo de autoridad:</strong> autoridad del servidor para juego competitivo, autoridad del servidor
+o paso a paso para cooperativas y grupos pequeños. Da forma a cada sistema después de él.
+(<a href="/es/docs/choosing-an-integration.html">elegir una integración</a>).</li>
+<li><strong>Enviar entradas o estado compacto, no todo.</strong> Predecir el jugador local, interpolar el remoto
+y conciliar las actualizaciones del servidor (<a href="/es/docs/tutorials/kart-racer.html#client-side-prediction">predicción del lado del cliente</a>).</li>
+<li><strong>Prueba bajo malas redes</strong> (latencia, fluctuación, pérdida de paquetes y desconexiones) desde el primer momento
+construir en red y manejar las salidas y la reconexión (<a href="/es/docs/session-lifecycle.html">sesiones y recuperación</a>).</li>
+</ul>
+<h2 id="test-ship-and-keep-going">Pruebe, envíe y continúe</h2>
+<ul>
+<li><strong>Pruebe el juego temprano y con frecuencia</strong> con personas que no han visto el juego. Mire en silencio, observe dónde
+Quédate atascado y arregla el juego antes del texto del tutorial.</li>
+<li><strong>Automatiza lo que puedas:</strong> pruebas unitarias para reglas, una ejecución sin cabeza de la simulación y una compilación que
+empaqueta y verifica el juego en cada cambio (<a href="/es/docs/tutorials/ci-cd-build-upload.html">Compilaciones de CI/CD</a>).</li>
+<li><strong>Recopile informes de fallos y errores de los jugadores.</strong> con suficiente contexto para reproducirlos
+(<a href="/es/docs/api/reports.html">informes</a>).</li>
+<li><strong>Utilice el control de versiones desde el primer día</strong>, con grandes activos binarios en LFS o fuera del repositorio.</li>
+<li><strong>Enviar, luego iterar.</strong> Lanzar una versión pequeña y estable y luego mejorarla mediante actualizaciones periódicas.
+por lo que los jugadores realmente hacen. Mantenga un registro de cambios que los jugadores puedan leer.</li>
+<li><strong>Respetar las licencias.</strong> Realice un seguimiento de la licencia de cada activo, fuente, biblioteca y sonido que utilice, y crédito
+según lo requieran sus licencias.</li>
+</ul>
+<h2 id="see-also">Ver también</h2>
+<ul>
+<li><a href="/es/docs/game-development-resources.html">Recursos de desarrollo de juegos</a> — herramientas y referencias de terceros.</li>
+<li><a href="/es/docs/engine-features.html">Características del motor</a> — qué proporciona el motor StarHermit para cada área.</li>
+</ul>
+
+{% endraw %}

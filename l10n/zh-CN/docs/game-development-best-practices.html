@@ -1,0 +1,109 @@
+---
+layout: "wiki"
+lang: "zh-CN"
+title: "制作游戏的最佳实践"
+source_url: "/docs/game-development-best-practices.html"
+source_path: "docs/game-development-best-practices.md"
+source_hash: "c63a56b9b31b168f703d91fe7def8519e76b4874d190bf0a9322f682f8727d32"
+translation: "machine"
+permalink: "/zh-CN/docs/game-development-best-practices.html"
+---
+{% raw %}
+<h1 id="best-practices-for-making-a-game">制作游戏的最佳实践</h1>
+<p>适用于任何游戏的建议，无论其使用什么引擎或平台。 StarHermit 有工具或
+练习页面，有链接；没有它，实践也适用。</p>
+<h2 id="scope-and-plan">范围和计划</h2>
+<ul>
+<li><strong>开始比你想象的要小。</strong> 在开始游戏之前，先完成一款可以在几周内构建的游戏
+这需要一年的时间。完成的小游戏比未完成的大游戏能学到更多东西。</li>
+<li><strong>首先找到核心循环。</strong> 写下玩家重复的 30 秒动作（瞄准、射击、
+收集；放置、等待、收获）。仅使用占位符形状制作原型，直到它变得有趣为止。
+接下来是内容、菜单和艺术。</li>
+<li><strong>在缩放内容之前先进行垂直切片。</strong> 一个级别或与最终质量艺术的匹配，
+音频、UI 和感觉显示了制作一个完整关卡的真正成本。</li>
+<li><strong>保留一份切割清单。</strong> 在你时间不够之前，决定当时间紧迫时你要放弃什么。</li>
+</ul>
+<h2 id="structure-the-code">构建代码</h2>
+<ul>
+<li><strong>将模拟与演示分开。</strong> 游戏规则更新状态；渲染、音频和 UI 读取
+它。这种分离使得保存文件、重播、多人游戏、测试和无头服务器成为可能。</li>
+<li><strong>以固定速率步进模拟</strong> （例如 60 Hz）并以显示器的速率进行绘制，
+在最后两个步骤之间进行插值。限制追赶步骤，因此速度慢的设备会降低时间
+螺旋式上升。这 <a href="/zh-CN/docs/tutorials/starhermit-engine.html#4-write-the-first-version">引擎教程</a>
+显示模式。</li>
+<li><strong>保持模拟的确定性</strong> 如果您想要同步多人游戏或重播：一种子随机
+生成器，规则中没有挂钟时间或无序映射的迭代顺序，并且没有回读
+来自 GPU。</li>
+<li><strong>将输入映射到操作，而不是键。</strong> 规则询问 "是 <code>jump</code> 按下"，所以键盘、游戏手柄和
+触摸所有工作，玩家可以重新绑定。看 <a href="/zh-CN/docs/tutorials/game-controls.html">游戏控制</a>.</li>
+<li><strong>使用数据作为内容。</strong> 级别、项目、调整数字和字符串属于数据文件，而不是代码，
+因此设计师可以在不重新构建的情况下更改它们，并且翻译人员可以触及每一个字符串。</li>
+<li><strong>优化前的配置文件。</strong> 测量最弱的目标设备上的帧时间，找到热点，
+然后修复它。批量或实例重复网格、池化短期对象以及按实体批量移动
+或按脚本执行每个单元格的工作（<a href="/zh-CN/docs/native-performance.html">原生性能</a>).</li>
+</ul>
+<h2 id="feel-and-readability">手感和可读性</h2>
+<ul>
+<li><strong>响应框架内的每个输入</strong>，带有声音、动画或视觉提示，即使
+行动被拒绝。</li>
+<li><strong>调 "游戏感觉" 故意地：</strong> 加速曲线、输入缓冲、土狼时间、命中停止、
+屏幕抖动和相机缓动通常是僵硬和令人满意之间的区别。</li>
+<li><strong>通过游戏而不是文本进行教学。</strong> 在测试之前在安全的空间中一次介绍一名机械师
+在压力下。</li>
+<li><strong>让状态一目了然：</strong> 健康、目标和威胁应该从形状上清晰可见，
+颜色和运动，而不仅仅是颜色。</li>
+</ul>
+<h2 id="players-on-every-device">每个设备上的播放器</h2>
+<ul>
+<li><strong>尽早提供无障碍选项</strong>，当它们添加起来很便宜时：可重新绑定的控件、字幕
+具有尺寸和背景选项、色盲安全调色板、减少屏幕抖动和闪烁，
+按住切换选项，以及可调节的游戏速度或难度。</li>
+<li><strong>提供图形、音频、控件和语言设置</strong>，具有适合的自动默认值
+设备。看 <a href="/zh-CN/docs/tutorials/graphics-options.html">图形选项</a>, <a href="/zh-CN/docs/tutorials/audio-options.html">音频选项</a>
+和 <a href="/zh-CN/docs/tutorials/game-localization.html">本土化</a>.</li>
+<li><strong>从一开始就计划本地化：</strong> 图像中没有文本，可以容纳更长的字符串，
+从右到左的布局，以及翻译表中的每个字符串。</li>
+<li><strong>中断设计：</strong> 在焦点丢失时暂停，经常保存，并在通话后干净地恢复
+或关闭的盖子。</li>
+<li><strong>为每个目标设定预算</strong> （帧时间、内存、下载大小）并在您最弱的设备上进行测试
+支持，不仅仅是您的开发机器。</li>
+</ul>
+<h2 id="saves-and-data">保存和数据</h2>
+<ul>
+<li><strong>版本化您的保存格式</strong> 并将旧的保存向前迁移；在采用之前验证保存。</li>
+<li><strong>在检查站和出口时保存</strong>，并且永远不要用旧的保存覆盖新的保存。看
+<a href="/zh-CN/docs/tutorials/cloud-save-sync.html">安全云保存</a>.</li>
+<li><strong>永远不要相信客户</strong> 对于其他玩家来说重要的任何事情：分数、货币、排名
+比赛结果必须由服务器决定或检查。</li>
+</ul>
+<h2 id="multiplayer">多人游戏</h2>
+<ul>
+<li><strong>首先选择权限模型：</strong> 竞技比赛的服务器权威，主机权威
+或合作社和小团体的步调一致。它塑造了之后的每一个系统
+（<a href="/zh-CN/docs/choosing-an-integration.html">选择集成</a>).</li>
+<li><strong>发送输入或紧凑状态，而不是一切。</strong> 预测本地玩家，插入远程玩家
+的，并协调服务器更新（<a href="/zh-CN/docs/tutorials/kart-racer.html#client-side-prediction">客户端预测</a>).</li>
+<li><strong>不良网络下测试</strong> — 延迟、抖动、数据包丢失和断开连接 — 从一开始
+网络构建，并处理离开和重新连接（<a href="/zh-CN/docs/session-lifecycle.html">疗程和恢复</a>).</li>
+</ul>
+<h2 id="test-ship-and-keep-going">测试、发货并继续</h2>
+<ul>
+<li><strong>尽早且经常进行游戏测试</strong> 和没看过比赛的人一起。静静地观察，记下他们在哪里
+遇到困难，请在教程文本之前修复游戏。</li>
+<li><strong>自动化您能做的事情：</strong> 规则的单元测试、模拟的无头运行以及构建
+打包并检查游戏的每次更改（<a href="/zh-CN/docs/tutorials/ci-cd-build-upload.html">CI/CD 构建</a>).</li>
+<li><strong>收集玩家的崩溃和错误报告</strong> 有足够的上下文来重现它们
+（<a href="/zh-CN/docs/api/reports.html">报告</a>).</li>
+<li><strong>从第一天起就使用版本控制</strong>，在 LFS 或存储库外部具有大量二进制资产。</li>
+<li><strong>交付，然后迭代。</strong> 发布一个小而稳定的版本，然后在定期更新驱动下改进它
+取决于玩家的实际行为。保留玩家可以阅读的变更日志。</li>
+<li><strong>尊重许可证。</strong> 跟踪您使用的每个资产、字体、库和声音的许可证以及信用
+他们按照其许可证的要求。</li>
+</ul>
+<h2 id="see-also">参见</h2>
+<ul>
+<li><a href="/zh-CN/docs/game-development-resources.html">游戏开发资源</a> — 第三方工具和参考。</li>
+<li><a href="/zh-CN/docs/engine-features.html">发动机特点</a> — StarHermit 引擎为每个区域提供的内容。</li>
+</ul>
+
+{% endraw %}

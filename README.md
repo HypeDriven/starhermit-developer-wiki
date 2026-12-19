@@ -138,8 +138,9 @@ WebSockets under `ws/v1/...`, JWT bearer auth
 The [Unity SDK](docs/sdk/unity.md) maps these areas to its clients; newer endpoints and fields can
 be accessed through its raw request and JSON support.
 
-## Game development resources
+## Making games
 
+- **[Game development best practices](docs/game-development-best-practices.md)** — engine-independent advice on scope, code structure, game feel, accessibility, saves, multiplayer, testing and shipping.
 - **[Game development resources](docs/game-development-resources.md)** — third-party tools, engines, and references organized by resource type, starting with game engines and shaders/graphics.
 
 ## Notes

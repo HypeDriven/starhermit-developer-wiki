@@ -344,5 +344,5 @@ To move Football, or your own game, to engine 1.72.0:
 2. Set `engine.version=1.72.0`.
 3. Run the checks and package again.
 
-Raise `engine.minor` to 62 only when you want host API 1.62's
+Raise `engine.minor` to 71 only when you want host API 1.71's
 [new features](../engine-features.md).

@@ -4,7 +4,7 @@ lang: "zh-CN"
 title: "脚本游戏的本机性能"
 source_url: "/docs/native-performance.html"
 source_path: "docs/native-performance.md"
-source_hash: "96934b4415848396d99faa9dcb759b00403582d490b21fabab043a2186bfd0ef"
+source_hash: "8d8f0d93e0aa5fed875140881416dcbe3ef8add347c7d9ff72459c8f098d2f37"
 translation: "machine"
 permalink: "/zh-CN/docs/native-performance.html"
 ---
@@ -80,7 +80,12 @@ POPCNT）。 Apple Silicon Mac 和较旧的 CPU 仍然可以解释，使用 SIMD
 JavaScript 对象模型，因此它一无所获。</li>
 </ol>
 <p>对于许多类似的实体来说， <a href="/zh-CN/docs/tutorials/starhermit-engine.html#6-many-things-at-once-starhermitworld"><code>starhermit:world</code> 内核</a>
-也可以本地运行。</p>
+也可以本地运行。对于二维细胞网格（水、侵蚀、热、烟雾、污染）的工作，
+<code>starhermit:flow</code> 程序本机跨线程运行，具有位相同的结果（请参阅
+<a href="/zh-CN/docs/engine-features.html#grid-simulation-starhermitflow">发动机特点</a>).</p>
+<p>如果固定步长模拟本身比弱设备上的速率慢，请限制追赶
+<code>setFixedRate(hz, { maxSteps })</code> （主机 API 1.71）因此慢速帧会降低时间而不是运行到
+五个缓慢的步骤。</p>
 <h2 id="gpu-bound-scenes">GPU 密集场景</h2>
 <p>本质上，GPU 通常只有在脚本时间得到控制后才成为限制。</p>
 <ul>
@@ -90,7 +95,8 @@ JavaScript 对象模型，因此它一无所获。</li>
 和 <code>shadow.cascades.cached</code> 在适当的情况下。</li>
 <li>限制阴影级联 <code>shadow.cascades = { count, maxDistance }</code>，引擎扩展。</li>
 <li>放 <code>engine.pipelines=async</code> 在 <code>starhermit.txt</code> 并打电话 <code>renderer.compileAsync(...)</code> 避免
-管道编译在启动和场景转换时出现问题。</li>
+管道编译在启动和场景转换时出现问题。从主机 API 1.71 Vulkan 开始，例如
+浏览器和 Direct3D 12，从其管道已准备好的框架中绘制对象，而不是等待。</li>
 <li>放 <code>STARHERMIT_GPU_PASS_TIMES=1</code> 打印每次传递的 GPU 时间。</li>
 </ul>
 <h2 id="workers">工人</h2>
@@ -109,6 +115,9 @@ JavaScript 对象模型，因此它一无所获。</li>
 <code>framesOver50Ms</code>)、脚本与 GPU 时间 (<code>stats().gpu</code>， 和 <code>approximate</code> 其中硬件时间戳
 不可用）、后端、升级器/帧生成状态和自动动态分辨率活动
 （<code>stats().auto</code>).</li>
+<li>本机地，保留实时脚本数据（<code>stats().heapBytes</code>） 在下面 <code>stats().heapTargetBytes</code> 它在哪里
+已设置（主机 API 1.71）；超过它，收集器运行得更频繁，设备更有可能终止
+游戏。</li>
 </ul>
 
 {% endraw %}

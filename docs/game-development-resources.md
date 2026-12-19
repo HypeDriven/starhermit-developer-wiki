@@ -1,6 +1,6 @@
 # Game development resources
 
-Third-party tools, engines, and references useful for building games, organized by resource type. These projects are independent of StarHermit.
+Third-party tools, engines, and references useful for building games, organized by resource type. These projects are independent of StarHermit. For general advice, see [best practices for making a game](game-development-best-practices.md).
 
 ## Game engines
 

@@ -4,7 +4,7 @@ lang: "id"
 title: "Tutorial: membuat game dengan mesin StarHermit"
 source_url: "/docs/tutorials/starhermit-engine.html"
 source_path: "docs/tutorials/starhermit-engine.md"
-source_hash: "d53868837937cc773a867b7d26f3262e35ea08963e925c99bb354a7758c2d764"
+source_hash: "6b24c4353263e5cbf1ce8c1d611c6b9c661db243a0b81c88908d2a631ae6eb8b"
 translation: "machine"
 permalink: "/id/docs/tutorials/starhermit-engine.html"
 ---
@@ -13,9 +13,9 @@ permalink: "/id/docs/tutorials/starhermit-engine.html"
 <p>Itu <strong>Mesin StarHermit adalah cara yang disarankan untuk membuat game untuk dipublikasikan di StarHermit</strong>.
 Anda membuat game satu kali, dan paket yang sama secara otomatis dapat dimainkan di browser dan secara asli
 di semua platform yang didukung oleh mesin. Permainan asli menawarkan kinerja dan fitur tambahan.
-Ketersediaan bergantung pada rilis mesin: 1.1.0 dan yang lebih baru memiliki runtime Windows dan runtime web
-(1.0.0 hanya untuk Windows), 1.8.1 dan yang lebih baru juga merupakan runtime Linux untuk pengembang, dan 1.26.2 dan runtime macOS yang lebih baru (Intel dan Apple Silicon). Halaman ini menjelaskan mesin <strong>1.72.0</strong>; itu <a href="/id/docs/api/engine.html">API mesin</a> daftar setiap
-rilis.</p>
+Setiap rilis memiliki runtime web dan runtime asli untuk Windows, Linux, dan macOS (Intel dan Apple
+Silicon), dengan Android sebagai pratinjau. Halaman ini menjelaskan mesin <strong>1.72.0</strong>; itu
+<a href="/id/docs/api/engine.html">API mesin</a> mencantumkan setiap rilis.</p>
 <p>Mesin StarHermit bekerja <strong>permainan skrip</strong>: keseluruhan permainan yang ditulis dalam TypeScript (atau JavaScript) dan
 dimainkan oleh satu mesin bawaan yang dapat dieksekusi, runtime StarHermit, tanpa mengkompilasi kode asli apa pun.
 Anda menulis logika permainan berdasarkan modul bawaan mesin — adegan 3D, masukan, HUD, audio,
@@ -79,7 +79,7 @@ Intel) dan <code>starhermit-1.72.0-macos-aarch64.tar.gz</code> (macOS 11 atau le
 Klien macOS menginstalnya tanpa masalah, tetapi tarball yang diunduh di browser dikarantina dan
 Penjaga gerbang memblokirnya (bersihkan dengan <code>xattr -dr com.apple.quarantine</code> pada folder yang belum dibongkar). Mereka punya
 belum diuji pada perangkat keras Apple asli atau dengan GPU.</li>
-<li><code>android-aarch64</code> Dan <code>android-x86_64</code> (pratinjau dari 1.42.0): <code>starhermit-1.72.0-android-aarch64.zip</code>
+<li><code>android-aarch64</code> Dan <code>android-x86_64</code> (pratinjau): <code>starhermit-1.72.0-android-aarch64.zip</code>
 Dan <code>starhermit-1.72.0-android-x86_64.zip</code>, perpustakaan waktu proses <code>libstarhermit_runtime.so</code> untuk
 Android 9 (API 28) atau lebih baru pada perangkat arm64-v8a dan emulator x86_64, untuk StarHermit Android
 klien untuk dibundel atau dimuat. Ini hanya berjalan di emulator Android, tidak pernah di perangkat nyata, jadi perlakukanlah
@@ -298,7 +298,9 @@ function hud(): void {
 <li><strong>Adegan itu.</strong> <code>starhermit:scene</code> mengikuti three.js: kamera, lampu, jerat yang terbuat dari geometri
 dan sebuah bahan, <code>scene.add</code>. Jarak adalah meter, sudut radian, dan warna sRGB.</li>
 <li><strong>Aturannya.</strong> <code>onFixedUpdate</code> berjalan pada tingkat bunga tetap <code>setFixedRate(60)</code> meminta, 60 kali a
-kedua, berapa pun kecepatan bingkainya, sehingga permainan dimainkan sama di setiap mesin. <code>value("right")</code> adalah
+detik berapa pun kecepatan bingkainya, sehingga permainan dimainkan sama di setiap mesin. Sebuah bingkai menyusul
+paling banyak lima langkah; <code>setFixedRate(60, { maxSteps: 2 })</code> (host API 1.71) menurunkan waktu lebih cepat di perangkat
+terlalu lambat untuk tarifnya. <code>value("right")</code> adalah
 nilai aksinya dari 0 hingga 1, jadi stik gamepad akan bergerak dengan lembut dan kunci akan bergerak sepenuhnya, dan
 <code>onAction</code> mendengar setiap tekanan, di sini untuk memulai putaran.</li>
 <li><strong>Menggambar.</strong> <code>onRender</code> berjalan sekali per frame dengan <code>alpha</code>, seberapa jauh jarak frame antara dua frame terakhir
@@ -550,7 +552,7 @@ menggantinya. Tanpa <code>--out</code>, <code>package --web</code> menulis kedua
 <code>starhermit package --native star-catcher</code> menulis indeks file yang sama ke dalam folder game tanpa
 pemuat, untuk permainan yang hanya dimainkan di klien (dengan halaman biasa apa pun yang diberi nama oleh <code>launch=</code>).
 Indeks yang ditulis ke dalam folder permainan mencantumkan file pengembangan yang disimpan di folder tersebut
-<code>"excluded"</code>, dan klien StarHermit tidak menyertakannya dalam unggahan (klien 0.2.7 atau lebih baru).</p>
+<code>"excluded"</code>, dan klien StarHermit tidak menyertakannya dalam unggahan.</p>
 <p><strong>Unggah itu.</strong> Itu <code>upload</code> folder tempat upload, persis seperti: mesin browser dan klien
 periksa setiap file terhadap indeks, jadi unggah filenya tanpa perubahan, dengan jumlah yang sama <code>starhermit.txt</code>
 baik di dalam folder maupun di akar bundel (platform menerbitkan salinan akar di folder tersebut
@@ -591,8 +593,8 @@ di atasnya, lalu sematkan ulang dengan cara menggantinya <code>engine.version</c
 tahan) dan file game Anda diubah.</p>
 <p>Versi utama rilis ini adalah API host: <code>engine.api=1</code> game bergerak bebas dalam 1.x.x. Sebuah permainan
 yang memerlukan anggota API host yang ditambahkan dalam versi minor dapat mengatakannya <code>engine.minor=N</code>; seorang yang lebih tua
-runtime kemudian menolaknya dengan pesan alih-alih gagal nanti. Fisika Host API 1.40, kendaraan,
-langit, cuaca, air, permukaan, partikel GPU, dan fitur rendering semuanya dibutuhkan <code>engine.minor=40</code>; melihat
+runtime kemudian menolaknya dengan pesan alih-alih gagal nanti. Game baru harus mendeklarasikan
+anak di bawah umur saat ini (<code>engine.minor=71</code> untuk 1.72.0) sehingga mendapatkan setiap modul dan default saat ini; melihat
 <a href="/id/docs/engine-features.html">fitur mesin</a>.</p>
 <p>Rilisan yang ditemukan tidak aman adalah <strong>dicabut</strong>: itu <a href="/id/docs/api/engine.html">API mesin</a> menandainya dengan
 alasannya, klien menolak untuk menginstal atau memulainya (dan memberi tahu pemain alasannya), dan kemasannya
@@ -657,7 +659,10 @@ Adegan besar dapat meningkatkan batasnya <code>starhermit.txt</code>. Batas memo
 tingkat (host API 1.62), dan <code>engine.limits.at.&lt;level&gt;.&lt;limit&gt;=</code> menetapkan satu pada level ke atas. Secara asli
 pada mesin 64-bit langit-langitnya <code>gpu_mib</code> 8.192 (dimiliki untuk bagian perangkat), <code>mesh_mib</code> 6,144,
 <code>image_mib</code> 2,048, <code>heap_mib</code> 16,384, <code>wasm_mib</code> 4.096 dan <code>instances</code> 1.048.576 (setiap InstancedMesh
-kapasitas bersama; tuan rumah API 1.61). Browser dan mesin 32-bit menahannya lebih rendah, mengatakannya sekali.
+kapasitas bersama; tuan rumah API 1.61). Browser dan mesin 32-bit menahannya lebih rendah, mengatakannya sekali. Dimana dibesarkan <code>heap_mib</code> melebihi apa
+perangkat akan memberikan (seperempat dari memori sistem), kolektor berjalan lebih cepat
+<code>budgets().heapTargetBytes</code> (host API 1.71): bukan batas, tapi game yang menyimpan lebih banyak data langsung dari itu
+kemungkinan besar akan diakhiri oleh perangkat, jadi potong cache yang melewatinya.
 <code>engine.limits.meshes</code> (1.008, sampai dengan 4.096) dan <code>engine.limits.instanced_meshes</code> (1.024, hingga 4.096)
 masih berlaku. Gambar yang melewati sisi terbesar level akan diunggah dengan ukuran lebih kecil (<code>engine.textures.fit=false</code>
 mematikannya). Batasan yang dinaikkan ke langit-langit adalah untuk desktop: anggaran mesh penuh juga diperlukan

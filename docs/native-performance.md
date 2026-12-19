@@ -53,7 +53,13 @@ Simulation, meshing, pathfinding, and entity builds are the usual hot spots.
    JavaScript object model, so it gains nothing.
 
 For many similar entities, [`starhermit:world` kernels](tutorials/starhermit-engine.md#6-many-things-at-once-starhermitworld)
-run natively too.
+run natively too. For work over a 2D grid of cells (water, erosion, heat, smoke, pollution),
+`starhermit:flow` programs run natively across threads with bit-identical results (see
+[Engine features](engine-features.md#grid-simulation-starhermitflow)).
+
+If the fixed-step simulation itself is slower than its rate on a weak device, cap the catch-up with
+`setFixedRate(hz, { maxSteps })` (host API 1.71) so a slow frame drops time instead of running up to
+five slow steps.
 
 ## GPU-bound scenes
 
@@ -65,7 +71,8 @@ Natively, the GPU usually becomes the limit only after script time is under cont
   and `shadow.cascades.cached` where appropriate.
 - Limit shadow cascades with `shadow.cascades = { count, maxDistance }`, an engine extension.
 - Set `engine.pipelines=async` in `starhermit.txt` and call `renderer.compileAsync(...)` to avoid
-  pipeline-compilation hitches on startup and scene transitions.
+  pipeline-compilation hitches on startup and scene transitions. From host API 1.71 Vulkan, like
+  browsers and Direct3D 12, draws objects from the frame their pipelines are ready instead of waiting.
 - Set `STARHERMIT_GPU_PASS_TIMES=1` to print GPU time for each pass.
 
 ## Workers
@@ -84,3 +91,6 @@ Natively, the GPU usually becomes the limit only after script time is under cont
   `framesOver50Ms`), script vs GPU time (`stats().gpu`, with `approximate` where hardware timestamps
   are unavailable), backend, upscaler/frame-generation state, and Auto dynamic-resolution activity
   (`stats().auto`).
+- Natively, keep live script data (`stats().heapBytes`) under `stats().heapTargetBytes` where it
+  is set (host API 1.71); past it the collector runs more often and the device is likelier to end
+  the game.

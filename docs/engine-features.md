@@ -1,6 +1,6 @@
 # Engine features
 
-Engine **1.72.0** (host API 1.70) provides built-in simulation, rendering, post-processing, audio, UI,
+Engine **1.72.0** (host API 1.71) provides built-in simulation, rendering, post-processing, audio, UI,
 and platform features for script games. This page gives an overview of each area and what to expect
 from it. Every module, member, option, unit, and limit is documented in the
 [engine API reference](engine-api/index.md) and in your game's `.starhermit/starhermit.d.ts`
@@ -13,10 +13,10 @@ Declare the current release and host API minor in `starhermit.txt`:
 ```text
 engine.api=1
 engine.version=1.72.0
-engine.minor=70
+engine.minor=71
 ```
 
-Raising `engine.minor` opts your game into host API 1.70's modules and behaviour; test on the new
+Raising `engine.minor` opts your game into host API 1.71's modules and behaviour; test on the new
 runtime before publishing (see
 [moving to a newer engine](tutorials/starhermit-engine.md#9-move-to-a-newer-engine)).
 
@@ -30,8 +30,8 @@ marked as such in the declarations: they have no three.js equivalent and do not 
   steps down and records a note in **Options → Graphics** saying what was lowered. You do not need to
   detect capabilities yourself, though `renderer.capabilities` and properties such as `ocean.tier`
   report what was chosen.
-- **Simulation is deterministic.** Physics, vehicles, navigation, destructible voxels, the water's
-  wave field (`heightAt`, `sampleAt`, `buoyancy`), the wind's `velocityAt`, procedural surfaces, and
+- **Simulation is deterministic.** Physics, vehicles, navigation, destructible voxels, grid
+  simulation (`starhermit:flow`, without `timeCapMs`), the water's wave field (`heightAt`, `sampleAt`, `buoyancy`), the wind's `velocityAt`, procedural surfaces, and
   CPU particles give bit-identical results natively and in browsers, so lockstep multiplayer can rely on
   them. GPU particles and everything drawn are not deterministic and cannot be read by gameplay.
 - **Native work is charged before it runs.** Calls into native subsystems charge
@@ -111,6 +111,25 @@ Deterministic native pathfinding and crowd steering (an engine extension):
 unsupported islands into rigid-body debris, and optional hooks into `ParticleEmitter` and
 `VolumeEffects` for blast dust, smoke, and fire.
 
+## Grid simulation: `starhermit:flow`
+
+An engine extension (host API 1.71) for anything a game would otherwise loop over a 2D grid of cells
+every frame, run natively on the job pool instead of in script:
+
+- **`FlowGrid`** holds named `f32` or `f16` fields (up to 8,192 cells a side) with writes, reads,
+  brushes, sums, bilinear `sample`/`samples` and `raycast` against a summed surface. `setStrata`
+  describes the ground as material layers over bedrock (erodibility, permeability, porosity, repose).
+- **`FlowProgram`** steps a list of built-in ops in order: shallow `water` (mass-conserving, with
+  tracers and velocity output), `erode`, `thermal` slides, `seep`, `diffuse`, `advect`, `source`
+  brushes, and declarative per-cell `stencil` formulas with deterministic `rand()`. Quiet 16 × 16
+  tiles sleep with exactly the results of running them.
+- **`FlowTexture`** and **`FlowMesh`** draw fields without per-frame read-back: a `DataTexture` whose
+  changed tiles alone are uploaded, and chunked terrain or water meshes with distance strides, skirts
+  and a dry-cell mask.
+
+Results are bit-identical natively and in browsers at any thread count (browsers use one). Leave
+`timeCapMs` out of lockstep games, and do not branch on `threads`.
+
 ## Sky, weather, and volumes: `starhermit:sky`, `starhermit:weather`, `starhermit:volume`
 
 - **`SkyAtmosphere`** renders a physically based sky with sun, moon (with phase), procedural
@@ -184,11 +203,11 @@ unsupported islands into rigid-body debris, and optional hooks into `ParticleEmi
 | Shadows & ray tracing | `shadow.cascades.cached`, `shadow.penumbra`, `SpotLight` atlas, `PointLightShadow`, `renderer.contactShadows`, `engine.ray_tracing` | Cached cascades, PCSS contact-hardening sun shadows, 4 cascades alongside spot-shadow atlas, contact shadows (`faceAngle`), and hardware ray-traced shadows (including hooked and skinned meshes) on the `raytraced` tier |
 | Decals & distortion | Projected decals (`receiveDecals`), `DistortionMaterial` | Scene-depth projected decals and screen-refraction distortion |
 | Material hooks | `material.hooks`, `ShaderMaterial` | WGSL vertex/surface hooks with lights, sRGB textures, array uniforms, `frame_time()`/`frame_delta()`, `pass_eye()`, `shSurfaceDepth` / `world` depth output, `vertex_previous()` motion vectors, `Vertex.bind_position`, and SSR/SSGI geometry prepass support |
-| Temporal AA, upscalers & frame gen | `renderer.antialias = "taa"`, `renderer.resetHistory()`, `stats().upscaler`, `stats().frameGeneration` | Built-in TAA (falls back to FXAA) plus NVIDIA DLSS/DLAA, Intel XeSS, and AMD FSR 3.1 upscaling and vendor frame generation on supported desktop runtimes |
+| Temporal AA, upscalers & frame gen | `renderer.antialias = "taa"`, `renderer.resetHistory()`, `stats().upscaler`, `stats().frameGeneration` | Built-in TAA (falls back to FXAA) plus NVIDIA DLSS/DLAA, Intel XeSS, and AMD FSR 3.1 upscaling and vendor frame generation on supported desktop runtimes; from host API 1.71 these are on by default in native windows unless the player chose otherwise or the game assigns `renderer.antialias` |
 | Screen-space effects & exposure | `renderer.ssr`, `renderer.ssgi`, `renderer.exposure.auto` / `.current` | SSR and SSGI (High/Ultra; dropped first under effect budget) and automatic exposure with EV100/scale readback |
 | Lens, bloom, grading & motion blur | `renderer.bloom` (`model: "urp"`), `renderer.colorLut`, `renderer.bokeh` (`nearField`, `autofocus`), `renderer.lens` (`lift`), `renderer.lensFlare`, `renderer.sensorNoise`, `renderer.motionBlur`, `Object3D.motionVectors` / `.motionScale` | URP or three.js bloom, 3D colour LUTs, foreground/background bokeh depth of field, pseudo lens flare, per-object/camera velocity motion blur, sharpening, and film grain |
 | Post-processing composer | `starhermit:postprocessing` (`EffectComposer`, `RenderPass`, `OutputPass`, `ShaderPass`) | Chainable WGSL post passes with built-in three.js-style shaders (`CopyShader`, `DotScreenPass`, `HalftonePass`, `RGBShiftShader`, `SepiaShader`, `VignetteShader`, `LuminosityShader`, `ColorifyShader`) and full-precision `renderer.sceneDepth` |
-| Async pipelines & dynamic resolution | `engine.pipelines=async`, `renderer.compileAsync`, `asyncPipelines`, `setTargetFps`, `stats().auto` | Off-frame pipeline compilation in browsers and on Direct3D 12, dynamic render-scale management, and per-game frame-rate caps |
+| Async pipelines & dynamic resolution | `engine.pipelines=async`, `renderer.compileAsync`, `asyncPipelines`, `setTargetFps`, `stats().auto` | Off-frame pipeline compilation in browsers, on Direct3D 12 and (host API 1.71) on Vulkan, custom material programs generated on a background thread, dynamic render-scale management, and per-game frame-rate caps |
 
 ## Textures, media, animation, and LOD
 
@@ -233,6 +252,10 @@ unsupported islands into rigid-body debris, and optional hooks into `ParticleEmi
 - **Auto graphics (host API 1.65–1.70):** Auto reacts within seconds to frames far over budget, steps
   down for CPU-bound scenes, prewarms neighbouring levels' pipelines and remembers where it settled per
   game, backend, GPU and window size. Browsers overlap the page's draw with the worker's next frame.
+- **Fixed-step catch-up and heap pacing (host API 1.71):** `setFixedRate(hz, { maxSteps })` caps how
+  many fixed steps a slow frame catches up (1–5), so a weak device drops time instead of falling
+  further behind; natively, the collector paces to `budgets().heapTargetBytes` when `heap_mib` asks
+  for more than the device would give.
 - **WebAssembly entry modules:** Games can run native-speed AOT-compiled WebAssembly modules in the
   main realm or in multi-threaded `starhermit:script` workers (see
   [Native performance](native-performance.md)).

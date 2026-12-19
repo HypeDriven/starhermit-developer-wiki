@@ -4,7 +4,7 @@ lang: "pt"
 title: "Tutorial: construir um jogo com o motor StarHermit"
 source_url: "/docs/tutorials/starhermit-engine.html"
 source_path: "docs/tutorials/starhermit-engine.md"
-source_hash: "d53868837937cc773a867b7d26f3262e35ea08963e925c99bb354a7758c2d764"
+source_hash: "6b24c4353263e5cbf1ce8c1d611c6b9c661db243a0b81c88908d2a631ae6eb8b"
 translation: "machine"
 permalink: "/pt/docs/tutorials/starhermit-engine.html"
 ---
@@ -13,9 +13,9 @@ permalink: "/pt/docs/tutorials/starhermit-engine.html"
 <p>O <strong>O mecanismo StarHermit é a forma recomendada de criar jogos para publicação no StarHermit</strong>.
 Você cria o jogo uma vez e o mesmo pacote pode ser reproduzido automaticamente em um navegador e nativamente
 em todas as plataformas suportadas pelo mecanismo. O jogo nativo oferece desempenho e recursos adicionais.
-A disponibilidade depende da versão do mecanismo: 1.1.0 e posteriores possuem um tempo de execução do Windows e um tempo de execução da Web
-(1.0.0 era apenas para Windows), 1.8.1 e posterior também um tempo de execução Linux para desenvolvedores e 1.26.2 e tempos de execução macOS posteriores (Intel e Apple Silicon). Esta página descreve o motor <strong>1.72.0</strong>; o <a href="/pt/docs/api/engine.html">API do mecanismo</a> lista todos
-lançamento.</p>
+Cada versão possui um tempo de execução web e tempos de execução nativos para Windows, Linux e macOS (Intel e Apple
+Silicon), com Android como prévia. Esta página descreve o motor <strong>1.72.0</strong>; o
+<a href="/pt/docs/api/engine.html">API do mecanismo</a> lista todos os lançamentos.</p>
 <p>O motor StarHermit funciona <strong>jogos de roteiro</strong>: um jogo inteiro escrito em TypeScript (ou JavaScript) e
 executado por um executável de mecanismo pré-construído, o tempo de execução StarHermit, sem compilar nenhum código nativo.
 Você escreve a lógica do jogo nos módulos integrados do mecanismo - uma cena 3D, entrada, HUD, áudio,
@@ -79,7 +79,7 @@ Intel) e <code>starhermit-1.72.0-macos-aarch64.tar.gz</code> (macOS 11 ou poster
 O cliente macOS os instala sem problemas, mas um tarball baixado em um navegador é colocado em quarentena e
 O Gatekeeper bloqueia (limpe-o com <code>xattr -dr com.apple.quarantine</code> na pasta descompactada). Eles têm
 ainda não foi testado em hardware real da Apple ou com GPU.</li>
-<li><code>android-aarch64</code> e <code>android-x86_64</code> (uma prévia de 1.42.0): <code>starhermit-1.72.0-android-aarch64.zip</code>
+<li><code>android-aarch64</code> e <code>android-x86_64</code> (uma prévia): <code>starhermit-1.72.0-android-aarch64.zip</code>
 e <code>starhermit-1.72.0-android-x86_64.zip</code>, a biblioteca de tempo de execução <code>libstarhermit_runtime.so</code> para
 Android 9 (API 28) ou posterior em dispositivos arm64-v8a e emuladores x86_64, para Android StarHermit
 cliente para agrupar ou carregar. Ele foi executado apenas no emulador Android, nunca em um dispositivo real, então trate
@@ -298,7 +298,9 @@ function hud(): void {
 <li><strong>A cena.</strong> <code>starhermit:scene</code> segue three.js: uma câmera, luzes, malhas feitas de uma geometria
 e um material, <code>scene.add</code>. As distâncias são metros, ângulos radianos e cores sRGB.</li>
 <li><strong>As regras.</strong> <code>onFixedUpdate</code> funciona com taxa fixa <code>setFixedRate(60)</code> pede, 60 vezes por
-em segundo lugar, qualquer que seja a taxa de quadros, para que o jogo seja reproduzido da mesma forma em todas as máquinas. <code>value("right")</code> é
+em segundo lugar, qualquer que seja a taxa de quadros, para que o jogo seja reproduzido da mesma forma em todas as máquinas. Um quadro alcança
+mais cinco etapas; <code>setFixedRate(60, { maxSteps: 2 })</code> (host API 1.71) reduz o tempo mais cedo em um dispositivo
+muito lento para a taxa. <code>value("right")</code> é
 o valor da ação de 0 a 1, de modo que um joystick de gamepad seja direcionado suavemente e uma tecla seja totalmente direcionada, e
 <code>onAction</code> ouve cada pressão, aqui para iniciar uma rodada.</li>
 <li><strong>Desenho.</strong> <code>onRender</code> é executado uma vez por quadro com <code>alpha</code>, a que distância o quadro está entre os dois últimos
@@ -550,7 +552,7 @@ substitua-o. Sem <code>--out</code>, <code>package --web</code> grava os dois ar
 <code>starhermit package --native star-catcher</code> grava o mesmo índice de arquivo na pasta do jogo sem
 o carregador, para um jogo que é jogado apenas no cliente (com qualquer página simples nomeada por <code>launch=</code>).
 Um índice escrito na pasta do jogo lista os arquivos de desenvolvimento que a pasta contém
-<code>"excluded"</code>, e o cliente StarHermit os deixa fora do upload (cliente 0.2.7 ou posterior).</p>
+<code>"excluded"</code>, e o cliente StarHermit os deixa fora do upload.</p>
 <p><strong>Faça upload.</strong> O <code>upload</code> pasta é o upload, exatamente como é: o mecanismo do navegador e o cliente
 verifique cada arquivo em relação ao índice, então carregue seus arquivos inalterados, com o mesmo <code>starhermit.txt</code>
 tanto dentro da pasta quanto na raiz do pacote (a plataforma publica a cópia raiz no arquivo da pasta
@@ -591,8 +593,8 @@ nele e, em seguida, fixe novamente alterando <code>engine.version</code> em <cod
 hold) e os arquivos alterados do seu jogo.</p>
 <p>A versão principal do lançamento é a API do host: <code>engine.api=1</code> os jogos se movem livremente dentro de 1.x.x. Um jogo
 que precisa de membros da API do host adicionados em uma versão secundária pode dizer isso com <code>engine.minor=N</code>; um mais velho
-o tempo de execução recusa com uma mensagem em vez de falhar mais tarde. Hospedar física, veículos,
-céu, clima, água, superfícies, partículas de GPU e recursos de renderização, todos precisam <code>engine.minor=40</code>; ver
+o tempo de execução recusa com uma mensagem em vez de falhar mais tarde. Um novo jogo deveria declarar o
+menor atual (<code>engine.minor=71</code> para 1.72.0) para obter todos os módulos e os padrões atuais; ver
 <a href="/pt/docs/engine-features.html">características do motor</a>.</p>
 <p>Uma versão considerada insegura é <strong>revogado</strong>: o <a href="/pt/docs/api/engine.html">API do mecanismo</a> marca-o com o
 razão, o cliente se recusa a instalá-lo ou iniciá-lo (e diz ao jogador o porquê), e a embalagem
@@ -657,7 +659,10 @@ Uma grande cena pode aumentar seus limites em <code>starhermit.txt</code>. Um li
 nível (host API 1.62) e <code>engine.limits.at.&lt;level&gt;.&lt;limit&gt;=</code> define um em um nível e acima. Nativamente
 em máquinas de 64 bits os tetos são <code>gpu_mib</code> 8.192 (retido à parte do dispositivo), <code>mesh_mib</code> 6,144,
 <code>image_mib</code> 2,048, <code>heap_mib</code> 16,384, <code>wasm_mib</code> 4.096 e <code>instances</code> 1.048.576 (cada InstancedMesh's
-capacidade juntos; host API 1.61). Navegadores e máquinas de 32 bits os mantêm mais baixos, dizendo isso uma vez.
+capacidade juntos; host API 1.61). Navegadores e máquinas de 32 bits os mantêm mais baixos, dizendo isso uma vez. Onde um levantado <code>heap_mib</code> excede o que
+o dispositivo daria (um quarto da memória do sistema), o coletor passa mais rápido
+<code>budgets().heapTargetBytes</code> (host API 1.71): não é um limite, mas um jogo que contém mais dados ao vivo do que isso
+é mais provável que seja encerrado pelo dispositivo, portanto, corte os caches além dele.
 <code>engine.limits.meshes</code> (1.008, até 4.096) e <code>engine.limits.instanced_meshes</code> (1.024, até 4.096)
 still apply. As imagens além do lado maior do nível são enviadas em tamanho menor (<code>engine.textures.fit=false</code>
 desliga isso). Os limites aumentados até o teto são para desktops: um orçamento full mesh também exige

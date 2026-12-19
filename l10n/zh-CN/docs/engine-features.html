@@ -4,13 +4,13 @@ lang: "zh-CN"
 title: "发动机特点"
 source_url: "/docs/engine-features.html"
 source_path: "docs/engine-features.md"
-source_hash: "f08160df4830b423fad78f04fa05c1982a1e479d35d2530bb8f0192ae4ac1ac1"
+source_hash: "e1b817d95b5d817f7ad2c4825124ec7e2e45c24284de41377e9fc27b08eef20d"
 translation: "machine"
 permalink: "/zh-CN/docs/engine-features.html"
 ---
 {% raw %}
 <h1 id="engine-features">发动机特点</h1>
-<p>引擎 <strong>1.72.0</strong> （主机API 1.70）提供内置模拟、渲染、后处理、音频、UI、
+<p>引擎 <strong>1.72.0</strong> （主机API 1.71）提供内置模拟、渲染、后处理、音频、UI、
 以及脚本游戏的平台功能。此页面概述了每个区域以及预期内容
 从它。每个模块、成员、选项、单位和限制都记录在
 <a href="/docs/engine-api/index.html">引擎API参考</a> 并在你的游戏中 <code>.starhermit/starhermit.d.ts</code>
@@ -19,9 +19,9 @@ permalink: "/zh-CN/docs/engine-features.html"
 <p>声明当前版本和主机 API 次要版本 <code>starhermit.txt</code>:</p>
 <pre><code class="language-text">engine.api=1
 engine.version=1.72.0
-engine.minor=70
+engine.minor=71
 </code></pre>
-<p>提高 <code>engine.minor</code> 选择您的游戏加入主机 API 1.70 的模块和行为；对新的进行测试
+<p>提高 <code>engine.minor</code> 选择您的游戏进入主机 API 1.71 的模块和行为；对新的进行测试
 发布前运行时（请参阅
 <a href="/zh-CN/docs/tutorials/starhermit-engine.html#9-move-to-a-newer-engine">转向更新的引擎</a>).</p>
 <p>一些 API 遵循 Three.js r185 并保留其名称和行为。其他的是 <strong>发动机扩展</strong>,
@@ -33,8 +33,8 @@ engine.minor=70
 走下来并记录下笔记 <strong>选项 → 图形</strong> 说了什么被降低了。你不需要
 不过，你自己检测一下能力 <code>renderer.capabilities</code> 和属性，例如 <code>ocean.tier</code>
 报告所选择的内容。</li>
-<li><strong>模拟是确定性的。</strong> 物理、车辆、导航、可破坏体素、水
-波场（<code>heightAt</code>, <code>sampleAt</code>, <code>buoyancy</code>），风的 <code>velocityAt</code>、程序曲面，以及
+<li><strong>模拟是确定性的。</strong> 物理、车辆、导航、可破坏体素、网格
+模拟（<code>starhermit:flow</code>， 没有 <code>timeCapMs</code>)、水的波场(<code>heightAt</code>, <code>sampleAt</code>, <code>buoyancy</code>），风的 <code>velocityAt</code>、程序曲面，以及
 CPU 粒子在本机和浏览器中提供位相同的结果，因此锁步多人游戏可以依赖
 他们。 GPU 粒子和绘制的所有内容都不是确定性的，无法通过游戏玩法读取。</li>
 <li><strong>本机工作在运行前收费。</strong> 对本机子系统的调用收费
@@ -105,6 +105,23 @@ onRender((alpha) =&gt; world.sync(alpha));
 （<code>hardness</code>, <code>density</code>, <code>anchor</code>, <code>indestructible</code>）、盒子/球体/剪切编辑、分离爆炸
 无支撑的岛屿变成刚体碎片，可选的钩子进入 <code>ParticleEmitter</code> 和
 <code>VolumeEffects</code> 用于防爆粉尘、烟雾和火灾。</p>
+<h2 id="grid-simulation-starhermitflow">网格模拟： <code>starhermit:flow</code></h2>
+<p>引擎扩展（主机 API 1.71），适用于游戏在 2D 单元网格上循环的任何内容
+每帧都在作业池上本地运行，而不是在脚本中运行：</p>
+<ul>
+<li><strong><code>FlowGrid</code></strong> 持有命名 <code>f32</code> 或者 <code>f16</code> 字段（每侧最多 8,192 个单元），具有写入、读取、
+画笔、求和、双线性 <code>sample</code>/<code>samples</code> 和 <code>raycast</code> 针对总表面。 <code>setStrata</code>
+将地面描述为基岩上的物质层（侵蚀性、渗透性、孔隙度、休止性）。</li>
+<li><strong><code>FlowProgram</code></strong> 按顺序执行内置操作列表：shallow <code>water</code> （质量守恒，有
+示踪剂和速度输出）， <code>erode</code>, <code>thermal</code> 幻灯片, <code>seep</code>, <code>diffuse</code>, <code>advect</code>, <code>source</code>
+画笔和声明性每单元格 <code>stencil</code> 具有确定性的公式 <code>rand()</code>。安静16×16
+瓷砖睡眠时会准确地记录运行它们的结果。</li>
+<li><strong><code>FlowTexture</code></strong> 和 <strong><code>FlowMesh</code></strong> 绘制字段而不进行每帧回读：a <code>DataTexture</code> 谁的
+单独上传更改的图块，以及带有距离跨步、裙子的分块地形或水网格
+和干细胞面膜。</li>
+</ul>
+<p>结果在本机和在任何线程数的浏览器中都是位相同的（浏览器使用一个）。离开
+<code>timeCapMs</code> 跳出步调一致的游戏，并且不要继续分支 <code>threads</code>.</p>
 <h2 id="sky-weather-and-volumes-starhermitsky-starhermitweather-starhermitvolume">天空、天气和体积： <code>starhermit:sky</code>, <code>starhermit:weather</code>, <code>starhermit:volume</code></h2>
 <ul>
 <li><strong><code>SkyAtmosphere</code></strong> 渲染基于物理的天空，包括太阳、月亮（有相位）、程序
@@ -207,7 +224,7 @@ WebVDB 网格。支持具有时间重投影、双瓣相位和
 <tr>
 <td>时间 AA，升级器 &amp; 帧生成</td>
 <td><code>renderer.antialias = "taa"</code>, <code>renderer.resetHistory()</code>, <code>stats().upscaler</code>, <code>stats().frameGeneration</code></td>
-<td>内置 TAA（回退到 FXAA）以及 NVIDIA DLSS/DLAA、Intel XeSS 和 AMD FSR 3.1 在受支持的桌面运行时上进行升级和供应商帧生成</td>
+<td>内置 TAA（回退到 FXAA）以及 NVIDIA DLSS/DLAA、Intel XeSS 和 AMD FSR 3.1 在受支持的桌面运行时上进行升级和供应商帧生成；从主机 API 1.71 开始，这些在本机窗口中默认打开，除非玩家另外选择或游戏分配 <code>renderer.antialias</code></td>
 </tr>
 <tr>
 <td>屏幕空间效果 &amp; 接触</td>
@@ -227,7 +244,7 @@ WebVDB 网格。支持具有时间重投影、双瓣相位和
 <tr>
 <td>异步管道 &amp; 动态分辨率</td>
 <td><code>engine.pipelines=async</code>, <code>renderer.compileAsync</code>, <code>asyncPipelines</code>, <code>setTargetFps</code>, <code>stats().auto</code></td>
-<td>浏览器和 Direct3D 12 中的离帧管道编译、动态渲染规模管理和每游戏帧速率上限</td>
+<td>浏览器中、Direct3D 12 和 Vulkan 上的（主机 API 1.71）中的离帧管道编译、在后台线程上生成的自定义材质程序、动态渲染规模管理和每游戏帧速率上限</td>
 </tr>
 </tbody>
 </table>
@@ -274,6 +291,10 @@ WebVDB 网格。支持具有时间重投影、双瓣相位和
 <li><strong>自动图形（主机 API 1.65–1.70）：</strong> 自动在几秒钟内对远远超出预算的帧做出反应，步骤
 对于受 CPU 限制的场景，预热相邻关卡的管道并记住它在每个关卡中的位置
 游戏、后端、GPU 和窗口大小。浏览器将页面的绘制与工作人员的下一帧重叠。</li>
+<li><strong>固定步长追赶和堆调步（主机 API 1.71）：</strong> <code>setFixedRate(hz, { maxSteps })</code> 上限如何
+慢速帧赶上许多固定步骤 (1-5)，因此较弱的设备会降低时间而不是下降
+更落后；本质上，收集器的步调是 <code>budgets().heapTargetBytes</code> 什么时候 <code>heap_mib</code> 问
+超出设备所能提供的。</li>
 <li><strong>WebAssembly 入口模块：</strong> 游戏可以在以下环境中运行本机速度的 AOT 编译的 WebAssembly 模块
 主领域或多线程中 <code>starhermit:script</code> 工人（见
 <a href="/zh-CN/docs/native-performance.html">原生性能</a>).</li>

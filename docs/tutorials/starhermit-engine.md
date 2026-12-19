@@ -3,9 +3,9 @@
 The **StarHermit engine is the recommended way to create games for publishing on StarHermit**.
 You build the game once, and the same package is automatically playable in a browser and natively
 across all platforms supported by the engine. Native play offers additional performance and features.
-Availability depends on the engine release: 1.1.0 and later have a Windows runtime and a web runtime
-(1.0.0 was Windows-only), 1.8.1 and later also a Linux runtime for developers, and 1.26.2 and later macOS runtimes (Intel and Apple Silicon). This page describes engine **1.72.0**; the [engine API](../api/engine.md) lists every
-release.
+Each release has a web runtime and native runtimes for Windows, Linux and macOS (Intel and Apple
+Silicon), with Android as a preview. This page describes engine **1.72.0**; the
+[engine API](../api/engine.md) lists every release.
 
 The StarHermit engine runs **script games**: a whole game written in TypeScript (or JavaScript) and
 played by one prebuilt engine executable, the StarHermit runtime, without compiling any native code.
@@ -83,7 +83,7 @@ fetches and checks both. The platforms:
   macOS client installs them without trouble, but a tarball downloaded in a browser is quarantined and
   Gatekeeper blocks it (clear it with `xattr -dr com.apple.quarantine` on the unpacked folder). They have
   not yet been tested on real Apple hardware or with a GPU.
-- `android-aarch64` and `android-x86_64` (a preview from 1.42.0): `starhermit-1.72.0-android-aarch64.zip`
+- `android-aarch64` and `android-x86_64` (a preview): `starhermit-1.72.0-android-aarch64.zip`
   and `starhermit-1.72.0-android-x86_64.zip`, the runtime library `libstarhermit_runtime.so` for
   Android 9 (API 28) or later on arm64-v8a devices and x86_64 emulators, for the StarHermit Android
   client to bundle or load. It has run only on the Android emulator, never on a real device, so treat
@@ -339,7 +339,9 @@ What each part does:
 - **The scene.** `starhermit:scene` follows three.js: a camera, lights, meshes made of a geometry
   and a material, `scene.add`. Distances are meters, angles radians, and colors sRGB.
 - **The rules.** `onFixedUpdate` runs at the fixed rate `setFixedRate(60)` asks for, 60 times a
-  second whatever the frame rate, so the game plays the same on every machine. `value("right")` is
+  second whatever the frame rate, so the game plays the same on every machine. A frame catches up at
+  most five steps; `setFixedRate(60, { maxSteps: 2 })` (host API 1.71) drops time sooner on a device
+  too slow for the rate. `value("right")` is
   the action's value from 0 to 1, so a gamepad stick steers gently and a key steers fully, and
   `onAction` hears each press, here to start a round.
 - **Drawing.** `onRender` runs once per frame with `alpha`, how far the frame is between the last two
@@ -645,7 +647,7 @@ replace it. Without `--out`, `package --web` writes the two files into the game'
 `starhermit package --native star-catcher` writes the same file index into the game's folder without
 the loader, for a game that is played only in the client (with any plain page named by `launch=`).
 An index written into the game's folder lists the development files the folder holds under
-`"excluded"`, and the StarHermit client leaves them out of the upload (client 0.2.7 or later).
+`"excluded"`, and the StarHermit client leaves them out of the upload.
 
 **Upload it.** The `upload` folder is the upload, exactly as it is: the browser engine and the client
 check every file against the index, so upload its files unchanged, with the same `starhermit.txt`
@@ -695,8 +697,8 @@ hold) and your game's changed files.
 
 The release's major version is the host API's: `engine.api=1` games move freely within 1.x.x. A game
 that needs host API members added in a minor version can say so with `engine.minor=N`; an older
-runtime then refuses it with a message instead of failing later. Host API 1.40's physics, vehicles,
-sky, weather, water, surfaces, GPU particles and rendering features all need `engine.minor=40`; see
+runtime then refuses it with a message instead of failing later. A new game should declare the
+current minor (`engine.minor=71` for 1.72.0) so it gets every module and the current defaults; see
 [engine features](../engine-features.md).
 
 A release found unsafe is **revoked**: the [engine API](../api/engine.md) marks it with the
@@ -744,7 +746,10 @@ A big scene can raise its limits in `starhermit.txt`. A memory limit you leave u
 level (host API 1.62), and `engine.limits.at.<level>.<limit>=` sets one at a level and above. Natively
 on 64-bit machines the ceilings are `gpu_mib` 8,192 (held to the device's share), `mesh_mib` 6,144,
 `image_mib` 2,048, `heap_mib` 16,384, `wasm_mib` 4,096 and `instances` 1,048,576 (every InstancedMesh's
-capacity together; host API 1.61). Browsers and 32-bit machines hold them lower, saying so once.
+capacity together; host API 1.61). Browsers and 32-bit machines hold them lower, saying so once. Where a raised `heap_mib` exceeds what
+the device would give (a quarter of system memory), the collector runs sooner past
+`budgets().heapTargetBytes` (host API 1.71): not a limit, but a game holding more live data than that
+is likelier to be ended by the device, so trim caches past it.
 `engine.limits.meshes` (1,008, up to 4,096) and `engine.limits.instanced_meshes` (1,024, up to 4,096)
 still apply. Images past the level's largest side are uploaded smaller (`engine.textures.fit=false`
 turns that off). Limits raised to their ceilings are for desktops: a full mesh budget also takes

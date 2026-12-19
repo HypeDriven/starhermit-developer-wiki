@@ -4,13 +4,13 @@ lang: "es"
 title: "Características del motor"
 source_url: "/docs/engine-features.html"
 source_path: "docs/engine-features.md"
-source_hash: "f08160df4830b423fad78f04fa05c1982a1e479d35d2530bb8f0192ae4ac1ac1"
+source_hash: "e1b817d95b5d817f7ad2c4825124ec7e2e45c24284de41377e9fc27b08eef20d"
 translation: "machine"
 permalink: "/es/docs/engine-features.html"
 ---
 {% raw %}
 <h1 id="engine-features">Características del motor</h1>
-<p>Motor <strong>1.72.0</strong> (host API 1.70) proporciona simulación, renderizado, posprocesamiento, audio, interfaz de usuario,
+<p>Motor <strong>1.72.0</strong> (host API 1.71) proporciona simulación, renderizado, posprocesamiento, audio, interfaz de usuario,
 y funciones de plataforma para juegos de guiones. Esta página ofrece una descripción general de cada área y qué esperar.
 de ello. Cada módulo, miembro, opción, unidad y límite está documentado en el
 <a href="/docs/engine-api/index.html">referencia de API del motor</a> y en tus juegos <code>.starhermit/starhermit.d.ts</code>
@@ -19,9 +19,9 @@ de ello. Cada módulo, miembro, opción, unidad y límite está documentado en e
 <p>Declarar la versión actual y la API del host menor en <code>starhermit.txt</code>:</p>
 <pre><code class="language-text">engine.api=1
 engine.version=1.72.0
-engine.minor=70
+engine.minor=71
 </code></pre>
-<p>Levantamiento <code>engine.minor</code> opta por su juego en los módulos y el comportamiento del host API 1.70; prueba en el nuevo
+<p>Levantamiento <code>engine.minor</code> opta por su juego en los módulos y el comportamiento del host API 1.71; prueba en el nuevo
 tiempo de ejecución antes de publicar (ver
 <a href="/es/docs/tutorials/starhermit-engine.html#9-move-to-a-newer-engine">pasar a un motor más nuevo</a>).</p>
 <p>Algunas API siguen three.js r185 y mantienen sus nombres y comportamiento. Otros son <strong>extensiones de motor</strong>,
@@ -33,8 +33,8 @@ nativo y navegador. Cuando el dispositivo o la configuración de gráficos del r
 baja y graba una nota en <strong>Opciones → Gráficos</strong> diciendo lo que se bajó. No necesitas
 Sin embargo, detecta capacidades tú mismo. <code>renderer.capabilities</code> y propiedades como <code>ocean.tier</code>
 informar lo elegido.</li>
-<li><strong>La simulación es determinista.</strong> Física, vehículos, navegación, vóxeles destructibles, el agua.
-campo de ondas (<code>heightAt</code>, <code>sampleAt</code>, <code>buoyancy</code>), el viento <code>velocityAt</code>, superficies de procedimiento y
+<li><strong>La simulación es determinista.</strong> Física, vehículos, navegación, vóxeles destructibles, cuadrícula.
+simulación (<code>starhermit:flow</code>, sin <code>timeCapMs</code>), el campo de olas del agua (<code>heightAt</code>, <code>sampleAt</code>, <code>buoyancy</code>), el viento <code>velocityAt</code>, superficies de procedimiento y
 Las partículas de CPU dan resultados idénticos en bits de forma nativa y en los navegadores, por lo que el modo multijugador sincronizado puede confiar
 ellos. Las partículas de GPU y todo lo dibujado no son deterministas y el juego no puede leerlos.</li>
 <li><strong>El trabajo nativo se cobra antes de ejecutarse.</strong> Las llamadas a subsistemas nativos cobran
@@ -105,6 +105,23 @@ recorrido de enlace fuera de malla.</li>
 (<code>hardness</code>, <code>density</code>, <code>anchor</code>, <code>indestructible</code>), ediciones de caja/esfera/corte, explosiones que se desprenden
 islas sin soporte en desechos de cuerpo rígido y ganchos opcionales en <code>ParticleEmitter</code> y
 <code>VolumeEffects</code> para polvo explosivo, humo y fuego.</p>
+<h2 id="grid-simulation-starhermitflow">Simulación de red: <code>starhermit:flow</code></h2>
+<p>Una extensión del motor (host API 1.71) para cualquier cosa que un juego recorrería en una cuadrícula de celdas 2D.
+cada fotograma, ejecútelo de forma nativa en el grupo de trabajos en lugar de hacerlo en un script:</p>
+<ul>
+<li><strong><code>FlowGrid</code></strong> mantiene nombrado <code>f32</code> o <code>f16</code> campos (hasta 8192 celdas por lado) con escrituras, lecturas,
+pinceles, sumas, bilineales <code>sample</code>/<code>samples</code> y <code>raycast</code> contra una superficie sumada. <code>setStrata</code>
+describe el suelo como capas de material sobre un lecho de roca (erodibilidad, permeabilidad, porosidad, reposo).</li>
+<li><strong><code>FlowProgram</code></strong> muestra una lista de operaciones integradas en orden: superficial <code>water</code> (conservador de masa, con
+trazadores y salida de velocidad), <code>erode</code>, <code>thermal</code> diapositivas, <code>seep</code>, <code>diffuse</code>, <code>advect</code>, <code>source</code>
+pinceles y declarativo por celda <code>stencil</code> fórmulas con determinista <code>rand()</code>. Tranquilo 16×16
+Los mosaicos duermen con exactamente los resultados de ejecutarlos.</li>
+<li><strong><code>FlowTexture</code></strong> y <strong><code>FlowMesh</code></strong> dibujar campos sin lectura por cuadro: a <code>DataTexture</code> cuyo
+Solo se cargan los mosaicos modificados, y el terreno fragmentado o las mallas de agua con zancadas de distancia, faldas
+y una mascarilla de células secas.</li>
+</ul>
+<p>Los resultados son idénticos en bits de forma nativa y en los navegadores con cualquier número de subprocesos (los navegadores usan uno). Dejar
+<code>timeCapMs</code> fuera de los juegos sincronizados y no se ramifique <code>threads</code>.</p>
 <h2 id="sky-weather-and-volumes-starhermitsky-starhermitweather-starhermitvolume">Cielo, clima y volúmenes: <code>starhermit:sky</code>, <code>starhermit:weather</code>, <code>starhermit:volume</code></h2>
 <ul>
 <li><strong><code>SkyAtmosphere</code></strong> representa un cielo basado físicamente con sol, luna (con fase), procedimiento
@@ -207,7 +224,7 @@ polilíneas o celdas de cuadrícula ocupadas, a partir de una sección transvers
 <tr>
 <td>AA temporales, escaladores &amp; generación de cuadros</td>
 <td><code>renderer.antialias = "taa"</code>, <code>renderer.resetHistory()</code>, <code>stats().upscaler</code>, <code>stats().frameGeneration</code></td>
-<td>TAA integrado (recurre a FXAA) además de ampliación de NVIDIA DLSS/DLAA, Intel XeSS y AMD FSR 3.1 y generación de marcos de proveedores en tiempos de ejecución de escritorio compatibles</td>
+<td>TAA integrado (recurre a FXAA) además de ampliación de NVIDIA DLSS/DLAA, Intel XeSS y AMD FSR 3.1 y generación de marcos de proveedores en tiempos de ejecución de escritorio compatibles; desde Host API 1.71, estos están activados de forma predeterminada en Windows nativo a menos que el jugador elija lo contrario o el juego asigne <code>renderer.antialias</code></td>
 </tr>
 <tr>
 <td>Efectos de espacio de pantalla &amp; exposición</td>
@@ -227,7 +244,7 @@ polilíneas o celdas de cuadrícula ocupadas, a partir de una sección transvers
 <tr>
 <td>Canalizaciones asíncronas &amp; resolución dinámica</td>
 <td><code>engine.pipelines=async</code>, <code>renderer.compileAsync</code>, <code>asyncPipelines</code>, <code>setTargetFps</code>, <code>stats().auto</code></td>
-<td>Compilación de canales fuera del marco en navegadores y en Direct3D 12, administración dinámica de escala de renderizado y límites de velocidad de fotogramas por juego.</td>
+<td>Compilación de canalizaciones fuera del marco en navegadores, en Direct3D 12 y (API de host 1.71) en Vulkan, programas de materiales personalizados generados en un hilo en segundo plano, administración dinámica de escala de renderizado y límites de velocidad de fotogramas por juego.</td>
 </tr>
 </tbody>
 </table>
@@ -274,6 +291,10 @@ nivel de gráficos, se ajustan texturas de gran tamaño y <code>budgets()</code>
 <li><strong>Gráficos automáticos (API de host 1.65–1.70):</strong> Auto reacciona en segundos a fotogramas que superan con creces el presupuesto, pasos
 para escenas vinculadas a la CPU, precalienta las tuberías de los niveles vecinos y recuerda dónde se estableció por
 juego, backend, GPU y tamaño de ventana. Los navegadores superponen el dibujo de la página con el siguiente fotograma del trabajador.</li>
+<li><strong>Actualización de pasos fijos y ritmo del montón (API de host 1.71):</strong> <code>setFixedRate(hz, { maxSteps })</code> gorras como
+Con muchos pasos fijos, un cuadro lento se pone al día (1 a 5), por lo que un dispositivo débil pierde tiempo en lugar de caer.
+más atrás; De forma nativa, el coleccionista camina hacia <code>budgets().heapTargetBytes</code> cuando <code>heap_mib</code> pregunta
+por más de lo que el dispositivo daría.</li>
 <li><strong>Módulos de entrada de WebAssembly:</strong> Los juegos pueden ejecutar módulos WebAssembly compilados con AOT de velocidad nativa en el
 ámbito principal o en subprocesos múltiples <code>starhermit:script</code> trabajadores (ver
 <a href="/es/docs/native-performance.html">Rendimiento nativo</a>).</li>

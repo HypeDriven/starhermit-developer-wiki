@@ -4,7 +4,7 @@ lang: "fr"
 title: "Tutoriel : créer un jeu avec le moteur StarHermit"
 source_url: "/docs/tutorials/starhermit-engine.html"
 source_path: "docs/tutorials/starhermit-engine.md"
-source_hash: "d53868837937cc773a867b7d26f3262e35ea08963e925c99bb354a7758c2d764"
+source_hash: "6b24c4353263e5cbf1ce8c1d611c6b9c661db243a0b81c88908d2a631ae6eb8b"
 translation: "machine"
 permalink: "/fr/docs/tutorials/starhermit-engine.html"
 ---
@@ -13,9 +13,9 @@ permalink: "/fr/docs/tutorials/starhermit-engine.html"
 <p>Le <strong>Le moteur StarHermit est le moyen recommandé pour créer des jeux à publier sur StarHermit</strong>.
 Vous construisez le jeu une seule fois, et le même package est automatiquement jouable dans un navigateur et de manière native
 sur toutes les plates-formes prises en charge par le moteur. Le jeu natif offre des performances et des fonctionnalités supplémentaires.
-La disponibilité dépend de la version du moteur&#160;:&#160;1.1.0 et versions ultérieures disposent d'un runtime Windows et d'un runtime Web.
-(1.0.0 était uniquement Windows), 1.8.1 et versions ultérieures également un environnement d'exécution Linux pour les développeurs, et 1.26.2 et versions ultérieures des environnements d'exécution macOS (Intel et Apple Silicon). Cette page décrit le moteur <strong>1.72.0</strong>; le <a href="/fr/docs/api/engine.html">API du moteur</a> répertorie chaque
-libération.</p>
+Chaque version dispose d'un environnement d'exécution Web et d'environnements d'exécution natifs pour Windows, Linux et macOS (Intel et Apple
+Silicon), avec Android en avant-première. Cette page décrit le moteur <strong>1.72.0</strong>; le
+<a href="/fr/docs/api/engine.html">API du moteur</a> répertorie chaque version.</p>
 <p>Le moteur StarHermit fonctionne <strong>jeux de scénario</strong>: un jeu entier écrit en TypeScript (ou JavaScript) et
 joué par un exécutable de moteur prédéfini, le runtime StarHermit, sans compiler de code natif.
 Vous écrivez la logique du jeu en fonction des modules intégrés du moteur&#160;: une scène 3D, une entrée, un HUD, de l'audio,
@@ -79,7 +79,7 @@ Intel) et <code>starhermit-1.72.0-macos-aarch64.tar.gz</code> (macOS 11 ou versi
 Le client macOS les installe sans problème, mais une archive tar téléchargée dans un navigateur est mise en quarantaine et
 Gatekeeper le bloque (effacez-le avec <code>xattr -dr com.apple.quarantine</code> sur le dossier décompressé). Ils ont
 pas encore été testé sur du matériel Apple réel ou avec un GPU.</li>
-<li><code>android-aarch64</code> et <code>android-x86_64</code> (un aperçu de la 1.42.0)&#160;: <code>starhermit-1.72.0-android-aarch64.zip</code>
+<li><code>android-aarch64</code> et <code>android-x86_64</code> (un aperçu): <code>starhermit-1.72.0-android-aarch64.zip</code>
 et <code>starhermit-1.72.0-android-x86_64.zip</code>, la bibliothèque d'exécution <code>libstarhermit_runtime.so</code> pour
 Android 9 (API 28) ou version ultérieure sur les appareils arm64-v8a et les émulateurs x86_64, pour StarHermit Android
 client à regrouper ou à charger. Il a fonctionné uniquement sur l'émulateur Android, jamais sur un appareil réel, alors régalez-vous
@@ -298,7 +298,9 @@ function hud(): void {
 <li><strong>La scène.</strong> <code>starhermit:scene</code> suit three.js&#160;: une caméra, des lumières, des maillages constitués d'une géométrie
 et un matériau, <code>scene.add</code>. Les distances sont en mètres, les angles en radians et les couleurs sRGB.</li>
 <li><strong>Les règles.</strong> <code>onFixedUpdate</code> fonctionne au tarif fixe <code>setFixedRate(60)</code> demande, 60 fois par
-seconde quelle que soit la fréquence d'images, le jeu se déroule donc de la même manière sur chaque machine. <code>value("right")</code> est
+seconde quelle que soit la fréquence d'images, le jeu se déroule donc de la même manière sur chaque machine. Un cadre rattrape
+la plupart des cinq étapes&#160;; <code>setFixedRate(60, { maxSteps: 2 })</code> (API hôte 1.71) perd le temps plus tôt sur un appareil
+trop lent pour le tarif. <code>value("right")</code> est
 la valeur de l'action de 0 à 1, donc un manche de manette de jeu se dirige doucement et une touche se dirige complètement, et
 <code>onAction</code> entend chaque pression, ici pour commencer un tour.</li>
 <li><strong>Dessin.</strong> <code>onRender</code> s'exécute une fois par image avec <code>alpha</code>, à quelle distance se trouve le cadre entre les deux derniers
@@ -550,7 +552,7 @@ remplacez-le. Sans <code>--out</code>, <code>package --web</code> écrit les deu
 <code>starhermit package --native star-catcher</code> écrit le même index de fichier dans le dossier du jeu sans
 le chargeur, pour un jeu qui se joue uniquement dans le client (avec n'importe quelle page simple nommée par <code>launch=</code>).
 Un index écrit dans le dossier du jeu répertorie les fichiers de développement sous lesquels se trouve le dossier.
-<code>"excluded"</code>, et le client StarHermit les exclut du téléchargement (client 0.2.7 ou version ultérieure).</p>
+<code>"excluded"</code>, et le client StarHermit les laisse en dehors du téléchargement.</p>
 <p><strong>Téléchargez-le.</strong> Le <code>upload</code> le dossier est le téléchargement, exactement tel qu'il est&#160;: le moteur du navigateur et le client
 vérifiez chaque fichier par rapport à l'index, alors téléchargez ses fichiers inchangés, avec le même <code>starhermit.txt</code>
 à la fois à l'intérieur du dossier et à la racine du bundle (la plateforme publie la copie racine dans le dossier
@@ -591,8 +593,8 @@ dessus, puis réépinglez en changeant <code>engine.version</code> dans <code>st
 maintenez) et les fichiers modifiés de votre jeu.</p>
 <p>La version majeure de la version est celle de l'API hôte&#160;: <code>engine.api=1</code> les jeux se déplacent librement dans 1.x.x. Un jeu
 qui nécessite que les membres de l'API hôte soient ajoutés dans une version mineure peuvent le dire avec <code>engine.minor=N</code>; un plus âgé
-le runtime le refuse ensuite avec un message au lieu d'échouer plus tard. Physique de l'API 1.40, véhicules,
-le ciel, la météo, l'eau, les surfaces, les particules GPU et les fonctionnalités de rendu ont tous besoin <code>engine.minor=40</code>; voir
+le runtime le refuse ensuite avec un message au lieu d'échouer plus tard. Un nouveau jeu devrait déclarer le
+mineur actuel (<code>engine.minor=71</code> pour 1.72.0) afin qu'il récupère chaque module et les valeurs par défaut actuelles&#160;; voir
 <a href="/fr/docs/engine-features.html">caractéristiques du moteur</a>.</p>
 <p>Une version jugée dangereuse est <strong>révoqué</strong>: le <a href="/fr/docs/api/engine.html">API du moteur</a> le marque avec le
 raison, le client refuse de l'installer ou de le démarrer (et explique au joueur pourquoi), et l'emballage
@@ -657,7 +659,10 @@ Une grande scène peut repousser ses limites <code>starhermit.txt</code>. Une li
 niveau (API hôte 1.62), et <code>engine.limits.at.&lt;level&gt;.&lt;limit&gt;=</code> en place un à un niveau et au-dessus. Nativement
 sur les machines 64 bits, les plafonds sont <code>gpu_mib</code> 8 192 (détenus en part de l'appareil), <code>mesh_mib</code> 6,144,
 <code>image_mib</code> 2,048, <code>heap_mib</code> 16,384, <code>wasm_mib</code> 4 096 et <code>instances</code> 1 048 576 (chaque InstancedMesh
-capacité ensemble&#160;; API hôte 1.61). Les navigateurs et les machines 32 bits les maintiennent plus bas, en le disant une fois.
+capacité ensemble&#160;; API hôte 1.61). Les navigateurs et les machines 32 bits les maintiennent plus bas, en le disant une fois. Où un élevé <code>heap_mib</code> dépasse ce que
+l'appareil donnerait (un quart de la mémoire système), le collecteur s'exécute plus tôt
+<code>budgets().heapTargetBytes</code> (API hôte 1.71)&#160;: pas une limite, mais un jeu contenant plus de données en direct que cela
+est plus susceptible d'être terminé par l'appareil, alors supprimez les caches au-delà.
 <code>engine.limits.meshes</code> (1 008, jusqu'à 4 096) et <code>engine.limits.instanced_meshes</code> (1 024, jusqu'à 4 096)
 s'appliquent toujours. Les images au-delà du plus grand côté du niveau sont téléchargées plus petites (<code>engine.textures.fit=false</code>
 l'éteint). Les limites élevées jusqu'à leurs plafonds concernent les ordinateurs de bureau&#160;: un budget maillé complet prend également

@@ -45,7 +45,11 @@ patterns, not the subject of the docs.
 
 ## Structure
 
-- `README.md` — the landing page: what StarHermit is, where to start, the API-reference index table, and a link to game development resources.
+- `README.md` — the landing page: what StarHermit is, where to start, the API-reference index table, and a "Making games" section linking the best-practices and resources pages.
+- `docs/game-development-best-practices.md` — engine-independent advice for making a game (scope and
+  core loop, simulation/presentation split and fixed steps, game feel, accessibility and device
+  budgets, localization, saves, multiplayer authority and prediction, testing and shipping), linking
+  the wiki's pages where StarHermit has a tool for a practice; in the sidebar's Help group.
 - `docs/game-development-resources.md` — curated third-party game development tools, engines, and references organized by resource type (game engines, shaders and graphics, etc.), linked from the sidebar and landing page.
 - `docs/choosing-an-integration.md`, `docs/credentials.md`, `docs/troubleshooting.md`,
   `docs/session-lifecycle.md`, and `docs/availability.md` — architecture choices, credential/identifier
@@ -101,7 +105,7 @@ patterns, not the subject of the docs.
   volumes, water and underwater, surfaces and grass, CPU and GPU particles, physical/subsurface
   materials, clustered lights, shadows and hardware ray tracing, TAA/upscalers/frame generation,
   post-processing composer, async pipelines, compressed/video textures, animation, LOD budgets, audio,
-  2D canvas, game-declared Options, and allied drop-in/AI crew): the `engine.minor` opt-in, engine
+  2D canvas, game-declared Options, fixed-step catch-up and heap pacing, and allied drop-in/AI crew): the `engine.minor` opt-in, engine
   extensions versus three.js API, fallback ladders with Options → Graphics notes, determinism,
   render-target budget degradation, and up-front fuel. It names APIs and semantics only;
   `starhermit.d.ts` holds the detail. The engine session supplies the feature list; unreleased engine
@@ -109,8 +113,8 @@ patterns, not the subject of the docs.
 - `docs/native-performance.md` — native performance guidance for engine games: JavaScript on the
   engine's JIT-free interpreter versus V8, WebAssembly speed and platform ahead-of-time compilation
   (with `stats().wasm`), where heavy per-frame work belongs (`runtime()`, multi-threaded workers,
-  `starhermit:world`), GPU-bound scenes (`LodBudget`, cached cascades, `engine.pipelines=async`),
-  workers' lifetime and capabilities, and measuring (`stats()`). The engine session keeps its figures
+  `starhermit:world`, `starhermit:flow`, capped fixed-step catch-up), GPU-bound scenes (`LodBudget`, cached cascades, `engine.pipelines=async`),
+  workers' lifetime and capabilities, and measuring (`stats()`, heap target). The engine session keeps its figures
   current.
 - `docs/developer-tools.md` — standalone developer-tool downloads and guide for macOS
   (Apple Silicon and Intel), Linux and Windows: package validation, web/native packaging,

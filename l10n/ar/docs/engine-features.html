@@ -4,13 +4,13 @@ lang: "ar"
 title: "ميزات المحرك"
 source_url: "/docs/engine-features.html"
 source_path: "docs/engine-features.md"
-source_hash: "f08160df4830b423fad78f04fa05c1982a1e479d35d2530bb8f0192ae4ac1ac1"
+source_hash: "e1b817d95b5d817f7ad2c4825124ec7e2e45c24284de41377e9fc27b08eef20d"
 translation: "machine"
 permalink: "/ar/docs/engine-features.html"
 ---
 {% raw %}
 <h1 id="engine-features">ميزات المحرك</h1>
-<p>محرك <strong>1.72.0</strong> (المضيف API 1.70) يوفر المحاكاة المضمنة، والعرض، والمعالجة اللاحقة، والصوت، وواجهة المستخدم،
+<p>محرك <strong>1.72.0</strong> (المضيف API 1.71) يوفر المحاكاة المضمنة، والعرض، والمعالجة اللاحقة، والصوت، وواجهة المستخدم،
 وميزات النظام الأساسي لألعاب السيناريو. تقدم هذه الصفحة نظرة عامة على كل منطقة وما يمكن توقعه
 منه. يتم توثيق كل وحدة، وعضو، وخيار، ووحدة، وحدود في ملف
 <a href="/docs/engine-api/index.html">مرجع API للمحرك</a> وفي لعبتك <code>.starhermit/starhermit.d.ts</code>
@@ -19,9 +19,9 @@ permalink: "/ar/docs/engine-features.html"
 <p>أعلن عن الإصدار الحالي وقم باستضافة API الثانوية في <code>starhermit.txt</code>:</p>
 <pre><code class="language-text">engine.api=1
 engine.version=1.72.0
-engine.minor=70
+engine.minor=71
 </code></pre>
-<p>رفع <code>engine.minor</code> يختار لعبتك في وحدات وسلوك المضيف API 1.70؛ اختبار على الجديد
+<p>رفع <code>engine.minor</code> يختار لعبتك في وحدات وسلوك المضيف API 1.71؛ اختبار على الجديد
 وقت التشغيل قبل النشر (انظر
 <a href="/ar/docs/tutorials/starhermit-engine.html#9-move-to-a-newer-engine">الانتقال إلى محرك أحدث</a>).</p>
 <p>تتبع بعض واجهات برمجة التطبيقات three.js r185 وتحتفظ بأسمائها وسلوكها. البعض الآخر <strong>ملحقات المحرك</strong>,
@@ -33,8 +33,8 @@ engine.minor=70
 يتنحى ويسجل ملاحظة في <strong>خيارات → الرسومات</strong> قوله ما أنزل. لا تحتاج إلى ذلك
 اكتشف القدرات بنفسك <code>renderer.capabilities</code> وخصائص مثل <code>ocean.tier</code>
 تقرير ما تم اختياره.</li>
-<li><strong>المحاكاة حتمية.</strong> الفيزياء، المركبات، الملاحة، وحدات فوكسل القابلة للتدمير، المياه
-مجال الموجة (<code>heightAt</code>, <code>sampleAt</code>, <code>buoyancy</code>)، الريح <code>velocityAt</code>، الأسطح الإجرائية، و
+<li><strong>المحاكاة حتمية.</strong> الفيزياء، المركبات، الملاحة، وحدات فوكسل القابلة للتدمير، الشبكة
+محاكاة (<code>starhermit:flow</code>، بدون <code>timeCapMs</code>)، مجال موجة الماء (<code>heightAt</code>, <code>sampleAt</code>, <code>buoyancy</code>)، الريح <code>velocityAt</code>، الأسطح الإجرائية، و
 تعطي جزيئات وحدة المعالجة المركزية نتائج متطابقة للبت محليًا وفي المتصفحات، لذلك يمكن الاعتماد عليها في لعبة Lockstep Multiplayer
 لهم. جزيئات GPU وكل شيء مرسوم ليس حتميًا ولا يمكن قراءته من خلال اللعب.</li>
 <li><strong>يتم فرض رسوم على العمل الأصلي قبل تشغيله.</strong> المكالمات إلى الأنظمة الفرعية الأصلية تهمة
@@ -105,6 +105,23 @@ onRender((alpha) =&gt; world.sync(alpha));
 (<code>hardness</code>, <code>density</code>, <code>anchor</code>, <code>indestructible</code>)، تعديلات الصندوق/الكرة/القطع، الانفجارات المنفصلة
 جزر غير مدعومة في حطام الجسم الصلب، وخطافات اختيارية في <code>ParticleEmitter</code> و
 <code>VolumeEffects</code> للغبار المتفجر والدخان والنار.</p>
+<h2 id="grid-simulation-starhermitflow">محاكاة الشبكة: <code>starhermit:flow</code></h2>
+<p>امتداد المحرك (واجهة برمجة التطبيقات المضيفة 1.71) لأي شيء قد تتكرر اللعبة عبر شبكة ثنائية الأبعاد من الخلايا
+يتم تشغيل كل إطار محليًا في مجمع المهام بدلاً من تشغيله في البرنامج النصي:</p>
+<ul>
+<li><strong><code>FlowGrid</code></strong> يحمل اسمه <code>f32</code> أو <code>f16</code> الحقول (ما يصل إلى 8192 خلية في الجانب) مع الكتابة والقراءة
+فرش، مبالغ، خطين <code>sample</code>/<code>samples</code> و <code>raycast</code> مقابل سطح مجمع. <code>setStrata</code>
+يصف الأرض بأنها طبقات مادية فوق الصخر (قابلية التآكل، النفاذية، المسامية، الراحة).</li>
+<li><strong><code>FlowProgram</code></strong> خطوات قائمة العمليات المضمنة بالترتيب: ضحلة <code>water</code> (حفظ الكتلة، مع
+التتبعات وسرعة الإخراج) <code>erode</code>, <code>thermal</code> شرائح, <code>seep</code>, <code>diffuse</code>, <code>advect</code>, <code>source</code>
+فرش، وتصريحي لكل خلية <code>stencil</code> الصيغ مع الحتمية <code>rand()</code>. هادئ 16×16
+ينام البلاط مع نتائج تشغيله بالضبط.</li>
+<li><strong><code>FlowTexture</code></strong> و <strong><code>FlowMesh</code></strong> رسم الحقول بدون إعادة القراءة لكل إطار: أ <code>DataTexture</code> الذي
+يتم تحميل البلاط المتغير وحده، والتضاريس المقسمة أو شبكات المياه بخطوات بعيدة، والتنانير
+وقناع الخلايا الجافة.</li>
+</ul>
+<p>تكون النتائج متطابقة محليًا وفي المتصفحات عند أي عدد من مؤشرات الترابط (تستخدم المتصفحات واحدًا). يترك
+<code>timeCapMs</code> من الألعاب المقفلة، ولا تتفرع <code>threads</code>.</p>
 <h2 id="sky-weather-and-volumes-starhermitsky-starhermitweather-starhermitvolume">السماء والطقس والأحجام: <code>starhermit:sky</code>, <code>starhermit:weather</code>, <code>starhermit:volume</code></h2>
 <ul>
 <li><strong><code>SkyAtmosphere</code></strong> يجعل السماء مادية مع الشمس والقمر (مع الطور)، إجرائية
@@ -207,7 +224,7 @@ onRender((alpha) =&gt; world.sync(alpha));
 <tr>
 <td>AA المؤقتة، upscalers &amp; الجنرال الإطار</td>
 <td><code>renderer.antialias = "taa"</code>, <code>renderer.resetHistory()</code>, <code>stats().upscaler</code>, <code>stats().frameGeneration</code></td>
-<td>TAA مدمج (يعود إلى FXAA) بالإضافة إلى ترقية NVIDIA DLSS/DLAA وIntel XeSS وAMD FSR 3.1 وإنشاء إطار البائع في أوقات تشغيل سطح المكتب المدعومة</td>
+<td>TAA مدمج (يعود إلى FXAA) بالإضافة إلى ترقية NVIDIA DLSS/DLAA وIntel XeSS وAMD FSR 3.1 وإنشاء إطار البائع في أوقات تشغيل سطح المكتب المدعومة؛ من المضيف API 1.71، يتم تشغيلها افتراضيًا في النوافذ الأصلية ما لم يختار اللاعب خلاف ذلك أو يتم تعيينه من قبل اللعبة <code>renderer.antialias</code></td>
 </tr>
 <tr>
 <td>تأثيرات مساحة الشاشة &amp; التعرض</td>
@@ -227,7 +244,7 @@ onRender((alpha) =&gt; world.sync(alpha));
 <tr>
 <td>خطوط الأنابيب غير المتزامنة &amp; القرار الديناميكي</td>
 <td><code>engine.pipelines=async</code>, <code>renderer.compileAsync</code>, <code>asyncPipelines</code>, <code>setTargetFps</code>, <code>stats().auto</code></td>
-<td>تجميع خطوط الأنابيب خارج الإطار في المتصفحات وعلى Direct3D 12، وإدارة مقياس العرض الديناميكي، والحد الأقصى لمعدل الإطارات لكل لعبة</td>
+<td>تجميع خطوط الأنابيب خارج الإطار في المتصفحات، على Direct3D 12 و(host API 1.71) على Vulkan، وبرامج المواد المخصصة التي تم إنشاؤها على سلسلة خلفية، وإدارة مقياس العرض الديناميكي، والحد الأقصى لمعدل الإطارات لكل لعبة</td>
 </tr>
 </tbody>
 </table>
@@ -274,6 +291,10 @@ onRender((alpha) =&gt; world.sync(alpha));
 <li><strong>الرسومات التلقائية (واجهة برمجة تطبيقات المضيف 1.65–1.70):</strong> يتفاعل تلقائيًا في غضون ثوانٍ مع الإطارات والخطوات التي تتجاوز الميزانية بكثير
 للمشاهد المرتبطة بوحدة المعالجة المركزية، يقوم بتدفئة خطوط أنابيب المستويات المجاورة مسبقًا ويتذكر مكان استقرارها
 اللعبة والواجهة الخلفية ووحدة معالجة الرسومات وحجم النافذة. تتداخل المتصفحات مع رسم الصفحة مع الإطار التالي للعامل.</li>
+<li><strong>اللحاق بالخطوات الثابتة وسرعة الكومة (واجهة برمجة تطبيقات المضيف 1.71):</strong> <code>setFixedRate(hz, { maxSteps })</code> قبعات كيف
+العديد من الخطوات الثابتة يلحق بها الإطار البطيء (1-5)، لذلك يسقط الجهاز الضعيف الوقت بدلاً من السقوط
+أبعد من ذلك؛ محليًا، يسير الجامع إلى <code>budgets().heapTargetBytes</code> متى <code>heap_mib</code> يسأل
+لأكثر مما سيعطيه الجهاز.</li>
 <li><strong>وحدات إدخال WebAssembly:</strong> يمكن للألعاب تشغيل وحدات WebAssembly المترجمة بالسرعة الأصلية في
 المجال الرئيسي أو في متعددة الخيوط <code>starhermit:script</code> العمال (انظر
 <a href="/ar/docs/native-performance.html">الأداء الأصلي</a>).</li>

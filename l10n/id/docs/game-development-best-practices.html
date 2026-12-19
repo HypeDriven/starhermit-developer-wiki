@@ -1,0 +1,109 @@
+---
+layout: "wiki"
+lang: "id"
+title: "Praktik terbaik untuk membuat game"
+source_url: "/docs/game-development-best-practices.html"
+source_path: "docs/game-development-best-practices.md"
+source_hash: "c63a56b9b31b168f703d91fe7def8519e76b4874d190bf0a9322f682f8727d32"
+translation: "machine"
+permalink: "/id/docs/game-development-best-practices.html"
+---
+{% raw %}
+<h1 id="best-practices-for-making-a-game">Praktik terbaik untuk membuat game</h1>
+<p>Saran yang berlaku untuk game apa pun, apa pun mesin atau platform yang digunakannya. Dimana StarHermit mempunyai alat atau
+halaman untuk latihan, itu terhubung; praktik ini berlaku tanpanya.</p>
+<h2 id="scope-and-plan">Ruang lingkup dan rencana</h2>
+<ul>
+<li><strong>Mulailah lebih kecil dari yang Anda kira.</strong> Selesaikan game yang dapat Anda buat dalam beberapa minggu sebelum memulainya
+itu memakan waktu satu tahun. Sebuah permainan kecil yang sudah selesai mengajarkan lebih dari sekedar permainan besar yang belum selesai.</li>
+<li><strong>Temukan loop inti terlebih dahulu.</strong> Tuliskan tindakan 30 detik yang diulangi pemain (bidik, tembak,
+mengumpulkan; tempat, tunggu, panen). Hanya prototipe itu, dengan bentuk placeholder, hingga menyenangkan.
+Konten, menu, dan seni muncul setelahnya.</li>
+<li><strong>Buat potongan vertikal sebelum menskalakan konten.</strong> Satu level atau cocok dengan seni kualitas akhir,
+audio, UI, dan nuansa menunjukkan berapa biaya yang sebenarnya diperlukan untuk membuat level penuh.</li>
+<li><strong>Simpanlah daftar potongan.</strong> Putuskan apa yang akan Anda jatuhkan ketika waktu hampir habis sebelum Anda kekurangan waktu.</li>
+</ul>
+<h2 id="structure-the-code">Susun kodenya</h2>
+<ul>
+<li><strong>Pisahkan simulasi dari presentasi.</strong> Status pembaruan aturan permainan; rendering, audio dan pembacaan UI
+itu. Pemisahan itu memungkinkan penyimpanan file, pemutaran ulang, multipemain, pengujian, dan server tanpa kepala.</li>
+<li><strong>Langkah simulasi pada tingkat yang tetap</strong> (misalnya 60 Hz) dan menggambar sesuai kecepatan tampilan,
+interpolasi antara dua langkah terakhir. Batasi langkah-langkah mengejar ketinggalan sehingga perangkat yang lambat malah mengurangi waktu
+spiral. Itu <a href="/id/docs/tutorials/starhermit-engine.html#4-write-the-first-version">tutorial mesin</a>
+menunjukkan polanya.</li>
+<li><strong>Jaga agar simulasi tetap deterministik</strong> jika Anda ingin multipemain atau pemutaran ulang secara berurutan: satu unggulan acak
+generator, tidak ada waktu jam dinding atau urutan iterasi peta yang tidak berurutan dalam aturan, dan tidak ada pembacaan kembali
+dari GPU.</li>
+<li><strong>Memetakan masukan ke tindakan, bukan ke kunci.</strong> Aturan bertanya "adalah <code>jump</code> ditekan", jadi keyboard, gamepad, dan
+sentuh semua pekerjaan dan pemain dapat melakukan rebind. Melihat <a href="/id/docs/tutorials/game-controls.html">kontrol permainan</a>.</li>
+<li><strong>Gunakan data untuk konten.</strong> Level, item, nomor penyetelan, dan string termasuk dalam file data, bukan kode,
+sehingga desainer dapat mengubahnya tanpa membangun kembali dan penerjemah dapat menjangkau setiap string.</li>
+<li><strong>Profil sebelum mengoptimalkan.</strong> Ukur waktu frame pada perangkat target terlemah Anda, temukan hot spot,
+lalu perbaiki. Batch atau contohkan mesh berulang, kumpulkan objek berumur pendek, dan pindahkan per-entitas massal
+atau pekerjaan per sel di luar skrip (<a href="/id/docs/native-performance.html">kinerja asli</a>).</li>
+</ul>
+<h2 id="feel-and-readability">Rasakan dan keterbacaan</h2>
+<ul>
+<li><strong>Tanggapi setiap masukan dalam bingkai</strong>, dengan suara, animasi, atau isyarat visual, bahkan saat
+tindakan ditolak.</li>
+<li><strong>Lagu "nuansa permainan" dengan sengaja:</strong> kurva akselerasi, buffering input, waktu coyote, hit-stop,
+goyangan layar dan pelonggaran kamera sering kali menjadi pembeda antara kaku dan memuaskan.</li>
+<li><strong>Mengajar dengan bermain, bukan teks.</strong> Perkenalkan mekanik satu per satu di tempat yang aman sebelum mengujinya
+di bawah tekanan.</li>
+<li><strong>Sekilas membuat status dapat dibaca:</strong> kesehatan, tujuan dan ancaman harus jelas dari bentuk,
+warna dan gerak, bukan warna saja.</li>
+</ul>
+<h2 id="players-on-every-device">Pemain di setiap perangkat</h2>
+<ul>
+<li><strong>Tawarkan opsi aksesibilitas lebih awal</strong>, jika murah untuk ditambahkan: kontrol yang dapat di-rebindable, subtitle
+dengan opsi ukuran dan latar belakang, palet yang aman untuk buta warna, pengurangan goyangan dan kedipan layar,
+alternatif tahan-untuk-beralih, dan kecepatan atau kesulitan permainan yang dapat disesuaikan.</li>
+<li><strong>Menyediakan pengaturan Grafik, Audio, Kontrol dan Bahasa</strong>, dengan default Otomatis yang sesuai dengan
+perangkat. Melihat <a href="/id/docs/tutorials/graphics-options.html">pilihan grafis</a>, <a href="/id/docs/tutorials/audio-options.html">pilihan audio</a>
+Dan <a href="/id/docs/tutorials/game-localization.html">lokalisasi</a>.</li>
+<li><strong>Rencanakan pelokalan dari awal:</strong> tidak ada teks yang dimasukkan ke dalam gambar, ruang untuk string yang lebih panjang,
+tata letak kanan ke kiri, dan setiap string dalam tabel terjemahan.</li>
+<li><strong>Desain untuk interupsi:</strong> jeda saat kehilangan fokus, simpan sesering mungkin, dan lanjutkan dengan bersih setelah panggilan telepon
+atau tutup yang tertutup.</li>
+<li><strong>Tetapkan anggaran per target</strong> (waktu bingkai, memori, ukuran unduhan) dan uji pada perangkat terlemah Anda
+dukungan, bukan hanya mesin pengembangan Anda.</li>
+</ul>
+<h2 id="saves-and-data">Menyimpan dan data</h2>
+<ul>
+<li><strong>Versi format penyimpanan Anda</strong> dan memindahkan simpanan lama ke depan; memvalidasi penyimpanan sebelum Anda mengadopsinya.</li>
+<li><strong>Simpan di pos pemeriksaan dan saat keluar</strong>, dan jangan pernah menimpa simpanan baru dengan simpanan lama. Melihat
+<a href="/id/docs/tutorials/cloud-save-sync.html">penyimpanan cloud yang aman</a>.</li>
+<li><strong>Jangan pernah mempercayai klien</strong> untuk segala hal yang penting bagi pemain lain: skor, mata uang, peringkat
+dan hasil pertandingan harus diputuskan atau diperiksa oleh server.</li>
+</ul>
+<h2 id="multiplayer">Multipemain</h2>
+<ul>
+<li><strong>Pilih model otoritas terlebih dahulu:</strong> otoritatif server untuk permainan kompetitif, otoritatif host
+atau sejajar untuk koperasi dan kelompok kecil. Ini membentuk setiap sistem setelahnya
+(<a href="/id/docs/choosing-an-integration.html">memilih integrasi</a>).</li>
+<li><strong>Kirim masukan atau status ringkas, bukan semuanya.</strong> Prediksi pemain lokal, interpolasi jarak jauh
+yang satu, dan merekonsiliasi pembaruan server (<a href="/id/docs/tutorials/kart-racer.html#client-side-prediction">prediksi sisi klien</a>).</li>
+<li><strong>Uji di bawah jaringan yang buruk</strong> — latensi, jitter, kehilangan paket, dan pemutusan sambungan — dari yang pertama
+membangun jaringan, dan menangani orang yang keluar dan menyambung kembali (<a href="/id/docs/session-lifecycle.html">sesi dan pemulihan</a>).</li>
+</ul>
+<h2 id="test-ship-and-keep-going">Uji, kirim, dan lanjutkan</h2>
+<ul>
+<li><strong>Mainkan tes lebih awal dan sering</strong> dengan orang-orang yang belum pernah melihat permainannya. Perhatikan dalam diam, catat di mana mereka
+terjebak, dan perbaiki permainan sebelum teks tutorial.</li>
+<li><strong>Otomatiskan apa yang Anda bisa:</strong> pengujian unit untuk aturan, menjalankan simulasi tanpa kepala, dan membangunnya
+mengemas dan memeriksa permainan pada setiap perubahan (<a href="/id/docs/tutorials/ci-cd-build-upload.html">Pembuatan CI/CD</a>).</li>
+<li><strong>Kumpulkan laporan kerusakan dan bug dari pemain</strong> dengan konteks yang cukup untuk mereproduksinya
+(<a href="/id/docs/api/reports.html">laporan</a>).</li>
+<li><strong>Gunakan kontrol versi sejak hari pertama</strong>, dengan aset biner besar di LFS atau di luar repositori.</li>
+<li><strong>Kirim, lalu ulangi.</strong> Rilis versi kecil dan stabil, lalu tingkatkan versi tersebut melalui pembaruan rutin
+berdasarkan apa yang sebenarnya dilakukan pemain. Simpan log perubahan yang bisa dibaca pemain.</li>
+<li><strong>Hormati lisensi.</strong> Lacak lisensi setiap aset, font, perpustakaan, dan suara yang Anda gunakan, dan beri kredit
+mereka sesuai dengan yang disyaratkan oleh lisensi mereka.</li>
+</ul>
+<h2 id="see-also">Lihat juga</h2>
+<ul>
+<li><a href="/id/docs/game-development-resources.html">Sumber daya pengembangan game</a> — alat dan referensi pihak ketiga.</li>
+<li><a href="/id/docs/engine-features.html">Fitur mesin</a> — apa yang disediakan mesin StarHermit untuk setiap area.</li>
+</ul>
+
+{% endraw %}

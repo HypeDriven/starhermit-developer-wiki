@@ -4,13 +4,13 @@ lang: "fr"
 title: "Caractéristiques du moteur"
 source_url: "/docs/engine-features.html"
 source_path: "docs/engine-features.md"
-source_hash: "f08160df4830b423fad78f04fa05c1982a1e479d35d2530bb8f0192ae4ac1ac1"
+source_hash: "e1b817d95b5d817f7ad2c4825124ec7e2e45c24284de41377e9fc27b08eef20d"
 translation: "machine"
 permalink: "/fr/docs/engine-features.html"
 ---
 {% raw %}
 <h1 id="engine-features">Caractéristiques du moteur</h1>
-<p>Moteur <strong>1.72.0</strong> (API hôte 1.70) fournit une simulation, un rendu, un post-traitement, un audio, une interface utilisateur,
+<p>Moteur <strong>1.72.0</strong> (API hôte 1.71) fournit une simulation, un rendu, un post-traitement, un audio, une interface utilisateur,
 et fonctionnalités de plate-forme pour les jeux de script. Cette page donne un aperçu de chaque domaine et à quoi s'attendre
 de là. Chaque module, membre, option, unité et limite est documenté dans le
 <a href="/docs/engine-api/index.html">référence de l'API du moteur</a> et dans ton jeu <code>.starhermit/starhermit.d.ts</code>
@@ -19,9 +19,9 @@ de là. Chaque module, membre, option, unité et limite est documenté dans le
 <p>Déclarez la version actuelle et l'API hôte mineures dans <code>starhermit.txt</code>:</p>
 <pre><code class="language-text">engine.api=1
 engine.version=1.72.0
-engine.minor=70
+engine.minor=71
 </code></pre>
-<p>Élevage <code>engine.minor</code> opte pour votre jeu dans les modules et le comportement de l'API hôte 1.70&#160;; tester sur le nouveau
+<p>Élevage <code>engine.minor</code> active votre jeu dans les modules et le comportement de l'API hôte 1.71&#160;; tester sur le nouveau
 runtime avant la publication (voir
 <a href="/fr/docs/tutorials/starhermit-engine.html#9-move-to-a-newer-engine">passer à un moteur plus récent</a>).</p>
 <p>Certaines API suivent three.js r185 et conservent ses noms et son comportement. D'autres sont <strong>extensions de moteur</strong>,
@@ -33,8 +33,8 @@ natif et navigateur. Lorsque l'appareil ou les paramètres graphiques du lecteur
 descend et enregistre une note dans <strong>Options → Graphiques</strong> dire ce qui a été abaissé. Vous n'avez pas besoin de
 cependant, détectez les capacités vous-même <code>renderer.capabilities</code> et des propriétés telles que <code>ocean.tier</code>
 rapporter ce qui a été choisi.</li>
-<li><strong>La simulation est déterministe.</strong> Physique, véhicules, navigation, voxels destructibles, eau
-champ de vagues (<code>heightAt</code>, <code>sampleAt</code>, <code>buoyancy</code>), le vent <code>velocityAt</code>, surfaces procédurales, et
+<li><strong>La simulation est déterministe.</strong> Physique, véhicules, navigation, voxels destructibles, grille
+simulation (<code>starhermit:flow</code>, sans <code>timeCapMs</code>), le champ de vagues de l'eau (<code>heightAt</code>, <code>sampleAt</code>, <code>buoyancy</code>), le vent <code>velocityAt</code>, surfaces procédurales, et
 Les particules de processeur donnent des résultats identiques en bits de manière native et dans les navigateurs, le mode multijoueur verrouillé peut donc s'appuyer sur
 eux. Les particules GPU et tout ce qui est dessiné ne sont pas déterministes et ne peuvent pas être lus par le gameplay.</li>
 <li><strong>Le travail natif est facturé avant son exécution.</strong> Les appels vers les sous-systèmes natifs sont facturés
@@ -105,6 +105,23 @@ traversée de liens hors maillage.</li>
 (<code>hardness</code>, <code>density</code>, <code>anchor</code>, <code>indestructible</code>), les modifications boîte/sphère/coupe, les explosions qui se détachent
 îlots non pris en charge dans les débris à corps rigide et crochets facultatifs dans <code>ParticleEmitter</code> et
 <code>VolumeEffects</code> pour la poussière d'explosion, la fumée et le feu.</p>
+<h2 id="grid-simulation-starhermitflow">Simulation de grille&#160;: <code>starhermit:flow</code></h2>
+<p>Une extension de moteur (API hôte 1.71) pour tout ce qu'un jeu bouclerait autrement sur une grille de cellules 2D
+chaque image, exécutée de manière native sur le pool de tâches plutôt que dans un script&#160;:</p>
+<ul>
+<li><strong><code>FlowGrid</code></strong> détient nommé <code>f32</code> ou <code>f16</code> champs (jusqu'à 8&#160;192 cellules par côté) avec écritures, lectures,
+pinceaux, sommes, bilinéaires <code>sample</code>/<code>samples</code> et <code>raycast</code> contre une surface sommée. <code>setStrata</code>
+décrit le sol comme des couches de matériaux recouvrant le substrat rocheux (érodibilité, perméabilité, porosité, repos).</li>
+<li><strong><code>FlowProgram</code></strong> étape une liste d'opérations intégrées dans l'ordre&#160;: superficiel <code>water</code> (à conservation de masse, avec
+traceurs et sortie de vitesse), <code>erode</code>, <code>thermal</code> des diapositives, <code>seep</code>, <code>diffuse</code>, <code>advect</code>, <code>source</code>
+pinceaux et déclaratif par cellule <code>stencil</code> formules avec déterministe <code>rand()</code>. Calme 16 × 16
+les tuiles dorment avec exactement les résultats de leur exécution.</li>
+<li><strong><code>FlowTexture</code></strong> et <strong><code>FlowMesh</code></strong> dessiner des champs sans relecture par image&#160;:&#160;a <code>DataTexture</code> dont
+les tuiles modifiées seules sont téléchargées, et le terrain fragmenté ou les mailles d'eau avec des foulées de distance, des jupes
+et un masque à cellules sèches.</li>
+</ul>
+<p>Les résultats sont identiques en bits, nativement et dans les navigateurs, quel que soit le nombre de threads (les navigateurs en utilisent un). Partir
+<code>timeCapMs</code> hors des jeux verrouillés, et ne branchez pas sur <code>threads</code>.</p>
 <h2 id="sky-weather-and-volumes-starhermitsky-starhermitweather-starhermitvolume">Ciel, météo et volumes&#160;: <code>starhermit:sky</code>, <code>starhermit:weather</code>, <code>starhermit:volume</code></h2>
 <ul>
 <li><strong><code>SkyAtmosphere</code></strong> restitue un ciel physique avec le soleil, la lune (avec phase), procédural
@@ -207,7 +224,7 @@ des polylignes ou des cellules de grille occupées, à partir d'une section tran
 <tr>
 <td>AA temporel, upscalers &amp; génération de trame</td>
 <td><code>renderer.antialias = "taa"</code>, <code>renderer.resetHistory()</code>, <code>stats().upscaler</code>, <code>stats().frameGeneration</code></td>
-<td>TAA intégré (revient à FXAA) plus mise à niveau NVIDIA DLSS/DLAA, Intel XeSS et AMD FSR 3.1 et génération de trames de fournisseur sur les environnements d'exécution de bureau pris en charge</td>
+<td>TAA intégré (revient à FXAA) plus mise à l'échelle NVIDIA DLSS/DLAA, Intel XeSS et AMD FSR 3.1 et génération de trames de fournisseur sur les environnements d'exécution de bureau pris en charge&#160;; à partir de l'API hôte 1.71, ceux-ci sont activés par défaut dans les fenêtres natives, sauf si le joueur en décide autrement ou si le jeu l'affecte <code>renderer.antialias</code></td>
 </tr>
 <tr>
 <td>Effets d'espace d'écran &amp; exposition</td>
@@ -227,7 +244,7 @@ des polylignes ou des cellules de grille occupées, à partir d'une section tran
 <tr>
 <td>Pipelines asynchrones &amp; résolution dynamique</td>
 <td><code>engine.pipelines=async</code>, <code>renderer.compileAsync</code>, <code>asyncPipelines</code>, <code>setTargetFps</code>, <code>stats().auto</code></td>
-<td>Compilation de pipelines hors cadre dans les navigateurs et sur Direct3D 12, gestion dynamique de l'échelle de rendu et limites de fréquence d'images par jeu</td>
+<td>Compilation de pipelines hors cadre dans les navigateurs, sur Direct3D 12 et (API hôte 1.71) sur Vulkan, programmes de matériaux personnalisés générés sur un thread d'arrière-plan, gestion dynamique de l'échelle de rendu et limites de fréquence d'images par jeu</td>
 </tr>
 </tbody>
 </table>
@@ -274,6 +291,10 @@ niveau graphisme, les textures surdimensionnées sont ajustées, et <code>budget
 <li><strong>Graphiques automatiques (API hôte 1.65-1.70)&#160;:</strong> Réagit automatiquement en quelques secondes aux images dépassant largement le budget, les étapes
 pour les scènes liées au processeur, préchauffe les pipelines des niveaux voisins et se souvient de l'endroit où il s'est installé par
 jeu, backend, GPU et taille de la fenêtre. Les navigateurs chevauchent le dessin de la page avec le cadre suivant du travailleur.</li>
+<li><strong>Rattrapage par étapes fixes et stimulation du tas (API hôte 1.71)&#160;:</strong> <code>setFixedRate(hz, { maxSteps })</code> casquettes comment
+de nombreuses étapes fixes qu'une image lente rattrape (1 à 5), donc un appareil faible perd du temps au lieu de tomber
+plus loin derrière ; nativement, le collectionneur se dirige vers <code>budgets().heapTargetBytes</code> quand <code>heap_mib</code> demande
+pour plus que ce que l'appareil donnerait.</li>
 <li><strong>Modules d'entrée WebAssembly&#160;:</strong> Les jeux peuvent exécuter des modules WebAssembly compilés par AOT à vitesse native dans le
 domaine principal ou en multithread <code>starhermit:script</code> travailleurs (voir
 <a href="/fr/docs/native-performance.html">Performances natives</a>).</li>
