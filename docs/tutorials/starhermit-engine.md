@@ -164,6 +164,10 @@ cd star-catcher
 npx --package typescript tsc -p .
 ```
 
+If it reports `TS2499` errors inside `.starhermit/starhermit.d.ts`, the fault is in that release's
+declarations, not in your game: add `"skipLibCheck": true` to `compilerOptions` in `tsconfig.json`. Your own
+files are still checked.
+
 Development files stay out of the package: dot-names (such as `.starhermit/` and `.git/`),
 `node_modules/`, `tsconfig.json`, `jsconfig.json`, `package.json`, npm, yarn and pnpm lock files,
 source maps (`*.js.map`, `*.ts.map` and the like) and `Thumbs.db`/`desktop.ini`. Everything else in
