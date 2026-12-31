@@ -4,7 +4,7 @@ lang: "pt"
 title: "Desempenho nativo para jogos de script"
 source_url: "/docs/native-performance.html"
 source_path: "docs/native-performance.md"
-source_hash: "8d8f0d93e0aa5fed875140881416dcbe3ef8add347c7d9ff72459c8f098d2f37"
+source_hash: "91810ca76c1bf3cbe8beb5b5d1897640f42a10857790fc78aae0d3567dc2b3c0"
 translation: "machine"
 permalink: "/pt/docs/native-performance.html"
 ---
@@ -25,7 +25,7 @@ velocidade, WebAssembly, cenas vinculadas à GPU, trabalhadores e medição.</p>
 <tbody>
 <tr>
 <td>JavaScript do jogo</td>
-<td>O navegador V8, velocidade máxima</td>
+<td>O motor próprio do navegador, velocidade total</td>
 <td>O próprio intérprete do mecanismo, sem JIT (por design, por segurança)</td>
 </tr>
 <tr>
@@ -34,8 +34,13 @@ velocidade, WebAssembly, cenas vinculadas à GPU, trabalhadores e medição.</p>
 <td>Código nativo compilado pela plataforma (<a href="#compiled-webassembly">detalhes</a>); caso contrário, o intérprete do motor</td>
 </tr>
 <tr>
+<td><code>starhermit:script</code> JavaScript dos trabalhadores, <code>sandbox()</code> e <code>authority()</code></td>
+<td>O próprio mecanismo do navegador do host API 1.72; o interpretador do motor para jogos mais antigos</td>
+<td>O intérprete do motor</td>
+</tr>
+<tr>
 <td>WebAssembly em <code>starhermit:script</code> trabalhadores</td>
-<td>O intérprete do mecanismo, para resultados exatos em bits</td>
+<td>O WebAssembly do navegador do host API 1.72, com resultados do motor e limite de memória; o interpretador do motor para jogos mais antigos</td>
 <td>Código nativo compilado pela plataforma, como no domínio principal</td>
 </tr>
 </tbody>
@@ -54,16 +59,19 @@ apenas construção do motor.</li>
 uma construção em sandbox e assina o resultado. O tempo de execução nativo faz o download, verifica a assinatura,
 armazena-o em cache e executa-o como código nativo. Você não precisa mudar o jogo; basta publicá-lo.</p>
 <ul>
-<li><strong>Onde:</strong> Windows x86-64, Linux x86-64 e Intel macOS, em CPUs x86-64-v2 ou mais recentes (SSE4.2 e
-POPCNT). Apple Silicon Macs e CPUs mais antigas ainda interpretam, assim como módulos que usam SIMD.</li>
+<li><strong>Onde:</strong> Windows x86-64, Linux x86-64, macOS (Intel e Apple Silicon) e Android (arm64 e
+x86-64), módulos SIMD incluídos. CPUs x86-64 precisam de x86-64-v2 ou mais recente (SSE4.2 e POPCNT). CPUs mais antigas,
+ARM Android de 32 bits e clientes distribuídos por meio do Google Play interpretam.</li>
 <li><strong>Quando:</strong> uma instância criada antes do download do código compilado continua sendo interpretada. Mais tarde
 as instâncias são executadas compiladas, incluindo a próxima inicialização, que as carrega do cache do disco.</li>
 <li><strong>Mesmos resultados:</strong> o código compilado corresponde ao interpretador bit por bit, incluindo combustível e armadilhas.</li>
 <li><strong>Verifique e desative:</strong> <code>stats().wasm</code> informa se cada módulo instanciado está em execução
 <code>"native"</code> ou <code>"interpreted"</code>. Com <code>--dev</code>, o log também mostra o porquê. <code>STARHERMIT_WASM_AOT=0</code> voltas
 compilação desligada.</li>
-<li><strong>Os navegadores permanecem inalterados:</strong> o domínio principal usa o WebAssembly do navegador e os trabalhadores usam o
-intérprete do motor.</li>
+<li><strong>Somente WebAssembly:</strong> a plataforma não compila JavaScript ou TypeScript de jogos. Nativamente é sempre
+é executado no intérprete.</li>
+<li><strong>Núcleos do motor:</strong> um módulo nomeado com <code>engine.kernels</code> (<code>volume</code>, <code>water</code> e outros, host API 1.72) é
+compilado no próprio tempo de execução nativo, portanto, não precisa de download e é executado em qualquer lugar.</li>
 </ul>
 <h2 id="heavy-per-frame-work">Trabalho pesado por quadro</h2>
 <p>Simulação, geração de malha, localização de caminhos e construção de entidades são os pontos críticos usuais.</p>
@@ -72,8 +80,8 @@ intérprete do motor.</li>
 <code>starhermit:script</code> trabalhador. Depois que o jogo é publicado ele roda nativamente próximo à velocidade V8
 enquanto o JavaScript simples permanece cerca de 15–25× mais lento.</li>
 <li><strong>Escolha um caminho com <code>runtime()</code></strong> de <code>starhermit:engine</code>. <code>"web"</code> significa V8, então JavaScript é
-tudo bem aí. <code>"native"</code> significa que você deve preferir o caminho WASM. Os trabalhadores sempre seguem o caminho nativo
-e não consigo importar <code>starhermit:engine</code>.</li>
+tudo bem aí. <code>"native"</code> significa que você deve preferir o caminho WASM. Os trabalhadores não podem importar
+<code>starhermit:engine</code>, então passe a resposta em uma mensagem.</li>
 <li><strong>Mantenha JavaScript simples para lógica de jogo, UI e orquestração.</strong> Espalhe trabalhos pesados raros
 quadros.</li>
 <li><strong>Não compile JavaScript ou TypeScript para WebAssembly para obter velocidade.</strong> O resultado ainda precisa de um
@@ -82,7 +90,13 @@ Modelo de objeto JavaScript, portanto não ganha nada.</li>
 <p>Para muitas entidades semelhantes, <a href="/pt/docs/tutorials/starhermit-engine.html#6-many-things-at-once-starhermitworld"><code>starhermit:world</code> grãos</a>
 execute nativamente também. Para trabalhar em uma grade 2D de células (água, erosão, calor, fumaça, poluição),
 <code>starhermit:flow</code> programas são executados nativamente em threads com resultados idênticos em bits (consulte
-<a href="/pt/docs/engine-features.html#grid-simulation-starhermitflow">Recursos do motor</a>).</p>
+<a href="/pt/docs/engine-features.html#grid-simulation-starhermitflow">Recursos do motor</a>). Para seus próprios loops de mapa de blocos digitados
+matrizes, <code>grid.kernel</code> em <code>starhermit:world</code> (host API 1.72) compila uma função de uma célula e seu
+vizinhos: em mapas de 2048 × 2048, os benchmarks do mecanismo rodaram 22–27× mais rápido do que no intérprete, cerca de
+1,4–2,2× tempo do V8.</p>
+<p>Antes de escrever um sistema em script, verifique se a API do host 1.72 já o executa nativamente: animação esquelética
+(<code>starhermit:animation</code>), personagens (<code>stepMovers</code>), árvores de comportamento, percepção, tráfego, multidões e fluxo
+campos, projéteis e dispersão (<code>starhermit:procgen</code>). Ver <a href="/pt/docs/engine-features.html">Recursos do motor</a>.</p>
 <p>Se a própria simulação de passo fixo for mais lenta que sua taxa em um dispositivo fraco, limite a recuperação com
 <code>setFixedRate(hz, { maxSteps })</code> (host API 1.71), portanto, um quadro lento reduz o tempo em vez de atingir
 cinco passos lentos.</p>
@@ -91,6 +105,9 @@ cinco passos lentos.</p>
 <ul>
 <li>Usar <code>InstancedMesh.setLevels([...])</code> (ou <code>generateLods</code>) com níveis low-poly e distância de visão,
 três <code>LOD</code>e uma cena em toda a cena <code>renderer.lodBudget</code> (<code>LodBudget</code>).</li>
+<li>A partir da API do host 1.72, a seleção de oclusão está ativada por padrão. Usar <code>BatchedMesh</code> ou <code>renderer.batchObjects</code> para muitos
+objetos em poucas malhas, <code>buildClusterGeometry</code> para modelos densos, <code>buildProxy</code> para grupos distantes, e
+<code>engine.textures.stream=true</code> quando as texturas superam o orçamento.</li>
 <li>Vez <code>castShadow</code> para suportes pequenos ou distantes e marque a geometria estática com <code>movable = false</code>
 e <code>shadow.cascades.cached</code> quando apropriado.</li>
 <li>Limite as cascatas de sombras com <code>shadow.cascades = { count, maxDistance }</code>, uma extensão do motor.</li>
@@ -115,6 +132,9 @@ com <code>reportProgress</code>.</li>
 <code>framesOver50Ms</code>), script versus tempo de GPU (<code>stats().gpu</code>, com <code>approximate</code> onde carimbos de data e hora de hardware
 estão indisponíveis), back-end, estado de upscaler/geração de quadros e atividade de resolução dinâmica automática
 (<code>stats().auto</code>).</li>
+<li><code>starhermit &lt;game&gt; --trace</code> registra threads, passagens de GPU, carregamento e script como uma linha do tempo que
+<a href="https://ui.perfetto.dev">ui.perfetto.dev</a> abre. <code>--trace-on-hitch 50</code> mantém apenas os segundos ao redor
+quadros de 50 ms ou mais, e <code>--dev --inspect</code> permite que o Chrome DevTools obtenha perfis de CPU.</li>
 <li>Nativamente, mantenha os dados do script ativo (<code>stats().heapBytes</code>) sob <code>stats().heapTargetBytes</code> onde está
 está definido (host API 1.71); além dele, o coletor funciona com mais frequência e é mais provável que o dispositivo acabe
 o jogo.</li>

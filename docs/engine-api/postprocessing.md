@@ -7,11 +7,30 @@ english_only: true
 
 # `starhermit:postprocessing`
 
-Engine **1.72.0** (host API 1.71), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.73.0** (host API 1.72), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:postprocessing";
 ```
+
+three.js r185's examples/jsm/postprocessing (since API\_MINOR 42, `POST_PASSES_MINOR`; for a game declaring an older `engine.minor` the import throws a TypeError as the module evaluates): `EffectComposer`, `RenderPass`, `ShaderPass` and `OutputPass`, with ready-made passes and shaders ported from three.js (MIT). The engine draws the scene itself every frame, so a composer describes the window frame's passes rather than drawing them: from when it is made (the latest made wins) until `dispose()`, each frame runs its enabled ShaderPasses in order, each over the image the one before gave (three.js's `tDiffuse`). Those before an enabled `OutputPass` run on the scene's linear light (after `renderer.post`, any temporal resolve and the screen-space lighting, at the drawing buffer's size, before `renderer.bloom`, the grade and the output's tone mapping); those after it on the output's display color (after FXAA or SMAA, before sharpening and grain). Without an OutputPass every pass is before the output (the engine always tone maps and encodes, unlike a three.js chain without one). Passes bring the post buffers along: where half floats do not render, those before the output are left out with a note in Options (those after it run); past the effect budget all passes go, last of all effects, with a note. Render-target passes (`renderer.render` into a target) never run them. A composer with any enabled pass (a RenderPass and an OutputPass alone included) draws the frame as three.js's chain does: in linear light (as an assigned `renderer.antialias`), its Color background cleared into it, fog and blending mixed there, all tone mapped and encoded by the output, where the canvas look leaves the background as given.
+
+A pass's `fragmentShader` is WGSL in the custom materials' sandbox (see `ShaderMaterial`) declaring `fn pixel(p: Pixel) -> vec4f`, as `renderer.post`'s program (see `PostShader`):
+
+```text
+struct Pixel { uv: vec2f, coord: vec4f }  uv 0..1 from the TOP left
+                                          (three.js's vUv is
+                                          vec2f(uv.x, 1.0 - uv.y))
+fn scene_color(uv: vec2f) -> vec4f   the pass before's image
+                                     (tDiffuse): linear light, or
+                                     display color after the output
+fn scene_depth(uv), fn world_position(uv, depth), fn
+camera_position(), fn scene_velocity(uv), fn srgb_to_linear and fn
+linear_to_srgb as there; fn screen_size() -> vec2f the pass's
+image's size in pixels.
+```
+
+Uniforms: numbers and booleans (f32 0 or 1), Vector2, Vector3, Color, Vector4, Quaternion, Matrix4 and vec4/matrix arrays, each in whole vec4 slots, at most 48 floats a pass (a RangeError as the frame syncs); the `textureID` uniform (default "tDiffuse") is the input and other texture uniforms are a TypeError. At most 8 enabled ShaderPasses (RangeError). A program the engine refuses is logged once and its pass left out. three.js's other passes (UnrealBloomPass, SMAAPass, …) are `renderer`'s settings here (`bloom`, `antialias`, …).
 
 ### PassUniform
 

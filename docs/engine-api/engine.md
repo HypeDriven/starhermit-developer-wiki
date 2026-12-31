@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:engine`
 
-Engine **1.72.0** (host API 1.71), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.73.0** (host API 1.72), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:engine";
@@ -2293,6 +2293,98 @@ export const INSTANCE_READMIT_IN_SCENE_MINOR: number;
 
 70: room freed in the instance budget goes to held-back InstancedMeshes in the scene; one out of it (dropped and not collected yet, or removed) waits until it is added again. Older games readmit in node order.
 
+## Host API 1.72's minors (since API\_MINOR 72)
+
+### LARGE\_WORLD\_MINOR
+
+*const*
+
+```ts
+export const LARGE_WORLD_MINOR: number;
+```
+
+72: worlds are large. Every Object3D's position keeps its 64 bits on the way to the renderer, and every view (the window's, render targets', shadow maps') draws relative to an origin near its camera, so a scene 10,000 km from the world's origin draws as it does there: no jitter, no need to recentre the world. Raycasters give 64-bit points; a skeleton bound far out, and a world-space ParticleEmitter's colliders, keep their places; cascaded shadows' texels stay where they are in the world. An InstancedMesh's matrices are still 32-bit (three.js's Float32Array): keep them near the mesh and place the mesh. Physics keeps to a million units of its origin. Custom materials: see "Large worlds" under ShaderMaterial. Older games' positions are 32-bit floats.
+
+### WORLD\_ORIGIN\_MINOR
+
+*const*
+
+```ts
+export const WORLD_ORIGIN_MINOR: number;
+```
+
+72: the world's origin moves: `shiftWorldOrigin(offset)`, `worldOrigin`, `toAbsolute`/`fromAbsolute`, `setAutoOrigin`, `Object3D.worldOriginFixed` and the scene's "originshift" event (`starhermit:scene`, "Moving the world's origin").
+
+### SHADOW\_FADE\_MINOR
+
+*const*
+
+```ts
+export const SHADOW_FADE_MINOR: number;
+```
+
+72: a directional light's `shadow.cascades.fade` (three.js CSM's): each cascade blends into the next where they meet, and the shadow fades out about `maxDistance`. See `LightShadow.cascades`.
+
+### HEIGHT\_FOG\_MINOR
+
+*const*
+
+```ts
+export const HEIGHT_FOG_MINOR: number;
+```
+
+72: `HeightFog` (`starhermit:scene`): exponential height fog of one or two layers with a start, a cutoff, a most it covers and directional inscattering toward the sun (or a `SkyAtmosphere`'s colours), in every built-in material, blended surface, sprite and particle, and given to fog hooks.
+
+### VOLUMETRIC\_FOG\_MINOR
+
+*const*
+
+```ts
+export const VOLUMETRIC_FOG_MINOR: number;
+```
+
+72: `HeightFog.volumetric` and `LocalFogVolume` (`starhermit:scene`): the height fog near the camera in a froxel volume lit by the primary light through a shadow map of its own, by point and spot lights and by the fog's colour, with local fog volumes in it, laid over the opaque scene and the sky.
+
+### FAR\_SHADOW\_MINOR
+
+*const*
+
+```ts
+export const FAR_SHADOW_MINOR: number;
+```
+
+72: a directional light's `shadow.cascades.far` (\{ count, distance \}): more shadow maps past `maxDistance`, drawn only from objects whose `castFarShadow` is true.
+
+### SHADOW\_ARRAY\_MINOR
+
+*const*
+
+```ts
+export const SHADOW_ARRAY_MINOR: number;
+```
+
+72: a pass's shadow maps lie in one depth texture array on WebGPU, WebGL 2 and OpenGL ES, which leaves three of a fragment stage's sixteen textures free. Shadows look the same.
+
+### LIGHT\_CONTROLS\_MINOR
+
+*const*
+
+```ts
+export const LIGHT_CONTROLS_MINOR: number;
+```
+
+72: per-light controls in `starhermit:scene`: point and spot lights' `maxDrawDistance`, `fadeRange`, `inverseExposureBlend` and `power`, `Light.setTemperature`, `LightUnits` and `renderer.lightCutoff`; past 64 clustered lights those that light the view most win.
+
+### RAY\_TRACED\_VISIBILITY\_MINOR
+
+*const*
+
+```ts
+export const RAY_TRACED_VISIBILITY_MINOR: number;
+```
+
+72: the ray-traced graphics level keeps meshes' traced shapes by last use within its memory (the least recently traced make room, idle ones are freed), and a caster a frame cannot trace casts through the shadow maps rather than not at all. Only frames on that level change.
+
 ## Host API 1.71's minors (since API\_MINOR 71)
 
 ### FLOW\_MINOR
@@ -2364,6 +2456,1018 @@ export const HEAP_TARGET_MINOR: number;
 ```
 
 71: natively, the script collector keeps to the heap the device would give the game when its `heap_mib` asks for more (a quarter of system memory): collections come sooner as the live data nears it. Not a limit; what scripts compute and their fuel are the same. `budgets().heapTargetBytes` and `stats().heapTargetBytes` report it (null without one). Older games' collections pace by the limit alone.
+
+## Host API 1.72's minors (since API\_MINOR 72)
+
+### GRID\_KERNELS\_MINOR
+
+*const*
+
+```ts
+export const GRID_KERNELS_MINOR: number;
+```
+
+Since API\_MINOR 72 (undefined before): `starhermit:world`'s `grid`, grid kernels: functions of one cell of a width × height grid whose layers are the game's own typed arrays, reading neighbours with an explicit edge mode (`c.at(dx, dy)`), run natively with the same results as script. Older games' `starhermit:world` has no `grid`.
+
+### WORKER\_BROWSER\_MINOR
+
+*const*
+
+```ts
+export const WORKER_BROWSER_MINOR: number;
+```
+
+72: in browsers a `starhermit:script` worker (not an authority) runs on the browser's own JavaScript engine, in a nested worker locked down as the game's realm is: at the browser engine's speed, with no fuel and no heap limit of its own. Natively, and where a browser makes no nested workers, nothing changes. Older games' workers keep the interpreter.
+
+### SERVER\_BROWSER\_MINOR
+
+*const*
+
+```ts
+export const SERVER_BROWSER_MINOR: number;
+```
+
+72: in browsers a server script (`sandbox()` and authorities) runs on the browser's own JavaScript engine in the game's worker, each invocation in a global object of its own with the platform's rules and fuel of its own, counted by charges the runtime adds (never more than the interpreter's count on the same path). Running out fails as before. Natively nothing changes. Older games' server scripts keep the interpreter.
+
+### WEB\_WASM\_MEMORY\_MINOR
+
+*const*
+
+```ts
+export const WEB_WASM_MEMORY_MINOR: number;
+```
+
+72: browsers hold a WebAssembly game's memory (its `.wasm` entry's) to `engine.limits.wasm_mib` as natively: `memory.grow` past it gives -1, a memory that starts past it is a RangeError as the module is instantiated, and more than one memory, or a shared one, fails to compile. Older games' memory in browsers grows as far as the browser lets it.
+
+### NURSERY\_MINOR
+
+*const*
+
+```ts
+export const NURSERY_MINOR: number;
+```
+
+72: the script collector has a generational nursery. In a heap holding more than about 16 MiB of live data, a minor collection after each 4 MiB allocated frees the young objects nothing reaches, so the whole heap is traced less often. What scripts compute and their fuel are the same; young dead objects go sooner (`stats().heapBytes` falls sooner, host objects dropped young are released sooner), old ones possibly later. The game's workers have it too. Older games collect as before.
+
+### VALIDITY\_CELLS\_MINOR
+
+*const*
+
+```ts
+export const VALIDITY_CELLS_MINOR: number;
+```
+
+72: the script's prototype-chain caches hold at per-prototype validity cells: a change to one prototype empties only the caches of chains through it, and freezing, `preventExtensions`, a getter or read-only property or `setPrototypeOf` on an object no cached chain passes through empties none. What scripts compute and their fuel are the same; more assignments add in line, so `stats().heapBytes`, collections and where a heap limit stops the game move. The game's workers have them too. Older games' caches hold as before.
+
+### ENGINE\_KERNELS\_MINOR
+
+*const*
+
+```ts
+export const ENGINE_KERNELS_MINOR: number;
+```
+
+72: the manifest names the engine kernels a game uses (`engine.kernels=volume@2,water@1`: a kernel and its version) instead of shipping their `.wasm`, and `engineKernel(name)` gives the engine's build of one. Natively the engine's own code runs it, Google Play builds included; in browsers it is the runtime release's file. A version the engine does not have, or newer than the game's `engine.minor`, is refused by check, publish and the runtime. Older games' key is unknown and they have no `engineKernel`.
+
+### EngineKernelName
+
+*type*
+
+```ts
+export type EngineKernelName = "volume" | "water" | "trees" | "crops" | "weather" | "procgen";
+```
+
+The engine kernels a game may name in `engine.kernels`: the crates `starhermit-<kernel>-kernel`.
+
+### engineKernel
+
+*function*
+
+```ts
+export function engineKernel(name: EngineKernelName): WebAssembly.Module;
+```
+
+Since API\_MINOR 72 (undefined before): the engine's build of the version of kernel `name` the manifest's `engine.kernels` names, as a module compiled as `new WebAssembly.Module(bytes)` compiles a game's own copy, with the same exports and imports: `new WebAssembly.Instance(engineKernel("volume"), {}).exports` is what a copy of that build shipped with the game gives, and computes the same. Each call compiles a module (keep the one returned). Throws a TypeError for a kernel `engine.kernels` does not name, and an Error where the runtime could not load it (a page that could not fetch the release's file).
+
+### ANIMATION\_MINOR
+
+*const*
+
+```ts
+export const ANIMATION_MINOR: number;
+```
+
+72: the `starhermit:animation` module, native skeletal animation: Animators play packed AnimationClips on skinned meshes, natively, on the job pool and within a time budget (`stats().animation`). Older games' imports throw a TypeError.
+
+### ROOT\_MOTION\_MINOR
+
+*const*
+
+```ts
+export const ROOT_MOTION_MINOR: number;
+```
+
+Host API 1.72: `starhermit:animation`'s root motion (an Animator's `rootMotion`, `takeRootMotion`, `applyRootMotion`), warp windows and targets, distance matching, `MotionSource` and `playTogether`; and `PlayerController.addMotion`. Older games' PlayerController is as it was.
+
+### ANIMATOR\_GRAPH\_MINOR
+
+*const*
+
+```ts
+export const ANIMATOR_GRAPH_MINOR: number;
+```
+
+Host API 1.72: `starhermit:animation`'s `AnimatorGraph`, host API 1.42's graph definitions and `.anim` text played natively on an Animator (`useGraph`), with pose trees, nested machines, conduits, aliases, slots, links, sync groups, choosers and enter, exit and update events.
+
+### RIG\_MINOR
+
+*const*
+
+```ts
+export const RIG_MINOR: number;
+```
+
+Host API 1.72: `starhermit:animation`'s `Rig`, IK solvers (two-bone, limb, CCD, FABRIK, pole, aim, spline, body mover, full body) and constraints (parent, position, rotation, scale, limit, set) with virtual bones, run natively over an Animator's pose (`useRig`, `AnimatorSkeleton.useRig`); `bakeRig` and `fitRig`.
+
+### MONTAGES\_MINOR
+
+*const*
+
+```ts
+export const MONTAGES_MINOR: number;
+```
+
+Host API 1.72: `starhermit:animation`'s `Montage` (sections and links, tracks for slots, clips end to end, a child of a parent, a time-stretch curve) played by an Animator's `playMontage` (slot groups interrupt; `setSlotPose` for timelines), and notifies on clips and montages (points and states with begin, tick and end; chance, weight, cooldown and size filters; read from glTF animation extras) with `onNotify`, `notifySound` and `notifyParticles`; `AnimatorClip.join`.
+
+### MODEL\_LEASES\_MINOR
+
+*const*
+
+```ts
+export const MODEL_LEASES_MINOR: number;
+```
+
+72: `starhermit:scene`'s `assets.acquire` (an `AssetLease`: counted, cancellable, highest priority first), `assets.configure` and `assets.stats`, and `GLTFLoader.setResidency("gpu")`. Older games' `assets` and GLTFLoader have none of these members.
+
+### GLTF\_THREE\_MINOR
+
+*const*
+
+```ts
+export const GLTF_THREE_MINOR: number;
+```
+
+72: GLTFLoader builds what three.js r185's builds of the rest of a file: extras as `userData`, unknown extensions as `userData.gltfExtensions`, the result's `asset`, `cameras` and `userData`, camera nodes, points and lines (an index and UVs only where the file has them; Draco-compressed points still fail the load), `EXT_mesh_gpu_instancing` as InstancedMeshes, meshopt-compressed buffers (a fallback buffer is never fetched), and `parse` and `parseAsync`. A file's extras and unknown extensions past 16 MiB are left out (`gltf.ignored` says so) and the model loads. Points draw an index's vertices. Older games' loaders build the trees they built.
+
+### MESH\_BUILD\_MINOR
+
+*const*
+
+```ts
+export const MESH_BUILD_MINOR: number;
+```
+
+72: meshes built as a game is packaged (`engine.meshes.build`: welded, given levels of detail with measured errors and a collision shape, quantized and meshopt-compressed), which GLTFLoader loads in the source's place with the levels as LODs (`loader.lods`; a node's `MSFT_lod` too), and `generateLods` and `SimplifyModifier` keeping several groups, morph targets and skins, with each level's own measure, `maxInfluences`, `removeBones`, `priority` and `minLod`. Older games' loaders, levels and errors are as they were.
+
+### CROWDS\_MINOR
+
+*const*
+
+```ts
+export const CROWDS_MINOR: number;
+```
+
+72: `InstancedSkinnedMesh.setLevels` (each level its own geometry, skinned over the crowd's one baked table, or drawn unskinned as an impostor, or nothing) and `playAt` (clips on the game's clock with a start, rate, looping and crossfade, no script work a frame while an instance keeps its clip). Older games' crowds have neither.
+
+### TERRAIN\_MINOR
+
+*const*
+
+```ts
+export const TERRAIN_MINOR: number;
+```
+
+72: the `starhermit:terrain` module: a FlowGrid's heights drawn on the GPU as patches whose triangles morph from one level of detail to the next, chosen by how far they stray from the ground on screen, with full-resolution normals at every distance. Older games' imports throw a TypeError.
+
+### VIRTUAL\_TEXTURE\_MINOR
+
+*const*
+
+```ts
+export const VIRTUAL_TEXTURE_MINOR: number;
+```
+
+72: the `starhermit:virtualtexture` module: the ground around the camera (a Terrain's layers, and the roads, decals and meshes marked `object.virtualTexture`) drawn once into pages of a texture that the terrain and other materials read. Older games' imports throw a TypeError and their objects have no `virtualTexture`.
+
+### SHADOW\_ONLY\_MINOR
+
+*const*
+
+```ts
+export const SHADOW_ONLY_MINOR: number;
+```
+
+72: a Mesh whose material writes neither colour nor depth (`colorWrite: false, depthWrite: false`) is left out of the camera's passes and still casts its shadow (a simple stand-in casting for a detailed mesh that does not). Older games draw it in the view too, to the same picture. InstancedMeshes, sprites and points are unchanged.
+
+### LOD\_FADE\_MINOR
+
+*const*
+
+```ts
+export const LOD_FADE_MINOR: number;
+```
+
+72: levels of detail may cross-fade: a `LOD`'s `transition` and `InstancedMesh.setLevels`' `fade` draw both levels through a band around each level's distance with complementary screen-door dithers (together one level's pixels), the shadow from one of them; `fadeOut` dithers the last drawn level out. Older games' levels change at once, as levels without them still do.
+
+### OCCLUSION\_MINOR
+
+*const*
+
+```ts
+export const OCCLUSION_MINOR: number;
+```
+
+72: the camera's view is occlusion culled on the CPU (`renderer.occlusionCulling`, on by default): objects and instance chunks wholly behind the largest occluders in view (a geometry's `occluder`) are left out of it and still cast their shadows, with the same picture on every backend; `object.occlusionTest` and `renderer.isOccluded(object)` answer from it, `stats().occluded` counts it. Older games draw everything in view.
+
+### BATCHED\_MESH\_MINOR
+
+*const*
+
+```ts
+export const BATCHED_MESH_MINOR: number;
+```
+
+72: `starhermit:scene` has three.js r185's `BatchedMesh` (geometries in one mesh, each instance drawing one, culled and sorted natively), `renderer.batchObjects`, `instantiateRepeats` and `patternMatrices`. Older games have none of them.
+
+### CLUSTER\_LOD\_MINOR
+
+*const*
+
+```ts
+export const CLUSTER_LOD_MINOR: number;
+```
+
+72: `starhermit:scene` has cluster levels of detail: `buildClusterGeometry`, meshes drawing each view's crack-free cut of such a geometry, `renderer.clusterLod`, `renderer.debugView` and `engine.stats()`'s cluster counts. Older games have none of them.
+
+### RETAINED\_SCENE\_MINOR
+
+*const*
+
+```ts
+export const RETAINED_SCENE_MINOR: number;
+```
+
+72: `starhermit:scene` has three.js r185's `BundleGroup`, a Group whose `static` and `needsUpdate` hint that its children rarely change, drawn as a Group. Older games have no such name.
+
+### PHYSICS\_MATERIALS\_MINOR
+
+*const*
+
+```ts
+export const PHYSICS_MATERIALS_MINOR: number;
+```
+
+72: `starhermit:physics` has PhysicalMaterial, on colliders and by mesh triangle or heightfield cell, collision profiles, and settings that change on live bodies and colliders. Older games' worlds step as before.
+
+### PHYSICS\_CONTACTS\_MINOR
+
+*const*
+
+```ts
+export const PHYSICS_CONTACTS_MINOR: number;
+```
+
+72: physics hits say where, which triangle and which material; `castRayAll`, `castShapeAll`, `castRays`, `world.contacts`, `world.sleepEvents` and `sweepNextKinematicPose`; touches last while both bodies sleep. Older games' hits and events are as before.
+
+### CHARACTER\_MOVER\_MINOR
+
+*const*
+
+```ts
+export const CHARACTER_MOVER_MINOR: number;
+```
+
+72: `starhermit:controls`' `CharacterMover`, `MoverSettings`, `stepMovers`, `approachVelocity` and `slideVector`, its camera rigs' `up`, and `starhermit:physics`' `Collider.walkableSlope`. Older games have none of the names.
+
+### HEIGHTFIELD\_TILES\_MINOR
+
+*const*
+
+```ts
+export const HEIGHTFIELD_TILES_MINOR: number;
+```
+
+72: ground collision: `world.createHeightfieldTiles` (a FlowGrid's heights, holes and layers as colliders that follow its changes), physics heightfields with `holes`, 16-bit heights, `simpleStride` and `thickness`, FlowMesh's `holes`, and `starhermit:vehicle` heightfields with `materials`, `cellMaterials` and `holes`. Older games' ignore the options.
+
+### PHYSICS\_JOINTS\_MINOR
+
+*const*
+
+```ts
+export const PHYSICS_JOINTS_MINOR: number;
+```
+
+72: joints: six-DOF joints (each axis free, locked or limited, soft limits, restitution, a swing cone), `joint.setDrive` on hinges, sliders, balls, cone twists and six-DOF joints, live `setLimits`, `setSpring`, `setBreak` and named joint profiles, hinges that count turns, plasticity, projection, mass scales, `solverIterations` per body, `WorldOptions.substeps` and `PhysicsHandle`. Older games' joints step as before.
+
+### RAGDOLL\_MINOR
+
+*const*
+
+```ts
+export const RAGDOLL_MINOR: number;
+```
+
+72: ragdolls: `starhermit:physics`' `PhysicsAsset` (bodies per bone and limited joints as JSON, fitted to a skinned mesh by `PhysicsAsset.fromSkeleton` or read from a glTF node's extras) and `Ragdoll` (its bodies bound to a SkinnedMesh's bones: kinematic hitboxes or simulated, per bone). Older games have neither.
+
+### RICH\_TEXT\_MINOR
+
+*const*
+
+```ts
+export const RICH_TEXT_MINOR: number;
+```
+
+72: rich text: `ui.richText` (markup with styles, inline images and decorators laid out as one paragraph of styled runs), `ui.text.parse`, `draw.richText`, and the text styles `lineHeight`, `align: "justify"`, `wrap` and `decoration`. Older games have none of them.
+
+### FILE\_FORMATS\_MINOR
+
+*const*
+
+```ts
+export const FILE_FORMATS_MINOR: number;
+```
+
+72: three.js r185's model loaders and exporters in `starhermit:scene`: `OBJLoader`, `STLLoader` and `PLYLoader` (parsed natively, as three's read the files), `GLTFExporter` (`.glb` or self-contained glTF), `OBJExporter`, `STLExporter`, `PLYExporter`, `EXRExporter` and `KTX2Exporter`. Older games have none of them.
+
+### TIME\_SCALE\_MINOR
+
+*const*
+
+```ts
+export const TIME_SCALE_MINOR: number;
+```
+
+72: the game's own time scale (`setTimeScale`, `timeScale`, `hitStop`, `createTimeDomain`, `frame()`'s `unscaledDelta`, `unscaledTime` and `timeScale`), timers' `remaining`, `elapsed`, `period` and per-timer pause, and tweens' and ParticleEmitters' `unscaled` and emitters' `timeScale`. Older games' clock is as before.
+
+### CAMERA\_SHAKE\_MINOR
+
+*const*
+
+```ts
+export const CAMERA_SHAKE_MINOR: number;
+```
+
+72: `starhermit:controls`' camera shakes and layers (`defineShake`, `CameraDirector.shake`, `ShakeSource`, the director's `push`, `addModifier` and `weights`, `createRig`). Older games' directors move as before.
+
+### PHYSICS\_GAMEPLAY\_MINOR
+
+*const*
+
+```ts
+export const PHYSICS_GAMEPLAY_MINOR: number;
+```
+
+72: gameplay physics: `starhermit:physics`' `ProjectilePool` (shots swept natively many at a time, with bounces, homing, lifetimes, hits and InstancedMesh tracers), `GameplayVolume` (enter, exit, occupants, gravity and fluid friction by priority), `world.killY` and `world.fellOut`, and `CharacterController.move`'s `dropThrough`. Older games have none of them.
+
+### FRACTURE\_MINOR
+
+*const*
+
+```ts
+export const FRACTURE_MINOR: number;
+```
+
+72: the `starhermit:fracture` module: meshes cut into closed pieces with interior faces, volumes, hulls, contacts and clusters, as a `GeometryCollectionAsset`. Older games' imports throw a TypeError.
+
+### PROXY\_MINOR
+
+*const*
+
+```ts
+export const PROXY_MINOR: number;
+```
+
+72: the `starhermit:proxy` module: `buildProxy` merges many placed meshes in world space, simplifies them across their parts and bakes their materials into one atlas, off the game's thread, as an ordinary Mesh with a MeshStandardMaterial. Older games' imports throw a TypeError.
+
+### MESH\_OPS\_MINOR
+
+*const*
+
+```ts
+export const MESH_OPS_MINOR: number;
+```
+
+72: the `starhermit:mesh-ops` module: `MeshBvh`, `boolean`, `planeCut`, `mirror`, `offset`, `remesh`, `fillHoles`, `weld`, `removeHidden`, `splitParts`, `bevelEdges`, `voxelMesh`, `meshToLevelSet`, their `...Async` twins and `LiveBoolean`; three.js's `mergeVertices` in `starhermit:scene`. Older games' imports throw a TypeError and their scene has no `mergeVertices`.
+
+### DESTRUCTION\_MINOR
+
+*const*
+
+```ts
+export const DESTRUCTION_MINOR: number;
+```
+
+72: the `starhermit:destruction` module: `GeometryCollection`s of fractured assets that break by strain and impacts in a `starhermit:physics` world, with events, effects and deltas for replicas; and `VoxelWorld`'s "break" event. Older games' imports throw a TypeError.
+
+### POLYGON\_MINOR
+
+*const*
+
+```ts
+export const POLYGON_MINOR: number;
+```
+
+72: the `starhermit:polygon` module: 2D polygons with holes (union, difference, intersection, xor, offset, cut, path clipping, clean-up, signed distance, triangles, samples), curve helpers and density regions; `FlowGrid.paint` paints a region into a field. Older games' imports throw a TypeError and their FlowGrid has no `paint`.
+
+### LANE\_GRAPH\_MINOR
+
+*const*
+
+```ts
+export const LANE_GRAPH_MINOR: number;
+```
+
+72: the minor from which starhermit:lanes (a LaneGraph of streets and paths) and starhermit:vehicle's RouteAutopilot are there.
+
+### TRAFFIC\_MINOR
+
+*const*
+
+```ts
+export const TRAFFIC_MINOR: number;
+```
+
+72: the minor from which starhermit:lanes has `Traffic` (cars, signals, parking and walkers on a LaneGraph's lanes).
+
+### NAV\_GRID\_MINOR
+
+*const*
+
+```ts
+export const NAV_GRID_MINOR: number;
+```
+
+72: `starhermit:nav`'s `NavGrid` up to 8,192 cells a side and 33,554,432 cells, with options (`sectors`, `diagonal`, `sectorMemory`), cost classes (`defineClass`), queued paths (`requestPath`, `update`) and tiled flow fields (`flowField`). Older games' grids keep their bounds and members.
+
+### PERCEPTION\_MINOR
+
+*const*
+
+```ts
+export const PERCEPTION_MINOR: number;
+```
+
+The API minor since which starhermit:perception is there: agents that see, hear, are hurt and told of each other and remember it. Older games' imports throw a TypeError.
+
+### RIBBONS\_MINOR
+
+*const*
+
+```ts
+export const RIBBONS_MINOR: number;
+```
+
+72: ribbons, trails and beams: `starhermit:particles`' `Trail` (a strip behind any Object3D); a `ParticleEmitter`'s `ribbon` (`starhermit:scene`: particles joined by spawn turns or a grid's lines); a `GPUParticleEmitter`'s `ribbon` (with twist, `uv2`, `maxSegments` and lengths from its head), its `trail` (a strip behind each particle from a history of its places) and its `beam` along a Bezier curve between moving ends with a width along it and jitter; and its beams, ribbons and trails drawn on its CPU fallback. Older games have no `Trail`, `ribbon` or `trail` (an unknown option), and their beams are as before.
+
+### NAV\_TILES\_MINOR
+
+*const*
+
+```ts
+export const NAV_TILES_MINOR: number;
+```
+
+72: `starhermit:nav`'s `TiledNavMesh`, a navigation mesh in square tiles built, baked, added and removed while the game runs, with routes over tiles not loaded (`findRoute`), queued paths (`requestPath`, `update`) and crowds that walk it. Older games' module has no such name.
+
+### CROWD\_AVOIDANCE\_MINOR
+
+*const*
+
+```ts
+export const CROWD_AVOIDANCE_MINOR: number;
+```
+
+72: `starhermit:nav`'s `Crowd` takes options (up to 4,096 agents, adaptive avoidance with quality, priorities and groups, corridors shortened, far agents steered less often), has obstacles, tracked bodies and state read into one array or a `starhermit:world` table; and the module has `LocalAvoidance` and `neighbours`. Older games' crowds are as they were.
+
+### NAV\_DYNAMIC\_MINOR
+
+*const*
+
+```ts
+export const NAV_DYNAMIC_MINOR: number;
+```
+
+72: a `starhermit:nav` `TiledNavMesh` builds tiles of its own from sources registered once (`addSource`), with modifiers and obstacles that may follow objects (`addModifier`, `addObstacle`), near invokers (`addInvoker`), a budget of work an update on the engine's threads (`update({ work })`, `lockBuilds`, `flush`, `onTile`), in "static", "modifiers" or "dynamic" mode; and a `Crowd` reads its filter before each update. Older games' crowds keep the filter they were made with.
+
+### ENVIRONMENT\_QUERY\_MINOR
+
+*const*
+
+```ts
+export const ENVIRONMENT_QUERY_MINOR: number;
+```
+
+72: `starhermit:nav`'s `EnvironmentQuery`: places or the game's objects generated about contexts (the querier, an enemy), filtered and scored by distance, facing, tags, the mesh, overlaps, traces and path costs, cheap tests first, run at once or within `updateQueries`' budget a frame; `createQueryHelper` draws the scored points. Older games' module has none of these names.
+
+### AUDIO\_ATTENUATION\_MINOR
+
+*const*
+
+```ts
+export const AUDIO_ATTENUATION_MINOR: number;
+```
+
+72: `starhermit:audio`'s `SoundAttenuation` (falloff curves, sphere, capsule, box and cone shapes, air absorption, Doppler, stereo spread and a near-field blend) for `play`'s and `SoundBank`'s `attenuation`, `Sound.setAttenuation` and `setVelocity`, and `listenerFocus`. Older games' sounds are as before.
+
+### AUDIO\_VOICES\_MINOR
+
+*const*
+
+```ts
+export const AUDIO_VOICES_MINOR: number;
+```
+
+72: audible voice management. The mixer hears the loudest sounds within the player's sound limit and keeps the rest virtual (a loop comes back in phase); `SoundConcurrency`, `play`'s `concurrency`, `virtualize` and `cutoff`, `usage().audio`, and `starhermit:scene`'s `PositionalAudioHelper`. Older games keep their admission (sounds past the limit wait in the order they came) and have none of these names.
+
+### AUDIO\_BUSES\_MINOR
+
+*const*
+
+```ts
+export const AUDIO_BUSES_MINOR: number;
+```
+
+72: `starhermit:audio`'s `AudioBus` (the game's mix buses with gains, fades, effect chains crossfaded by `setEffects`, sends and taps), `bus:` an AudioBus in `play`, `stream`, `SoundBank`, `MusicDirector` and `AmbienceBed`, `play`'s `sends`, nodes connected to a bus, and `tap()` of a bus or the mix. Older games have none of these names; their buses and output are as before.
+
+### AUDIO\_OCCLUSION\_MINOR
+
+*const*
+
+```ts
+export const AUDIO_OCCLUSION_MINOR: number;
+```
+
+72: `starhermit:audio`'s `AudioOcclusion` and `OccluderSet`, the `occlusion` of `play`, `SoundBank` and `SoundAttenuation`, and `Sound.occlusion` and `setOcclusion`: placed sounds muffled and quietened behind walls, traced natively at each frame's end. Older games' module has none of these names.
+
+### UNIVERSAL\_TEXTURES\_MINOR
+
+*const*
+
+```ts
+export const UNIVERSAL_TEXTURES_MINOR: number;
+```
+
+72: KTX2 files of Basis Universal's UASTC and ETC1S, transcoded to a format the device samples, and of ASTC, ETC2, EAC and BC6H blocks, with no supercompression, Zstandard's or ZLIB's (`KTX2Loader`, `TextureLoader`, glTF's `KHR_texture_basisu`, environments), and the packager's `engine.textures.compress=universal` and its presets. Older games' such files are refused.
+
+### TEXTURE\_STREAMING\_MINOR
+
+*const*
+
+```ts
+export const TEXTURE_STREAMING_MINOR: number;
+```
+
+72: streamed textures. With `engine.textures.stream=true` in the manifest, KTX2 textures load with their small mip levels alone and finer ones come and go as the cameras need them, within a pool (`renderer.textureStreaming`, `Texture.streaming`, `prefetchTextures`); `engine.textures.groups.NAME` gives files limits of their own. Older games' keys are unknown.
+
+### WGSL\_LIBRARY\_MINOR
+
+*const*
+
+```ts
+export const WGSL_LIBRARY_MINOR: number;
+```
+
+72: custom programs (material hooks, ShaderMaterial, post programs) may call the engine's WGSL library (see "The engine's WGSL library" by MaterialHooks), only the functions named joined and a game's own declaration of a name its own; and the `starhermit:materials` module (triplanarHooks, snowHooks, flowHooks, rimHooks, composeHooks). Older games' programs keep their text and their imports of the module throw a TypeError.
+
+### SHADER\_LIGHTING\_MINOR
+
+*const*
+
+```ts
+export const SHADER_LIGHTING_MINOR: number;
+```
+
+72: material hooks and ShaderMaterials may call the engine's lighting, `engine_brdf` and `environment_light` (see "The engine's lighting" by MaterialHooks); and `starhermit:water`'s Ocean, Pond and WaterMaterial take the main light's shadow, the scene's other lights and a phase `anisotropy` (WaterOpticsOptions). Older games' programs keep their text and their water draws as before.
+
+### PIPELINE\_PRECACHE\_MINOR
+
+*const*
+
+```ts
+export const PIPELINE_PRECACHE_MINOR: number;
+```
+
+72: `renderer.compileAsync(scene, camera)` without a target makes every pipeline the window would draw the scene's objects with on Vulkan too (Android, Linux and Windows), as it does in browsers and on Direct3D 12, and settles once they are made: a scene shown after it settles draws without making pipelines in its frames. On OpenGL ES a compile (the window's or a target's) links the programs its passes would link on the link thread, keeping their binaries, and settles once they are linked. Older games' window compiles settle at once on Vulkan (their render-target compiles prepare there as before), and all their compiles on OpenGL ES, preparing nothing.
+
+### PARTICLE\_SORT\_MINOR
+
+*const*
+
+```ts
+export const PARTICLE_SORT_MINOR: number;
+```
+
+72: `ParticleEmitterOptions.sort`: an emitter's particles drawn farthest from the camera first ("view", "distance") or by age ("age", "youngest"), sorted natively each frame. A frame's emitters also step together on the worker pool, to the same particles. Older games have no such option.
+
+### PARTICLE\_EVENTS\_MINOR
+
+*const*
+
+```ts
+export const PARTICLE_EVENTS_MINOR: number;
+```
+
+72: `ParticleEmitterOptions.on`: an emitter's particles' spawns, deaths, collisions and places every so often spawn another emitter's particles in the same frame's step; and `ParticleEmitter.read`, `find` and `drainEvents` (its particles with their ids, and the events it keeps), and `GPUParticleEmitter.readAsync` (a GPU emitter's, two frames later). A `.particles` effect's `collide … event=` and `spawn event=` spawn while both emitters run on the "cpu" tier and the game gave the colliding one a `floor` or `colliders` (the file's `collide depth` hits only the scene's depth, which the CPU tier has not); the GPU tiers spawn on no event. Older games have no such option or members.
+
+### PARTICLE\_SOURCES\_MINOR
+
+*const*
+
+```ts
+export const PARTICLE_SOURCES_MINOR: number;
+```
+
+72: `ParticleEmitter`'s `shape` as a mesh (`ParticleMeshShape`: the surface, vertices, edges, triangles or bones of a Mesh, SkinnedMesh or InstancedMesh, sampled and skinned natively, `attach` keeping particles on the moving surface) or a curve (`ParticleCurveShape`, spaced by length); a `GPUParticleEmitter` given one runs on its CPU tier. Older games' shapes are names only.
+
+### PARTICLE\_ATTRIBUTES\_MINOR
+
+*const*
+
+```ts
+export const PARTICLE_ATTRIBUTES_MINOR: number;
+```
+
+72: a burst's particles take their own `color`, `size`, `velocity` and `life` (`ParticleEmitter` and `GPUParticleEmitter`; before, `color`, at most 16 at once on the GPU). A game's GPU emitters also keep their particles in one atlas of render targets they share, and on devices that render only half floats they place them by cell and offset, so they move as smoothly kilometres from the origin as at it. Older games' emitters are as they were.
+
+### EFFECT\_LIFECYCLE\_MINOR
+
+*const*
+
+```ts
+export const EFFECT_LIFECYCLE_MINOR: number;
+```
+
+72: particle emitters and effects have a life cycle (`duration`, `loops`, `delay`, `startRandom`, `inactive`, burst keys, `play`, `stop`, `restart`, `seek`, `playbackRate`, `fixedStep`, `state`, `onFinished`, `autoDispose`); a `ParticleEffect` has `params` an animation can key and may follow shared `ParticleParameters`; `.particles` files may be `version 2` (`use`, `cycle`, `enabled`, burst keys); `particlePresets` give stock effects. Older games' emitters and effects have none of it.
+
+### SPRITE\_LOOKS\_MINOR
+
+*const*
+
+```ts
+export const SPRITE_LOOKS_MINOR: number;
+```
+
+72: particle sprites take a `facing` ("camera", "plane", "velocity", "normal", `{ axis }` or `{ normal, up }`), a `pivot`, a `cameraOffset`, `sizeUnits` ("world" or "pixels"), a `nearFade`, a `sphericalOpacity` and a `macroUv` (`ParticleEmitter` and `GPUParticleEmitter`); a `ParticleEmitter`'s point sprites also take the GPU emitters' `flipbook`, `stretch`, `temperature` glow and `distortion`, drawn by the same vertex code (a GPU emitter's CPU fallback draws them too); and an instanced emitter whose material's program (any of its hooks, or a ShaderMaterial's shaders) names `instance1` or `instance2` reads each particle's velocity, age, life, random number, spawn number and size in `Vertex.instance1` and `instance2`. Older games have no such options and their instances' slots 1 to 3 hold zeros.
+
+### PARTICLE\_MODULES\_MINOR
+
+*const*
+
+```ts
+export const PARTICLE_MODULES_MINOR: number;
+```
+
+72: `ParticleEmitter`'s built-in modules: cone, cylinder, torus, hemisphere, grid and box-surface shapes and `jitter`; `velocityMode` "point" and "vortex" and `inheritVelocity`; `forces` (point, line, vortex, noise, limit, distance); values per particle or along curves for size, color, opacity, drag, spin and rate; `ratePerUnit` and `interpolate` (spawns along the emitter's path between frames); `kill` volumes; `angularDrag`. GPUParticleEmitter takes those that need no curves or state (shapes, velocities, spawns per unit, forces, kill volumes). Older games' emitters have no such options.
+
+### INPUT\_PREFERENCES\_MINOR
+
+*const*
+
+```ts
+export const INPUT_PREFERENCES_MINOR: number;
+```
+
+72: the manifest's `engine.mouse.<action>=` default mouse inputs and `engine.hold=` held actions (the player's "Held actions: Toggle" latches them); `starhermit:input`'s pointer deltas follow the player's sensitivity and inverted axes (`onPointerDelta(fn, { raw: true })` for the window's), and `input.preferences()` and `input.onPreferencesChange`. Older games' keys are unknown and their deltas the window's.
+
+### MAPPING\_CONTEXTS\_MINOR
+
+*const*
+
+```ts
+export const MAPPING_CONTEXTS_MINOR: number;
+```
+
+72: the manifest's mapping contexts (`engine.context.<id>=`, with `.when=` conditions on the player's devices) and actions' bindings in them (`control.<action>@<context>=`, the gamepad and mouse keys likewise); `starhermit:input`'s `contexts` and `onContextsChange`, `bindings` and `bindingLabel` in a context, and `value` 1 while a mouse button holds an action. Older games' context keys are unknown ones, or names with an `@`, which are refused.
+
+### AXIS\_ACTIONS\_MINOR
+
+*const*
+
+```ts
+export const AXIS_ACTIONS_MINOR: number;
+```
+
+72: axis actions (`engine.axis.<name>=`, a 1d, 2d or 3d value from devices and keys, each source through its chain of modifiers, evaluated natively once a step); `starhermit:input`'s `axis`, `vector`, `vector3`, `axes`, `setModifiers`, `setScale` and `setViewYaw`; `starhermit:controls`' `readMovement(slot, target, axis)` and `readActions` with a `move` axis or 1d axes. Older games' axis keys are unknown ones.
+
+### TERRAIN\_LAYERS\_MINOR
+
+*const*
+
+```ts
+export const TERRAIN_LAYERS_MINOR: number;
+```
+
+72: `starhermit:surfaces`' `createTerrainMaterial` takes 1 to 16 layers, each a library surface or the game's own maps (`SurfaceMaps.from`), laid from the top or triplanar and blended by weight, height or alpha, weighted by the mesh's `custom` and `color` or by textures, with `debug` views; `TERRAIN_BLEND_WGSL`. Older games' terrain material takes three layers.
+
+### TERRAIN\_PACKS\_MINOR
+
+*const*
+
+```ts
+export const TERRAIN_PACKS_MINOR: number;
+```
+
+72: `starhermit:terrain`'s `Terrain.open`, terrains paged in from a pack `starhermit-tools terrain build` baked (`setFocus`, `prefetch`, `ensure`, `stats()`, tile events, a far colour map).
+
+### PROCGEN\_MINOR
+
+*const*
+
+```ts
+export const PROCGEN_MINOR: number;
+```
+
+72: the `starhermit:procgen` module (seeded noise at a point or over a whole Float32Array, `hull2`), three.js r185's ImprovedNoise, SimplexNoise, MeshSurfaceSampler, ConvexHull and ConvexGeometry in `starhermit:scene`, and flow stencils' `perlin`, `fbm` and `ridged`. Older games' imports of the module throw a TypeError.
+
+### SPLINES\_MINOR
+
+*const*
+
+```ts
+export const SPLINES_MINOR: number;
+```
+
+72: the `starhermit:splines` module (SplineMesh, sweep, bend, taper, subdivide), `starhermit:scene`'s SplineCurve3 and three.js r185's Flow, InstancedFlow, mergeVertices, toCreasedNormals, TessellateModifier and EdgeSplitModifier, GLTFLoader's `splines`, and curves as paths of `starhermit:runs`. Older games' imports of the module throw a TypeError.
+
+### UV\_CHANNELS\_MINOR
+
+*const*
+
+```ts
+export const UV_CHANNELS_MINOR: number;
+```
+
+72: geometries' `uv1`, `uv2` and `uv3` with textures' `channel` for every built-in map (three.js r185), GLTFLoader's TEXCOORD\_1 to 3 and `texCoord`, hooks' `Vertex.uv1` to `uv3`, rays' `uv1` and `projectUv`. Older games' geometries upload `uv` alone.
+
+### POINT\_SETS\_MINOR
+
+*const*
+
+```ts
+export const POINT_SETS_MINOR: number;
+```
+
+72: `starhermit:procgen`'s `PointSet` (attributed points held natively: samplers, maps and filters in flow's stencil language, projection, pruning, nearest points and neighbours, picks, alignment and instance matrices). Older games' module has no such class.
+
+### SHAPE\_GRAMMAR\_MINOR
+
+*const*
+
+```ts
+export const SHAPE_GRAMMAR_MINOR: number;
+```
+
+72: `starhermit:runs`' shape grammars (`parseGrammar`, `subdivide`, `facade`, `grammarBy`, and `buildRun` with `{ modules, grammar }`). Older games' module has none of these names.
+
+### BIOME\_SCATTER\_MINOR
+
+*const*
+
+```ts
+export const BIOME_SCATTER_MINOR: number;
+```
+
+72: `starhermit:procgen`'s `BiomeScatter` (biomes over regions and ground fields, their assets placed by density, slope, height, ground layers, exclusions and row tests, kept apart by priority and radius, with children and crop rows; any rectangle generated alone is the same as within a larger one). Older games' module has no such class.
+
+### CELL\_GENERATOR\_MINOR
+
+*const*
+
+```ts
+export const CELL_GENERATOR_MINOR: number;
+```
+
+72: `starhermit:procgen`'s `CellGenerator`, `GeneratorVolume` and `CellGeneratorHelper` (cells of nested world grids made about the game's sources within a time budget, coarse before fine, nearest and in view first, let go past `keep`, their instances in pooled blocks of InstancedMeshes). Older games' module has none of these names.
+
+### BUILDINGS\_MINOR
+
+*const*
+
+```ts
+export const BUILDINGS_MINOR: number;
+```
+
+72: the `starhermit:buildings` module: buildings from footprints (walls; flat, hip, gable or mansard roofs from straight skeletons; facade modules by shape grammar; roof props) by a JSON style with rules by area, height, floors and class, drawn by cell at three levels of detail, with colliders. Older games' imports throw a TypeError.
+
+### DETAIL\_SCATTER\_MINOR
+
+*const*
+
+```ts
+export const DETAIL_SCATTER_MINOR: number;
+```
+
+72: `starhermit:procgen`'s `DetailScatter` (grass, stones and litter in wrapping cells around the camera, placed on the GPU by a fragment pass as cells come into range and drawn by vertex hooks; on the CPU at a lower density where the device renders no 32-bit float targets). Visual only. Older games' module has no such class.
+
+### BEHAVIOR\_MINOR
+
+*const*
+
+```ts
+export const BEHAVIOR_MINOR: number;
+```
+
+72: the `starhermit:behavior` module: behaviour graphs (rules, state machines, behaviour trees) from checked JSON for pools of agents, with typed blackboards, latent script tasks, moves, turns and guards that abort, stepped in batches. Older games' imports throw a TypeError.
+
+### DEV\_CONSOLE\_MINOR
+
+*const*
+
+```ts
+export const DEV_CONSOLE_MINOR: number;
+```
+
+72: the `starhermit:dev` module: development commands with typed arguments, variables and command scripts, run from the runtime's console (Backquote with `--dev`), `--exec`, play scripts and the development link; tools and resources the development link offers; `dev.load` imports development modules (`*.dev.ts`, which packages of games at 72 or later leave out) in a development run only. Every call does nothing outside a development run. Older games' imports throw a TypeError and their packages keep `*.dev.ts` files.
+
+### HEIGHTMAP\_MINOR
+
+*const*
+
+```ts
+export const HEIGHTMAP_MINOR: number;
+```
+
+72: heightmaps and weight maps in `starhermit:flow` (`loadHeightmap`, `loadWeights`, `describeHeightmap`, `encodeHeightmap`, `encodeWeights`, `heightmapSidecar`: PNG, raw 8, 16 and 32-bit files and EXR, whole or in tiles) and its grids' u16 fields. Older games' module has neither.
+
+### TERRAIN\_EDIT\_MINOR
+
+*const*
+
+```ts
+export const TERRAIN_EDIT_MINOR: number;
+```
+
+72: `starhermit:flow`'s terrain layers: `TerrainLayers`, a non-destructive stack of sculpted, noise, patch and spline layers composed natively into a grid's height and weight fields (dirty tiles only), `TerrainSpline` (roads, rivers, ridges and islands along a SplineCurve3), and flow stencils' `noise` and `curve`. Older games' module has none of these.
+
+### TILEMAP\_MINOR
+
+*const*
+
+```ts
+export const TILEMAP_MINOR: number;
+```
+
+72: the `starhermit:tilemap` module: tile sets cut from images and multi-layer tile maps on orthogonal, isometric, staggered and hexagonal grids, with flips and turns, native edits, cell picking, animated tiles and saves, drawn as pooled chunk meshes of any material; Tiled's and LDtk's maps loaded with their objects (`TileMapLoader`) and terrain brushes (`paintTerrain`). Older games' imports throw a TypeError.
+
+### DEBUG\_DRAW\_MINOR
+
+*const*
+
+```ts
+export const DEBUG_DRAW_MINOR: number;
+```
+
+72: the `starhermit:debug` module (`debugDraw`'s lines, shapes and labels for a frame or for seconds in development runs and checks, none in players' runs; `PhysicsHelper`; the views `--debug-draw=` draws with no game code), three.js r185's helpers, thick lines (Line2, LineSegments2, LineMaterial), MeshNormalMaterial, MeshDepthMaterial and `object.devOnly` in `starhermit:scene`. Older games' imports of the module throw a TypeError and their scene has none of these names.
+
+### CUSTOM\_DEPTH\_MINOR
+
+*const*
+
+```ts
+export const CUSTOM_DEPTH_MINOR: number;
+```
+
+72: `Object3D.customDepth` and `customStencil` (Unreal's custom depth and stencil): the marked meshes drawn again into `renderer.customDepth` and `renderer.customStencil` for materials and `renderer.post`. Older games' objects and renderer have none of these names.
+
+### TEXTURE\_MIP\_BIAS\_MINOR
+
+*const*
+
+```ts
+export const TEXTURE_MIP_BIAS_MINOR: number;
+```
+
+72: `renderer.textureMipBias` (Unreal's automatic view mip bias), "auto" by default: while temporal anti-aliasing or a vendor upscaler resolves a scene rendered below the window's size, material maps sample the window's detail; custom materials have `texture_mip_bias()` in the WGSL library. Older games' renderer has no such member.
+
+### TEMPORAL\_OPACITY\_MINOR
+
+*const*
+
+```ts
+export const TEMPORAL_OPACITY_MINOR: number;
+```
+
+72: materials' `temporalOpacity` (Unreal's Output Depth and Velocity): a blended material's pixels at least that opaque write their own motion vectors and depth for temporal anti-aliasing and the vendor upscalers. Older games' materials have no such member.
+
+### SURFACE\_REACTIVE\_MINOR
+
+*const*
+
+```ts
+export const SURFACE_REACTIVE_MINOR: number;
+```
+
+72: a lit material's `Surface.reactive` (Unreal's Temporal Responsiveness), 0 before the surface hook: where a hook writes it (0..1) the pixel goes into the reactive mask, so temporal anti-aliasing and the vendor upscalers drop its history. Older games' `Surface` has no such member.
+
+### SCENE\_CAPTURES\_MINOR
+
+*const*
+
+```ts
+export const SCENE_CAPTURES_MINOR: number;
+```
+
+72: three.js r185's `WebGLCubeRenderTarget`, `CubeCamera`, `Reflector` (with the engine's `roughness` and distance fade) and `GroundedSkybox` in `starhermit:scene`. Older games' scene has none of these names.
+
+### PROBE\_GRID\_MINOR
+
+*const*
+
+```ts
+export const PROBE_GRID_MINOR: number;
+```
+
+72: three.js r185's `LightProbeGrid` (with the engine's `bakeAsync`, `intensity` and `tint`) and `LightProbeGenerator` in `starhermit:scene`; the built-in lit materials take the first shown baked grid's irradiance. Older games' scene has none of these names.
+
+### LINEAR\_TARGET\_CLEAR\_MINOR
+
+*const*
+
+```ts
+export const LINEAR_TARGET_CLEAR_MINOR: number;
+```
+
+72: a pass into a float render target (`HalfFloatType`, `FloatType`) is cleared to the scene's background color or the renderer's clear color in linear light, as three.js r185 clears a render target, so a mirror or a cube capture shows the background as the window does. Before, the target held the sRGB-encoded color (0.2 held 0.48), and older games keep that. 8-bit targets are unchanged, and so are float targets the device holds as RGBA8 (where half floats do not render: they hold the window's encoded output).
+
+### GAMEPLAY\_MINOR
+
+*const*
+
+```ts
+export const GAMEPLAY_MINOR: number;
+```
+
+72: the `starhermit:gameplay` module: gameplay tags (declared in starhermit.txt or code, with parents and redirects) in containers, queries and counts, a tag-addressed message bus, and data tables and curves from CSV and JSON checked against a JSON Schema, in plain ECMAScript that server scripts take too. Older games' imports throw a TypeError.
+
+### CINEMATICS\_MINOR
+
+*const*
+
+```ts
+export const CINEMATICS_MINOR: number;
+```
+
+72: the `starhermit:cinematics` module: sequences (versioned JSON, `loadSequence`, a builder) of bound tracks of time-ranged sections of keys or clips, with offsets, rates, weights, blend ramps, extrapolation and markers, and `SequencePlayer`, which poses them as a function of its time (play, pause, stop, seek, skip to the end, rate, loops, play ranges, clocks) and restores what they drove. Older games' imports throw a TypeError.
+
+### DEV\_RELOAD\_MINOR
+
+*const*
+
+```ts
+export const DEV_RELOAD_MINOR: number;
+```
+
+72: development reloads. A game run with `--dev` in a window from a package directory is reloaded as its files are saved: an image `TextureLoader` loaded takes its pixels in place; a model `GLTFLoader` loaded whose nodes, lights, cameras, skins and extras did not change takes what the file changed in place (geometry values, material and texture settings, images, clips' keyframes) and keeps what the game changed of the rest (every clone sharing them shows it); a geometry both changed restarts it; a `strings.load` table reloads in place and `strings.onChange` hears of it; `files.onChange` listeners hear of their files; and any other file the game read (a model whose nodes changed, or a script) starts it again, `onDevReload`'s state handed to the next run's `devState`. A script that does not compile, or a model or table that does not load, leaves the game running as it was. Older games have none of the names and are never reloaded.
+
+### LEVEL\_ASSETS\_MINOR
+
+*const*
+
+```ts
+export const LEVEL_ASSETS_MINOR: number;
+```
+
+72: the `starhermit:level` module: glTF files as levels (`loadLevel`), read from the `starhermit` object of their nodes' and scenes' extras: placements of other level files with overrides and excluded nodes, colliders, data layers, main-world-only nodes, start points, navigation, fog and background, spawned as one `LevelInstance`. Older games' imports throw a TypeError.
+
+### LEVEL\_STREAMING\_MINOR
+
+*const*
+
+```ts
+export const LEVEL_STREAMING_MINOR: number;
+```
+
+`starhermit:level`'s StreamedLevel, streaming volumes and viewpoints, openLevel and the manifest's `engine.level.*` and `engine.levels.*`, and `Collider.containsPoint`.
+
+### WORLD\_PARTITION\_MINOR
+
+*const*
+
+```ts
+export const WORLD_PARTITION_MINOR: number;
+```
+
+`starhermit:level`'s WorldPartition: named grids of 2D or 3D cells loaded and activated around streaming sources, readiness, stats and `?world-debug`.
+
+### SPEECH\_MINOR
+
+*const*
+
+```ts
+export const SPEECH_MINOR: number;
+```
+
+72: the `starhermit:speech` module, English text to speech on the player's device: no network service, no key, no cost a line. AI crew members speak with its voices in voice chat too. Older games' imports throw a TypeError and their crew keeps its placeholder voice.
 
 ### Unsubscribe
 
@@ -2516,6 +3620,26 @@ export function onQuit(callback: () => void): void;
 ```
 
 The player quits or the runtime closes (the window; in a browser the page goes away: a closed tab, a reload, a link followed): a last chance to save. It runs once, after the frame the game was making (and after `onSuspend` when the window or page was hidden first), briefly: at most one call's fuel, and nothing waits for its promises (platform calls made here get no answer). What it writes to storage (`storage`, `settings` on the device) persists, and its save (`saves.save`), the account's copy of its settings and its platform calls go out as the runtime closes; sockets' sends and voice do not. Natively the frame and the quit get a second, and their uploads and calls up to three more. A browser runs nothing of a page that goes away, so for a game with the `storage` capability or a signed-in player the page waits 0.2 s; what the frame and the quit have not done by then is lost. In that time the game's worker keeps the storage and the save on the device, and the page sends the save, the settings and the platform calls' writes with `keepalive`: at most 16 requests and 64 KiB of their bodies in all (a larger save uploads in the next session), and a call that reads before it writes, or only reads, does not go out. Safari stops the game's worker before the page hears it is going away, so there `onQuit` does not run then: write what must last as it changes, or in `onSuspend`. A page the browser's back/forward cache gives back loads again: the game starts anew with what it stored.
+
+### onDevReload
+
+*function*
+
+```ts
+export function onDevReload(callback: () => unknown): void;
+```
+
+Called before a development reload starts the game again (since API\_MINOR 72, `DEV_RELOAD_MINOR`; see there): what it returns is the next run's `devState`, as JSON (plain data, at most 16 MiB; a cycle or a larger state throws, and the next run starts without one). It runs as a lifecycle call, between frames, with one call's fuel; a promise it returns is not awaited. The last callback set is the one called. It never runs outside a development run: not for the player's Restart, nor in a browser.
+
+### devState
+
+*const*
+
+```ts
+export const devState: unknown;
+```
+
+What `onDevReload`'s callback returned in the run before a development reload (since API\_MINOR 72), parsed afresh; undefined in every other run, the next Restart's included.
 
 ### onFocus
 
@@ -2902,6 +4026,16 @@ export interface FrameInfo { … }
 
 - `readonly fixedRate: number;`
 
+- `readonly unscaledTime?: number;`
+
+  Since API\_MINOR 72 (`TIME_SCALE_MINOR`): the frame's time and delta before the game's own time scale (`setTimeScale`, `hitStop`), for menus and anything that keeps real time; equal to `time` and `delta` while the game never scaled its time. A development console's `timescale` still applies. Absent for older games.
+
+- `readonly unscaledDelta?: number;`
+
+- `readonly timeScale?: number;`
+
+  Since API\_MINOR 72: the scale this frame's time moved at (0 to 16).
+
 ### frame
 
 *function*
@@ -3016,6 +4150,21 @@ export interface FrameStats { … }
 
   The heap the collector keeps to under `heapLimitBytes`, in bytes (since API\_MINOR 71, `HEAP_TARGET_MINOR`; absent before and in browsers, where `heapBytes` is too): `budgets().heapTargetBytes`, or null without one. Past it the collector runs sooner (after an eighth of the live data more is allocated rather than a half), so less garbage waits in memory; nothing fails there, and the limit stays where allocation fails. Results and fuel are the same either way.
 
+- `readonly occluded?: number;`
+
+  Objects, and instanced meshes' instances, the latest frame drawn left out of the camera's view because occluders hid them (`renderer.occlusionCulling`; since API\_MINOR 72, `OCCLUSION_MINOR`; absent before). They still cast their shadows.
+
+- `readonly clusters?: number;`
+
+  What the latest frame drawn's cluster meshes drew (`ClusterGeometry`; since API\_MINOR 72, `CLUSTER_LOD_MINOR`; absent before): the camera's cuts' clusters and triangles, every shadow map's together, the parts (draws) they took, the groups kept refined by hysteresis alone, and whether `renderer.clusterLod.triangles` kept the camera's cuts coarser than `errorPx`.
+
+- `readonly clusterTriangles?: number;`
+- `readonly shadowClusters?: number;`
+- `readonly shadowClusterTriangles?: number;`
+- `readonly clusterParts?: number;`
+- `readonly clusterHeld?: number;`
+- `readonly clusterLimited?: boolean;`
+
 - `readonly wasm?: Readonly<Record<string, "native" | "interpreted">>;`
 
   Each WebAssembly module the game's script instantiated so far, by its package path (`"wasm/sim.wasm"`; `"module:<hash>"` for bytes no package file holds), and how its latest instance runs: `"native"` on the platform's ahead-of-time compiled code, `"interpreted"` on the runtime's interpreter (no artefact for this platform yet, still arriving, or refused; the runtime's log says why). Workers' modules are not listed. Since API\_MINOR 46 (`WASM_STATS_MINOR`); absent before, and in browsers, which run WebAssembly themselves.
@@ -3023,6 +4172,46 @@ export interface FrameStats { … }
 - `readonly auto?: AutoStats;`
 
   Auto's changes since the game started (since API\_MINOR 55, `AUTO_STATS_MINOR`; absent before), natively and in browsers. They move only under the player's Auto graphics (dynamic resolution's steps also under a chosen level with Adaptive resolution on).
+
+- `readonly animation?: AnimationStats | null;`
+
+  What the last `updateAnimators` did (since API\_MINOR 72, `ANIMATION_MINOR`; absent before, null until one ran).
+
+### AnimationStats
+
+*interface*
+
+`stats().animation` (since API\_MINOR 72): the last `updateAnimators` of `starhermit:animation`.
+
+```ts
+export interface AnimationStats { … }
+```
+
+- `readonly animators: number;`
+
+  Animators there are: each was `sampled` (its clips sampled and mixed), `interpolated` (its pose taken between two sampled ones) or `held` (its pose kept: not its turn, or nothing about it moves).
+
+- `readonly sampled: number;`
+- `readonly interpolated: number;`
+- `readonly held: number;`
+
+- `readonly throttled: number;`
+
+  Animators sampled less often than every update, for their size on the screen or the budget; and those out of the camera's view.
+
+- `readonly offscreen: number;`
+
+- `readonly joints: number;`
+
+  Joints posed, and the threads that did it.
+
+- `readonly threads: number;`
+
+- `readonly ms: number;`
+
+  Milliseconds the update took (0 on a check's simulated clock), and its `budgetMs`, null without one.
+
+- `readonly budgetMs: number | null;`
 
 ### AutoStats
 
@@ -3271,13 +4460,35 @@ export interface Usage { … }
 
 - `readonly renderTargets?: number;`
 
-  Since API\_MINOR 44 (`RENDER_TARGET_BUDGET_MINOR`; absent before): the render targets the game holds, the engine modules' among them, each texture of a target of several (`count`) counting one; making one past `budgets().renderTargets` throws a RangeError. The engine modules hold: `SkyAtmosphere` up to 8 (its three tables at the full and reduced tiers, the aerial table, the background, the environment, the Milky Way and the moon), `WeatherEffects` up to 6 (the clouds' shadow map, panorama and two screen targets; rain's cover map and rain map), a `WindField` 1, a `VolumeEffects` group 1 (the shared 3D noise; frame lighting 10 more, and up to 3 cascades), a `VolumeLayer` 5 or 6, an `Ocean` 8 on its GPU tier (two pairs of two-texture targets) and 1 each for its seabed, planar reflection and waterline maps, and each `GPUParticleEmitter` 4 (two states of two textures). Water materials, surfaces and the EffectComposer hold none. A frame whose transmissive `MeshPhysicalMaterial` reads the scene (`PHYSICAL_MATERIAL_MINOR`) holds 1 for the renderer's transmission target, and its bytes (about 140 MB at 1080p: half floats at 4 samples with depth and mips) count against the image budget. GPU emitters give way to it (it counts as reserved while wanted and not held); the game's own targets and images come first, and where it then does not fit it falls back to 1 sample, then a half, quarter and eighth of the scene's size, then to none (transmissive materials read `renderer.sceneColor` unblurred), with one console warning, and never throws. A module that is refused its targets during its frame step (the game's or the image budget full) lets go of what it made, warns once on the console and runs as on a device without them: a GPU emitter on the CPU (`tier` "cpu"), the sky analytic (or off), the clouds off, rain without its cover map, the wind field minimal, an ocean's waves on the CPU, volumes lit per box. Older games' modules threw from the frame step instead.
+  Since API\_MINOR 44 (`RENDER_TARGET_BUDGET_MINOR`; absent before): the render targets the game holds, the engine modules' among them, each texture of a target of several (`count`) counting one; making one past `budgets().renderTargets` throws a RangeError. The engine modules hold: `SkyAtmosphere` up to 8 (its three tables at the full and reduced tiers, the aerial table, the background, the environment, the Milky Way and the moon), `WeatherEffects` up to 6 (the clouds' shadow map, panorama and two screen targets; rain's cover map and rain map), a `WindField` 1, a `VolumeEffects` group 1 (the shared 3D noise; frame lighting 10 more, and up to 3 cascades), a `VolumeLayer` 5 or 6, an `Ocean` 8 on its GPU tier (two pairs of two-texture targets) and 1 each for its seabed, planar reflection and waterline maps, and each `GPUParticleEmitter` 4 (two states of two textures); since API\_MINOR 72 (`PARTICLE_ATTRIBUTES_MINOR`) the game's GPU emitters hold 4 between them (6 where only half floats render), and 1 more once a burst has a color or size. Water materials, surfaces and the EffectComposer hold none. A frame whose transmissive `MeshPhysicalMaterial` reads the scene (`PHYSICAL_MATERIAL_MINOR`) holds 1 for the renderer's transmission target, and its bytes (about 140 MB at 1080p: half floats at 4 samples with depth and mips) count against the image budget. GPU emitters give way to it (it counts as reserved while wanted and not held); the game's own targets and images come first, and where it then does not fit it falls back to 1 sample, then a half, quarter and eighth of the scene's size, then to none (transmissive materials read `renderer.sceneColor` unblurred), with one console warning, and never throws. A module that is refused its targets during its frame step (the game's or the image budget full) lets go of what it made, warns once on the console and runs as on a device without them: a GPU emitter on the CPU (`tier` "cpu"), the sky analytic (or off), the clouds off, rain without its cover map, the wind field minimal, an ocean's waves on the CPU, volumes lit per box. Older games' modules threw from the frame step instead.
 
-  Priority (since API\_MINOR 44): the engine's modules come before GPU particle emitters. A `SkyAtmosphere` (8), `WeatherEffects` (4 for the clouds with a sky, 2 for rain), a `WindField` (1) and an `Ocean` (11, 12 with `planarReflection`) reserve the most they may hold from when they are made until disposed (`renderTargetsReserved`: what of that they do not hold yet). A `GPUParticleEmitter` takes its 4 only where they fit beside those reservations, else runs on the CPU; one on the GPU lets its targets go and runs on the CPU from then (the newest first, its live particles gone) when an engine object made later, or volumes' frame lighting, needs the room. The game's own render targets are not held back by reservations: they are refused only past `budgets().renderTargets`.
+  Priority (since API\_MINOR 44): the engine's modules come before GPU particle emitters. A `SkyAtmosphere` (8), `WeatherEffects` (4 for the clouds with a sky, 2 for rain), a `WindField` (1) and an `Ocean` (11, 12 with `planarReflection`) reserve the most they may hold from when they are made until disposed (`renderTargetsReserved`: what of that they do not hold yet). A `GPUParticleEmitter` takes its 4 only where they fit beside those reservations, else runs on the CPU; one on the GPU lets its targets go and runs on the CPU from then (the newest first, its live particles gone) when an engine object made later, or volumes' frame lighting, needs the room. (Since API\_MINOR 72 they share their targets, so they all stay or all go.) The game's own render targets are not held back by reservations: they are refused only past `budgets().renderTargets`.
 
 - `readonly renderTargetsReserved?: number;`
 
   Since API\_MINOR 44 (absent before): the engine modules' reservations not yet held (see `renderTargets`); a GPU emitter may take `budgets().renderTargets - renderTargets - renderTargetsReserved`.
+
+- ```ts
+  readonly audio?: {
+      readonly heard: number;
+      readonly virtual: number;
+      readonly silent: number;
+      readonly muted: number;
+      readonly limited: number;
+      readonly hushed: number;
+      readonly waiting: number;
+      readonly held: number;
+      readonly paused: number;
+      readonly limit: number;
+      readonly streams: number;
+      readonly graphInputs: number;
+      readonly graphNodes: number;
+      readonly peakRenderMicros: number;
+      readonly underruns: number;
+    };
+  ```
+
+  Since API\_MINOR 72 (`AUDIO_VOICES_MINOR`; absent before): the mixer's sounds as the output last reported them (a few times a second while the game reads `usage().audio`, and for 5 s after its last read; reading the other counts asks for no reports; all 0 until audio starts and after the output is lost, and the first read after a pause gives the counts of the last report, a frame or two old or older): `heard`, and `virtual` sounds by why (`silent` under -60 dB, `muted` by their bus or the player, `limited` past the player's sound `limit`, `hushed` by the dev link, `waiting` for their start time, `held` virtual by the runtime's own hold, `paused`), the game's `streams` and sounds playing into the synthesis graph (`graphInputs`), the graph's live nodes (natively; 0 in browsers), the mix's slowest block (`peakRenderMicros`) and `underruns`. It follows the player's device and settings, so a game shows it rather than decides by it.
 
 ### Budgets
 
@@ -3509,7 +4720,7 @@ export function runtime(): "native" | "web";
 
 Which engine runs the game's script (since API\_MINOR 26, and undefined for games declaring an older `engine.minor`): `"native"` on the engine's own interpreter (the desktop runtime, `starhermit check`, render checks), `"web"` in a browser on the browser's JavaScript engine. Games use it to pick a code path (heavy plain JS on the web, WebAssembly natively). The answer never changes during a run.
 
-A `starhermit:script` worker always runs on the engine's interpreter, in browsers too, so its code is on the `"native"` path whatever the game's `runtime()` says. Workers have no built-in modules and cannot call `runtime()` themselves: a game that tells its worker which path to take should send `"native"`, not its own answer.
+A `starhermit:script` worker of a game before API\_MINOR 72 always runs on the engine's interpreter, in browsers too, so its code is on the `"native"` path whatever the game's `runtime()` says; from 72 a worker in a browser runs on the browser's engine, so the game's own answer holds for it too. Workers have no built-in modules and cannot call `runtime()` themselves: a game tells its worker which path to take (before 72, `"native"`).
 
 ### LinkOutcome
 
@@ -3738,6 +4949,28 @@ export interface Timers { … }
 
   Moves the clock on by `seconds` (finite, 0 or more; RangeError) and runs the timers due, as above. Calling it from one of its own callbacks throws an `InvalidStateError`.
 
+- `remaining?(id: number): number;`
+
+  Since API\_MINOR 72 (`TIME_SCALE_MINOR`): seconds of this set's clock until a timer runs next (a held one: what it has left); NaN for an id not waiting. From 72 `pending` counts held timers too.
+
+- `elapsed?(id: number): number;`
+
+  Since API\_MINOR 72: seconds since the timer was made, or an `every` timer last ran (its period less `remaining`); NaN for none.
+
+- `period?(id: number): number;`
+
+  Since API\_MINOR 72: an `every` timer's period (0 for `after`).
+
+- `pauseTimer?(id: number): boolean;`
+
+  Since API\_MINOR 72: holds one timer where it is while the set's clock goes on (it leaves the queue); false for none or one held.
+
+- `resumeTimer?(id: number): boolean;`
+
+  Since API\_MINOR 72: lets a held timer go on with what it had left.
+
+- `timerPaused?(id: number): boolean;`
+
 ### createTimers
 
 *function*
@@ -3747,6 +4980,82 @@ export function createTimers(): Timers;
 ```
 
 A new timer set at time 0 (since API\_MINOR 37, `TIMERS_MINOR`): `const timers = createTimers(); onFixedUpdate((step) => timers.advance(step)); timers.after(1.5, () => serve());`. Each set is independent: one for the match (paused with it), one for the menus.
+
+### setTimeScale
+
+*function*
+
+```ts
+export function setTimeScale(scale: number, options?: { seconds?: number }): void;
+```
+
+Since API\_MINOR 72 (`TIME_SCALE_MINOR`; absent before): from the next frame the game's time moves at `scale` (0 to 16) times real time, reached in a straight line over `seconds` of real time (default 0: at once). The scale moves the game's clock: `frame().delta` and `time`, how many fixed steps a frame runs (never their length, so physics results stay the same, step for step; at high scales `maxSteps` drops the steps past it, as `stats().droppedSteps` says), `setTimeout` and `setInterval`, tweens, ParticleEmitters, `starhermit:particles`' emitters and the shaders' `frame_time()` and `frame_delta()`. Input, the interface, audio (a SoundBank's `minGap` too), video, texture streaming, the platform's rates and its own timeouts, retries and polls, automatic exposure's adaptation, the autofocus, motion blur's frame time, `stats()`' frame times and Auto graphics keep real time. At 0 no fixed step runs and `delta` is 0; events, `onUpdate` and `onRender` still come. The scale is the local game's: rooms and servers never read it, so online games keep shared simulation at real time. A RangeError for a scale or seconds out of range.
+
+### timeScale
+
+*function*
+
+```ts
+export function timeScale(): number;
+```
+
+Since API\_MINOR 72: the scale asked for as it stands now (a ramp's place; 0 during a hit stop).
+
+### hitStop
+
+*function*
+
+```ts
+export function hitStop(seconds: number): void;
+```
+
+Since API\_MINOR 72: the game's time stands still for `seconds` (0 to 3600) of real time from the next frame, then moves at the scale asked for again; stops that overlap end at the later end.
+
+### TimeDomain
+
+*interface*
+
+One object's clock (`createTimeDomain`): its parent's time times a scale of its own, held by `pause`. Read from the frame's clock when asked, so a domain no one reads costs nothing a frame.
+
+```ts
+export interface TimeDomain { … }
+```
+
+- `readonly parent: TimeDomain | null;`
+
+- `readonly unscaled: boolean;`
+
+  Its root keeps real time (`frame().unscaledTime`).
+
+- `timeScale: number;`
+
+  Its own scale on its parent's time (0 to 16; 1).
+
+- `readonly paused: boolean;`
+- `pause(): void;`
+- `resume(): void;`
+
+- `readonly scale: number;`
+
+  Its scale times its parents' (0 while one of them is paused).
+
+- `readonly delta: number;`
+
+  Seconds of its time this frame: its parent's delta times its scale.
+
+- `readonly time: number;`
+
+  Seconds of its time since it was made.
+
+### createTimeDomain
+
+*function*
+
+```ts
+export function createTimeDomain(parent?: TimeDomain | { unscaled?: boolean } | null): TimeDomain;
+```
+
+Since API\_MINOR 72: a clock on `parent`'s time (default the game's; `{ unscaled: true }`: real time), for an object or a group of them (`enemy.update(domain.delta)`).
 
 ### FixedStepOptions
 
@@ -3892,7 +5201,7 @@ export interface StringTables { … }
 
 - `onChange(listener: (locale: string) => void): Unsubscribe;`
 
-  Called with the new locale when it changes (the player changed their language, `setLanguage`, `load`); the next frame's strings are in it either way.
+  Called with the new locale when it changes (the player changed their language, `setLanguage`, `load`); the next frame's strings are in it either way. In a `--dev` run of a game at host API 1.72, also called (with the same locale) after a `load`ed file was reloaded in place, so text made once can be made again.
 
 ### strings
 
@@ -4037,6 +5346,10 @@ A dialog opens only while the game handles one of the player's presses (an actio
 - `onDrop(listener: (files: readonly SharedFile[]) => void, options?: { accept?: readonly string[] }): Unsubscribe;`
 
   Since API\_MINOR 20: hears the files and folders the player drops on the game's window from their file manager, a folder with every file in it, as `files.open` with `folder` gives them (the same `SharedFile`s and limits; a dropped file by itself has its name as its path, a dropped folder's files their paths from the folder's name down). Only while a listener is registered does the runtime take drops; then each drop shows the runtime's summary of what it shares (what was dropped, how many files and their size; or why it is refused), and the listeners hear it once the player presses Share, not at all when they cancel. No press is needed, and no other dialog may be open. With `accept`, the runtime takes only those types (others dropped are left out of the summary) and this listener hears only those; a drop holding none shows nothing. The listener runs with the frame's other events; unsubscribing the last listener stops the drops.
+
+- `onChange(pattern: string, listener: (paths: readonly string[]) => void): Unsubscribe;`
+
+  Hears the game's own files change (since API\_MINOR 72, `DEV_RELOAD_MINOR`): in a development reload (`--dev` in a window, from a package directory), the package files saved, added or removed that `pattern` matches, sorted, once the reload read them (reads made in the listener see the new files). `pattern` is a `.starhermitignore` line (`*`, `**`, `?`; with a `/` it is matched from the package's root, without one against a file's name; case is ignored), at most 1,024 bytes; a negated (`!`) or directory (`/` last) pattern, one with a `[` (no character classes: `?` stands for one character) and a bad one throw a TypeError; a RangeError past 256 patterns. A file a pattern matches does not restart the game when it changes: the listener reloads it. Silent in every other run (a game played, a browser). Listeners run with the frame's other events.
 
 ### SaveWriter
 

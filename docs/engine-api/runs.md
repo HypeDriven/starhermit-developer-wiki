@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:runs`
 
-Engine **1.72.0** (host API 1.71), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.73.0** (host API 1.72), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:runs";
@@ -81,10 +81,12 @@ export interface RunCells { … }
 *type*
 
 ```ts
-export type RunPolylines = ArrayLike<ArrayLike<PointLike>>;
+export type RunPolylines = ArrayLike<
+    ArrayLike<PointLike> | import("starhermit:scene").Curve<import("starhermit:scene").Vector3> | import("starhermit:scene").Curve<import("starhermit:scene").Vector2>
+  >;
 ```
 
-Polylines of \[x, z\] points.
+Polylines of \[x, z\] points. Since API\_MINOR 72 (`SPLINES_MINOR`) a path may be a Curve: a 3D one's x, z (a 2D one's x, y) at points `curveStep` apart. Where the paths a mesh is made with have one and there is no `ground`, the runs stand at the curves' own heights and polylines at 0, each place at the height of the path nearest it in x, z.
 
 ### RunPaths
 
@@ -199,6 +201,10 @@ export interface RunOptions { … }
 
   How far a free end reaches past its node (half a cell for cells, 0 for polylines).
 
+- `curveStep?: number;`
+
+  Metres between the points taken from a Curve (the section's length, or 1; since API\_MINOR 72).
+
 - `bottom?: boolean;`
 
   Faces along a profile's bottom (true; false leaves them out for runs standing on the ground).
@@ -227,6 +233,10 @@ export interface RunStats { … }
 - `nodes: number;`
 
   Nodes of the paths' graph.
+
+- `misses?: number;`
+
+  A run of modules' (since API\_MINOR 72): the straight stretches its grammar could not fill, left empty.
 
 ### RunChange
 
@@ -276,10 +286,284 @@ export class RunMesh { … }
 ```ts
 export function buildRun(
     paths: RunPaths,
-    profile: RunProfile | RunSection,
+    profile: RunProfile | RunSection | RunModules,
     options?: RunOptions,
   ): RunMesh;
 ```
 
-One continuous mesh along `paths`. TypeError for malformed paths, profiles or sections; RangeError past the bounds.
+One continuous mesh along `paths`. TypeError for malformed paths, profiles or sections; RangeError past the bounds. Since API\_MINOR 72 (`SHAPE_GRAMMAR_MINOR`) the profile may be a grammar's modules (\{@link RunModules\}).
+
+Shape grammars (since API\_MINOR 72, `SHAPE_GRAMMAR_MINOR`; for a game declaring an older `engine.minor` none of these names exist). An engine extension: three.js has none. A grammar says how modules of set lengths fill a stretch of path; the fit stretches each within its limits so the stretch is covered with no gap or overlap, and the seed picks among weighted choices, the same bits natively and in browsers. CPU only, on every backend.
+
+```text
+const fence = subdivide([[0, 0], [20, 0], [20, 12]], {
+  modules: { C: { length: 0.2 }, W: { length: 3, stretch: [0.9, 1.1] },
+             D: { length: 1.5 }, N: { length: 2, stretch: [0.8, 1.25] } },
+  grammar: "C [W {D:1, N:3}]* C", seed: 7, ground,
+});
+fence.placements.get("module");   // per placement: an index into fence.modules
+```
+
+Grammar text: module names (letters, digits and \_, not starting with a digit) in sequence; `[ ... ]` groups a sequence; a group's count follows it: `*` (any number, none too), `+` (at least one) or a whole number (exactly that many); `{A:1, B:3}` picks one option by weight (1 when left out); `<A, B>` takes the first option that fits. Options may be sequences (`{A B, C}`). The fit tries choices in their seeded order and repeats from the count nearest the modules' natural lengths, and gives up after a step budget that grows with the stretch's length: a stretch nothing fits stays empty and counts as a miss.
+
+A path's stretches are its runs between corners (turns sharper than `smooth`); gentle bends inside a stretch are followed chord by chord. Draws depend on the seed and the stretch's own ends, so moving one stretch leaves the others' choices as they were.
+
+### Grammar
+
+*class*
+
+A grammar read by \{@link parseGrammar\}.
+
+```ts
+export class Grammar { … }
+```
+
+- `private constructor();`
+
+- `readonly text: string;`
+
+  Printed canonically (spaces, no weight of 1, single-option groups opened); it reads back to the same grammar.
+
+- `readonly modules: readonly string[];`
+
+  The module names it uses, each once, in order of first use.
+
+- `toString(): string;`
+
+### parseGrammar
+
+*function*
+
+```ts
+export function parseGrammar(text: string): Grammar;
+```
+
+Reads grammar text: a SyntaxError "parseGrammar: column N: ..." for malformed text (column counts characters from 1). At most 4096 characters, read and as printed (which puts ", " between options), 1024 nodes, 32 deep, 256 options a group, counts to 4096 and weights to 1e6.
+
+### GrammarSelect
+
+*class*
+
+Rules that pick a stretch's grammar by one of its attributes.
+
+```ts
+export class GrammarSelect { … }
+```
+
+- `private constructor();`
+- `readonly key: "length" | "segment" | "angle" | "floor";`
+- `readonly rules: readonly { when: readonly [string, number] | null; grammar: Grammar | null }[];`
+
+### grammarBy
+
+*function*
+
+```ts
+export function grammarBy(
+    key: "length" | "segment" | "angle" | "floor",
+    rules: ArrayLike<{
+      when?: readonly ["<" | "<=" | ">" | ">=" | "==" | "!=", number] | null;
+      grammar: string | Grammar | null;
+    }>,
+  ): GrammarSelect;
+```
+
+The first rule whose `when` holds gives the stretch's grammar: `key` is the stretch's length (m), segment (its index), angle (the turn into it, radians, + left) or floor (a facade's, from 0). A rule without `when` always holds; a `grammar` of null leaves the stretch empty (not a miss), and so does no rule holding.
+
+### GrammarModule
+
+*interface*
+
+A module: its natural length along the path (m; a mesh's x extent by default) and the scale range a fit may stretch it by (\[1, 1\]: rigid; 0.01 to 100).
+
+```ts
+export interface GrammarModule { … }
+```
+
+- `length?: number;`
+- `stretch?: readonly [number, number];`
+
+- `mesh?: RunPiece;`
+
+  Its mesh, authored `length` long along +x and centred on x = 0, y up from its base, z across: needed by buildRun; `subdivide` reads its bounds.
+
+- `depth?: number;`
+
+  Metres across, for the footprint (the mesh's z extent, or 0.2).
+
+- `height?: number;`
+
+  Its height, which a facade scales to the floor's (the floor height).
+
+### GrammarLike
+
+*type*
+
+```ts
+export type GrammarLike = string | Grammar | GrammarSelect;
+```
+
+### SubdivideOptions
+
+*interface*
+
+```ts
+export interface SubdivideOptions { … }
+```
+
+- `modules: Record<string, GrammarModule>;`
+
+  The modules by name (as the grammar names them).
+
+- `grammar: GrammarLike;`
+
+- `seed?: number;`
+
+  Picks among weighted options (0).
+
+- `ground?: (x: number, z: number) => number;`
+
+  Heights: each placement stands at the mean of its ends' heights.
+
+- `closed?: boolean;`
+
+  The path returns to its first point.
+
+- `smooth?: number;`
+
+  The sharpest turn (radians) that does not split a stretch (0 for point lists, 0.35 for curves).
+
+- `curveStep?: number;`
+
+  Metres between the points taken from a Curve (0.25).
+
+### FacadeOptions
+
+*interface*
+
+```ts
+export interface FacadeOptions extends Omit<SubdivideOptions, "grammar" | "ground"> { … }
+```
+
+- `ground: GrammarLike;`
+
+  The ground floor's grammar; `middle` (the ground floor's when left out) and `top` (the middle's) the floors above.
+
+- `middle?: GrammarLike;`
+- `top?: GrammarLike;`
+
+- `height: number;`
+
+  The wall's height; floors are `floorHeight` (3) apart, as many as fit (rounded, at most 256), stretched to fill it.
+
+- `floorHeight?: number;`
+
+- `y?: number;`
+
+  The wall's base (0).
+
+### GrammarSegment
+
+*interface*
+
+A stretch between corners as it was fitted.
+
+```ts
+export interface GrammarSegment { … }
+```
+
+- `start: [number, number];`
+- `end: [number, number];`
+- `length: number;`
+
+- `angleIn: number;`
+
+  The turn into it and out of it (radians, + left; 0 at free ends).
+
+- `angleOut: number;`
+
+- `previous: number;`
+
+  The stretches before and after it (-1 for none).
+
+- `next: number;`
+
+- `distance: number;`
+
+  Its start's distance along the path (m).
+
+- `first: number;`
+
+  Its placements on the ground floor: the first's index and how many.
+
+- `count: number;`
+
+- `missed: boolean;`
+
+  Its grammar fitted nothing.
+
+### GrammarPlacements
+
+*interface*
+
+What \{@link subdivide\} and \{@link facade\} place. The point set's columns: position (the module's centre at its base), rotation (a yaw quaternion: the module's x along the path), scale (x the stretch; y the facade floor's height over the module's), boundsMin and boundsMax (the module's mesh bounds, else its length, height and depth), module (an index into `modules`), size (its length as placed), segment, angle (the turn from `prev` into it, radians, + left: at corners and, on a smoothed stretch, chord to chord; 0 without a `prev`), prev and next (neighbours on the same floor, -1 for none; around a closed path the first follows the last), distance (along the path) and, for facades, storey (the floor, from 0).
+
+```ts
+export interface GrammarPlacements { … }
+```
+
+- `placements: import("starhermit:procgen").PointSet;`
+
+- `footprint: import("starhermit:polygon").Polygon2;`
+
+  The ground floor's modules as rectangles their depth wide, joined: to keep scattered points off it, `points.inside(area.difference(footprint))`.
+
+- `segments: GrammarSegment[];`
+- `modules: string[];`
+
+- `misses: number;`
+
+  Stretches nothing fitted (each left empty).
+
+### subdivide
+
+*function*
+
+```ts
+export function subdivide(
+    path: ArrayLike<PointLike> | import("starhermit:scene").Curve<import("starhermit:scene").Vector3> | import("starhermit:scene").Curve<import("starhermit:scene").Vector2>,
+    options: SubdivideOptions,
+  ): GrammarPlacements;
+```
+
+Modules along a path (\[x, z\] points, \{x, z\} or a Curve): each stretch between corners filled by the grammar. TypeError for an unknown module or malformed options; RangeError past the bounds (at most 256 modules, 262144 placements, 262144 stretches filled, each of a facade's floors counting). Charged by each stretch's rules and the fits' steps as they are made; running out of fuel ends the entry, as it always does, with nothing to catch.
+
+### facade
+
+*function*
+
+```ts
+export function facade(
+    wall: ArrayLike<PointLike> | import("starhermit:scene").Curve<import("starhermit:scene").Vector3> | import("starhermit:scene").Curve<import("starhermit:scene").Vector2>,
+    options: FacadeOptions,
+  ): GrammarPlacements;
+```
+
+Modules along a wall and up it: floor 0 by `ground`, the floors between by `middle`, the last by `top`. The middle floors share their draws, so their windows line up.
+
+### RunModules
+
+*interface*
+
+A run of a grammar's modules (since API\_MINOR 72): each stretch of each run filled by the grammar, every module's mesh bent through the run's mitres and joints like a section's, in its own material's group (the first module's the mesh's first); pieces as for sections. UVs "model" by default. Its builds and updates are charged by each stretch's rules and the fits' steps as they are made, and stop when the fuel runs out.
+
+```ts
+export interface RunModules extends RunPieces { … }
+```
+
+- `modules: Record<string, GrammarModule & { mesh: RunPiece }>;`
+- `grammar: GrammarLike;`
+- `seed?: number;`
+- `heightScale?: number;`
+- `thicknessScale?: number;`
 {% endraw %}

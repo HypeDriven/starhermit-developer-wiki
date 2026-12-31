@@ -7,11 +7,32 @@ english_only: true
 
 # `starhermit:water`
 
-Engine **1.72.0** (host API 1.71), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.73.0** (host API 1.72), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:water";
 ```
+
+Oceans, ponds and water shading (since API\_MINOR 40, `WATER_MINOR`; for a game declaring an older `engine.minor` the import throws a TypeError as the module evaluates). An ENGINE EXTENSION: three.js's Water and Water2 addons are planar mirrors; this follows Solstice's ocean (MIT, licenses/LICENSE-solstice).
+
+The sea is drawn from a measured spectrum on four cascades of 256² (600, 85, 12 and 2.1 m tiles): an Elfouhaily wind sea with Donelan and Banner's spreading plus a JONSWAP swell of its own height, period and direction (default), or starhermit-water's JONSWAP pair. The waves are simulated on one of three tiers, lowered to the device and never capped (`Ocean.tier` says which draws, `tierNote` why it was lowered):
+
+```text
+- "gpu": the initial spectrum evolved and inverse-FFT'd on the GPU in
+  fragment passes into FloatType targets (needs
+  `renderer.capabilities.floatRenderable`; 18 passes a frame);
+- "cpu": the same fields by a CPU FFT (64² a cascade by default)
+  uploaded every frame;
+- "gerstner": the field's strongest waves (32 by default) summed in
+  the vertex shader (the lowest two graphics levels' choice);
+- "off": nothing drawn; every call still works.
+```
+
+Gameplay never reads the GPU: `heightAt`, `sampleAt` and `buoyancy` sum the deterministic CPU wave field (the strongest 512 waves by default), the same bits natively and in browsers, whatever the tier.
+
+The surface is a CDLOD quadtree of world-fixed patches chosen on the CPU and drawn instanced (no cracks, no swimming); its shading: Fresnel reflection of an equirect `environment` or an analytic sky (with a planar or screen-space reflection hook), Bruneton's slope-variance roughness from the spectrum, a GGX sun with glitter, refraction through `renderer.sceneColor` with Beer–Lambert absorption and scattering by depth (`renderer.sceneDepth`), shoaling over a seabed map (waves squeezed within 0.4 of the depth), Jacobian whitecaps, shore foam and the swash's run-up, light through crests, and the scene's fog. Cat's paws follow starhermit:weather's WindField (`setWindField`). Within WebGL2's texture units (at most 10 of a material's 12).
+
+From below (since API\_MINOR 44, `UNDERWATER_MINOR`; games at 41 to 43 read host API 1.43's module unchanged): the ocean's, a pond's and a WaterMaterial's surface seen from under the water shows its underside through Snell's window. The eye's ray refracts out into the air (n 1.33): inside the window the sky or environment along the refracted ray (the scene straight behind where something opaque lies above the surface) and the sun through it; toward the window's edge the water-to-air Fresnel mixes in the water's own deep colour, and beyond the critical angle (about 48.6° from straight up) the ray is totally reflected and only that colour shows. A WaterMaterial takes its geometry's normals as the surface's up side (either winding). An Ocean, a Pond or a WaterMaterial may be given to `renderer.underwater = { water }` (starhermit:scene): the renderer then reads the water's level, absorption and scattering, sun, sky light and ripples each frame (a pond is wet only over its rectangle; an ocean gives a heightfield of its real surface around the camera, which it keeps up to date in `update`, as the waterline map is).
 
 ### WaterTier
 
@@ -127,6 +148,18 @@ export interface WaterOpticsOptions { … }
 
 - `environmentIntensity?: number;`
 - `foamColor?: ColorInput;`
+
+- `shadows?: boolean;`
+
+  Since API\_MINOR 72 (`SHADER_LIGHTING_MINOR`; ignored before): the scene's main light's shadow on the water's sun (default true): its highlight and glitter, the light it sends into the water, the crests' and the foam's, from above and below; and the other lights' shadows. As three.js r185's Water, only a mesh that receives shadows takes them: set the Pond's or the WaterMaterial's mesh's `receiveShadow` (false by default), or the Ocean's (its surface takes it at each `update`). The shadow is the main light's (its `castShadow` and the casters'), so point the water's `sunDirection` (or `setSun`) where that light shines from. It costs a filtered shadow lookup a pixel where the main light casts shadows; graphics levels without shadow maps skip it.
+
+- `localLights?: boolean;`
+
+  Since API\_MINOR 72 (ignored before): the scene's other lights (point, spot, directional; with their shadows where the water takes shadows) on the water, default true: each one's highlight, its light on the foam and the light it sends into the water, seen from above (a lamp's pool on a river at night). A water pixel visits the lights the engine's own lighting visits there: the light slots, and of the clustered point and spot lights only those culled to its screen tile and depth, so give lamps a `distance`. Each light that reaches a pixel costs a highlight and its shadow lookup, as on a built-in surface in the water's place; without other lights it costs nothing.
+
+- `anisotropy?: number;`
+
+  Since API\_MINOR 72 (ignored before): the water's phase anisotropy, Henyey-Greenstein's g from -0.9 to 0.9 (clamped; default 0, an even medium as before). Above 0 the water carries light on forward: seen from above less of the sun and the other lights comes back out of it, looking toward the sun from below more.
 
 ### OceanOptions
 

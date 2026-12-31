@@ -7,11 +7,34 @@ english_only: true
 
 # `starhermit:flow`
 
-Engine **1.72.0** (host API 1.71), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.73.0** (host API 1.72), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:flow";
 ```
+
+Native grid simulation (since API\_MINOR 71, `FLOW_MINOR`; for a game declaring an older `engine.minor` the import throws a TypeError as the module evaluates). An engine extension: three.js has none. Water that flows over terrain, erodes it and soaks into it; heat, smoke or pollution that spreads; anything a game would loop over a grid of cells for every frame, run natively (starhermit-flow) instead of in script: on the job pool where the machine has cores, and the same bits natively and in browsers, at any thread count (lockstep games and replays can rely on it).
+
+A FlowGrid holds named fields: a number a cell, f32 or f16 (half the memory; values rounded to half floats after every op), or from API\_MINOR 72 (`HEIGHTMAP_MINOR`) u16 over a range. Cell (x, z)'s centre is at origin + ((x + 0.5) \* cell, (z + 0.5) \* cell) in world x, z. Fields come out of the game's heap (`engine.limits.heap_mib`): one past what is left throws a RangeError before it is made. A program's ops make fields of their own too (faces, temporaries), in the same heap.
+
+A FlowProgram is a list of ops run in order on `step(dt)`. Every op reads its inputs as they were when it started and writes each cell once; tiles of 16 x 16 cells where nothing can change (dry ground, no slope past the talus) sleep, with exactly the results of running them. Ops (JSON-like objects; every number optional unless said):
+
+- \{ op: "water", depth, ground, gravity: 9.81, friction: 0.012 (Manning n), damping: 0.12, maxSpeed: 8, courant: 0.5, maxSubsteps: 12 (1 to 64), film: 0.02 (metres below which friction stops flow), edges: "closed" \| \{ drain: rate \} (per second, at the grid's border), tracers: \[name \| \{ field, kind: "amount" \| "concentration" \}\], velocity: \[vx, vz\], sleep \}: shallow water as virtual pipes between cells over the ground (both f32 fields), substepped for stability; mass-conserving with closed edges; tracers ride the flow (amounts move with the water, concentrations mix); velocity fields, if named, get each cell's flow in m/s.
+- \{ op: "erode", ground, depth, velocity: \[vx, vz\], sediment, hardness, floor, capacity: 0.1, pickup: 0.5, settle: 0.5, minSlope: 0.02, ramp: 0.05, maxChange: 0.01 \}: flowing water picks up ground up to its carrying capacity (slope x speed x depth ramp) and drops the rest; ground + sediment is conserved. `hardness` (0..1, a field) slows pickup; ground never goes below `floor` (a field).
+- \{ op: "thermal", height, movable, talus: 0.8, wetTalus, wet, wetDepth: 0.001, rate: 4 \}: material slides down slopes steeper than the talus (rise over run; `wetTalus` where field `wet` is deeper than `wetDepth`), at most `movable` of it; height is conserved.
+- \{ op: "seep", depth, moisture, rate: 1e-5 (m/s), permeability (a field scaling rate), capacity: 0.3 (a number or a field), evaporate: 0, drain: 0 \}: surface water soaks into moisture up to the capacity; evaporation and drainage take water out (counted in the stats).
+- \{ op: "diffuse", field, rate \}: spreads a field (rate in m²/s), conserving its sum.
+- \{ op: "advect", field, velocity: \[vx, vz\] \}: carries a field along a velocity (semi-Lagrangian).
+- \{ op: "source", field, x, z, radius, rate \| amount, mode: "add" \| "set" \| "min" \| "max" \| "multiply", falloff: "smooth" \| "linear" \| "constant", min, max \}: a brush every step, `rate` per second or `amount` per step (springs, rain, drains with a negative rate).
+- \{ op: "stencil", code, params: \{ name: value \}, seed, region: \[x0, z0, x1, z1\] \}: per-cell formulas, one `field' = expression` line per field written (and `let name = expression` lines). Expressions read fields (`water`, or a neighbour `water[1, 0]`, offsets -4 to 4, clamped at the border), `$params`, dt, x, z, cell, time, step, pi; + - \* / %, comparisons (1 or 0), && \|\| !, `c ? a : b`; abs, min, max, clamp, floor, ceil, round, fract, sqrt, exp, log, pow, sin, cos, tan, atan2, tanh, mix, step, smoothstep, sign, hash(a, b), rand() (deterministic per cell, step and seed), lap(f) (the 5-point Laplacian over cell²). From API\_MINOR 72 (`PROCGEN_MINOR`) also perlin(a, b\[, c\]), fbm(a, b\[, c\[, octaves\]\]) and ridged(a, b\[, c\[, octaves\]\]): `starhermit:procgen`'s noise at that point with the op's seed (octaves a whole number 1 to 16, default 5); fields cannot be named so there. Older games' fields may be. From API\_MINOR 72 (`TERRAIN_EDIT_MINOR`) also noise(a, b\[, c\]) (perlin's other name) and curve(t, x0, y0, x1, y1, ...): the line through 2 to 16 points written as numbers, x rising, its ends held past them (as a TerrainSpline's curve profile reads it). Every right side reads the values from before the op.
+
+FlowMesh draws fields' summed heights (ground, or ground + water) as a Group of chunk Meshes whose BufferGeometry is written natively in place. `update()` meshes again only the chunks whose fields changed since they were meshed (at most `maxChunkMeshes`, nearest the camera first), and those whose stride changed: `lod` sets the stride by distance from `setCamera`'s position. Skirts hang `skirt` metres from every chunk's edges to hide the seams between strides. With `mask`, cells where the mask field is at most `min` drop `drop` metres below the first height field (a water surface that hides over dry ground).
+
+Fuel: a step costs its work (cells times each op's cost, times water substeps) over the threads that did it; reads, writes, brushes and meshes cost by the cells or vertices they touch. A browser's grids run on one thread. `timeCapMs` stops water substeps natively once that much time has passed: the result then depends on the machine, so lockstep games leave it out, and do not branch on `threads` (the stats' and the grid's), which are the machine's too.
+
+Heightmaps and weight maps (since API\_MINOR 72, `HEIGHTMAP_MINOR`) go between files and fields natively, with no loop in script: `await loadHeightmap(grid, "ground", "maps/island.png", { scale: 512 })`, `files.saveAs("island.r16", encodeHeightmap(grid, "ground", { format: "r16" }))`. A value is offset + scale \* sample: an integer file's samples run from 0 to 1, a float file's are its numbers, and scale 1 and offset 0 are the defaults. Rows run from a file's top, which is the grid's least z; `flip: "y"` turns that round. Files are read off the frame and unpacked a piece a frame, all maps sharing about 5 ms of a desktop core (a frame that unpacks an EXR's block of 16 rows takes what the block does, and the frames after it less); what one takes is checked against the heap and charged (by its samples and bytes) before it is read, one that does not fit beside the others being read waits for them, and everything it took goes back when the promise settles. The heap a file takes is lent from what the game has free: beside other files an eighth of the game's heap stays free, but a file read alone may leave the script as little as 1 MiB, so a game that makes much meanwhile can run out of script memory. A file may be longer than `files.readBytes` reads; a raw map past 8 MiB is read in pieces, except from a ZIP's compressed entry, which is inflated whole for any read of it: it is read whole and takes twice the file, and is refused where the heap has no room for that (store it uncompressed in the ZIP to read it in pieces). Browsers fetch package files of at most 16 MiB, so cut a larger map into tiles for them. Encoding is done in the call.
+
+Values a field takes from the game, a brush or a stencil are held within ±1e9 (f16 fields ±65504), NaN as 0.
 
 ### FlowRect
 
@@ -156,11 +179,22 @@ export class FlowGrid { … }
 - `readonly width: number;`
 - `readonly depth: number;`
 - `readonly cell: number;`
+
 - `readonly origin: [number, number];`
+
+  Its corner \[x, z\], in the coordinates it was made in.
+
+- `readonly originShift?: readonly [number, number, number];`
+
+  Since API\_MINOR 72 (`WORLD_ORIGIN_MINOR`; older games' grids have none): how far `starhermit:scene`'s `shiftWorldOrigin` moved the world's origin since the grid was made. The grid keeps the coordinates it was made in, where its `origin` and its fields' values are (a height field's heights among them: `y - originShift[1]` in the game's coordinates); every call that takes or gives a place (`brush`, `sample`, `samples`, `raycast`, `strataBrush`, `paint`'s region, a program's sources, `apply`, `setSource`, a PointSet's `project` and `read`, a `BiomeScatter`'s ground, a `Region.field`, a terrain material's FlowTexture weights) takes and gives the game's of the moment (a projection's and a scatter's y too), a FlowMesh made after a shift stands back by it, and `world.createHeightfieldTiles` places its tiles where the grid is, so the grid stays where it was in the world. `TerrainLayers` and `TerrainSpline`s take places in the grid's coordinates (the game's plus `originShift`), as its fields' heights are.
 
 - `addField(name: string, options?: { storage?: "f32" | "f16"; value?: number }): this;`
 
   Adds a field (1 to 32 letters, digits and \_), `value` everywhere.
+
+- `addField(name: string, options: { storage: "u16"; range: readonly [number, number]; value?: number }): this;`
+
+  From API\_MINOR 72 (`HEIGHTMAP_MINOR`): a field of 16-bit codes, the 65,536 evenly spaced values of `range` \[least, greatest\], half the memory of f32 and the levels of a 16-bit file of that range to the bit. A value is rounded to the nearest (values outside to an end) wherever it is stored, so slow changes need f32. The range is within 1e9, at least 1e-6 wide and at least 1/64 of its farther end from 0. The water op's depth and ground stay f32.
 
 - `has(name: string): boolean;`
 - `readonly fields: string[];`
@@ -179,6 +213,10 @@ export class FlowGrid { … }
 - `brush(name: string, brush: { x: number; z: number; radius: number; amount: number; mode?: "add" | "set" | "min" | "max" | "multiply"; falloff?: "smooth" | "linear" | "constant"; min?: number; max?: number }): number;`
 
   Changes a field within `radius` metres of world (x, z) (falloff smooth by default); the amount added times the cells' area.
+
+- `paint?(name: string, region: import("starhermit:polygon").Region, options?: { amount?: number; mode?: "add" | "set" | "min" | "max" | "multiply"; min?: number; max?: number; y?: number; rect?: FlowRect }): number;`
+
+  Since API\_MINOR 72 (`POLYGON_MINOR`; older games' grids have none): changes a field by `amount` (default 1) as `brush` does, each cell weighted by a starhermit:polygon Region's density at its centre (at height `y`, default 0), within `rect` (default the grid); cells where it is 0 are left as they are. The amount added times the cells' area. A region cannot read the field it paints.
 
 - `sum(name: string, rect?: FlowRect): number;`
 - `mean(name: string, rect?: FlowRect): number;`
@@ -335,6 +373,10 @@ export interface FlowMeshOptions { … }
 
 - `mask?: { field: string; min?: number; drop?: number };`
 
+- `holes?: string | null;`
+
+  Since API\_MINOR 72 (`HEIGHTFIELD_TILES_MINOR`): a field over 0.5 where there is no surface. Triangles are cut half way between an open cell's middle and a solid one's, where physics tiles and a Terrain end too; at a stride over 1 a vertex is open when any cell within half a stride of it is, so no hole closes with distance.
+
 - `maxChunkMeshes?: number;`
 
   Chunks meshed again an update at most (default 16).
@@ -367,4 +409,559 @@ export class FlowMesh extends Group { … }
 
 - `updateAll(): void;`
 - `dispose(): void;`
+
+Heightmaps and weight maps: the rest of this module is host API 1.72's (`HEIGHTMAP_MINOR`); older games' module has none of it.
+
+### HeightmapSource
+
+*type*
+
+```ts
+export type HeightmapSource = string | Uint8Array | ArrayBuffer | { readonly bytes: Uint8Array };
+```
+
+A package path; a tiled set's pattern; or a file's bytes, as `files.readBytes`, `files.open` and `fetch` give them. A pattern's `{x}` and `{y}` are a tile's column and row, `{i}` its number along the rows, `{udim}` 1001 + x + 10 y, and `{x:2}` is padded to two digits: "tile\_x\{x\}\_y\{y\}.png".
+
+### HeightmapFormat
+
+*type*
+
+```ts
+export type HeightmapFormat = "png16" | "png8" | "r16" | "r8" | "r32f" | "exr";
+```
+
+### HeightmapTiles
+
+*interface*
+
+```ts
+export interface HeightmapTiles { … }
+```
+
+- `x?: number;`
+
+  Tiles across and down. Default as many as there are files (`{i}`: a square of them); at most 256 a side and 4,096 in all.
+
+- `y?: number;`
+
+- `first?: number;`
+
+  The first number of `{x}`, `{y}` and `{i}` (default 0).
+
+- `yUp?: boolean;`
+
+  Whether rows are numbered from the bottom of the map.
+
+- `overlap?: number;`
+
+  Samples a tile shares with the next; the earlier tile's are kept. Default the sidecar's, else 1 where tiles have odd sides (1,009 or 1,025, as tools write them), else 0.
+
+### HeightmapOptions
+
+*interface*
+
+What a file does not say itself. Anything not given comes from the sidecar, then from the path's ending.
+
+```ts
+export interface HeightmapOptions { … }
+```
+
+- `format?: "auto" | HeightmapFormat;`
+
+  Default "auto": by the file's first bytes or its name (.r16, .raw and .raw16; .r8; .r32, .r32f and .f32). PNG is told 8 from 16 bits by its header. EXR: scanline files of half or float channels, uncompressed or with RLE, ZIP or ZIPS.
+
+- `width?: number;`
+
+  A raw file's size (default square; either side gives the other).
+
+- `height?: number;`
+
+- `endian?: "little" | "big";`
+
+  A raw file's byte order (default "little").
+
+- `flip?: "none" | "x" | "y" | "xy";`
+
+  Turns the whole map round, left to right (x) or top to bottom (y).
+
+- `scale?: number;`
+
+  value = offset + scale \* sample. Default 1 and 0; for a u16 field and an integer file, the field's range.
+
+- `offset?: number;`
+
+- `rect?: FlowRect;`
+
+  The cells written (default the whole grid).
+
+- `resample?: "none" | "nearest" | "bilinear";`
+
+  Fits a map of another size, corner sample to corner cell: "nearest", or "bilinear", which averages where the map is finer than the cells. Default "none": a RangeError names both sizes. A map resampled is held whole as 32-bit floats meanwhile, one map at a time: others that are to be resampled wait for it.
+
+- `channel?: string;`
+
+  The channel read: an image's "r", "g", "b" or "a", or an EXR's own name. Default a PNG's first, an EXR's "Y", "height", "Z" or "R", or its only one.
+
+- `sidecar?: string | object | false;`
+
+  A JSON file (its path; at most 64 KiB) or object with any of width, height, format, bpp (8, 16 or 32: which raw format; a PNG or an EXR says its own), endian, flip, scale, offset and overlap (of tiles): what `heightmapSidecar` and `starhermit-tools terrain` write, and Unreal's for raw files. Default the map's path with ".json" after it, or for raw files in place of its ending, where the package has it; a tiled set's is beside the tile numbered first, as "tile\_x0\_y0.png.json". false: none.
+
+- `tiles?: HeightmapTiles;`
+
+### HeightmapInfo
+
+*interface*
+
+```ts
+export interface HeightmapInfo { … }
+```
+
+- `format: HeightmapFormat;`
+- `width: number;`
+- `height: number;`
+
+- `bits: number;`
+
+  Bits a sample.
+
+- `channels: string[];`
+
+  "y" for one channel of an image, "r", "g", "b" and "a" of others, and an EXR's own names.
+
+### HeightmapEncodeOptions
+
+*interface*
+
+```ts
+export interface HeightmapEncodeOptions { … }
+```
+
+- `format?: HeightmapFormat;`
+
+  Default "png16", weights "png8". Raw formats hold one field.
+
+- `rect?: FlowRect;`
+
+- `range?: readonly [number, number];`
+
+  The values an integer file's first and last levels stand for. Default a u16 field's range, else the field's own least and greatest in the rectangle; weights 0 to 1.
+
+- `endian?: "little" | "big";`
+
+  A raw file's byte order (default "little").
+
+- `flip?: "none" | "x" | "y" | "xy";`
+
+### loadHeightmap
+
+*function*
+
+```ts
+export function loadHeightmap(grid: FlowGrid, field: string, source: HeightmapSource, options?: HeightmapOptions): Promise<HeightmapInfo>;
+```
+
+Reads a map into a field; its information, for a tiled set the whole map's size. Rejects with a NotFoundError for a file or a tile that is not there, an EncodingError for one that is not what it says, and a RangeError for a size that does not fit or a map the heap has no room for by itself; rows read before that stay written. Up to 8 maps load at once.
+
+### loadWeights
+
+*function*
+
+```ts
+export function loadWeights(grid: FlowGrid, fields: string | readonly string[], source: HeightmapSource, options?: Omit<HeightmapOptions, "channel"> & { channels?: readonly string[] }): Promise<HeightmapInfo>;
+```
+
+Reads an image's channels into a field each (one to four), as weights from 0 to 1: `channels` names them, default "r", "g", "b" and "a" in order.
+
+### describeHeightmap
+
+*function*
+
+```ts
+export function describeHeightmap(source: HeightmapSource, options?: HeightmapOptions): Promise<HeightmapInfo>;
+```
+
+What a map's file says of itself, without its pixels (a tiled set's first tile's).
+
+### encodeHeightmap
+
+*function*
+
+```ts
+export function encodeHeightmap(grid: FlowGrid, field: string, options?: HeightmapEncodeOptions): Uint8Array;
+```
+
+A field as a file's bytes, for `files.saveAs`. It is all done in this call, so a large PNG or EXR holds the frame. A PNG takes up to 3.4 times its samples' bytes of heap meanwhile, others twice; a RangeError where that is not left.
+
+### encodeWeights
+
+*function*
+
+```ts
+export function encodeWeights(grid: FlowGrid, fields: string | readonly string[], options?: HeightmapEncodeOptions): Uint8Array;
+```
+
+One to four fields as an image's channels.
+
+### heightmapSidecar
+
+*function*
+
+```ts
+export function heightmapSidecar(grid: FlowGrid, field: string, options?: HeightmapEncodeOptions): string;
+```
+
+The JSON to keep beside `encodeHeightmap`'s file of the same options: its size, its format and what its samples mean.
+
+Terrain layers (since API\_MINOR 72, `TERRAIN_EDIT_MINOR`; older games' module has none of this): ground made of an ordered stack of layers, none of which is ever baked into another, composed natively into a grid's `output` field (from a `base` field, or 0) and its `weights` fields (for createTerrainMaterial's `custom`, a FlowTexture or a Terrain). Hide, move, reorder or change a layer and only the 16 x 16 tiles it reached are composed again, from every layer: the result is the same bits as composing the new stack afresh, natively and in browsers, at any thread count.
+
+```text
+const t = new TerrainLayers(grid, { output: "ground", base: "rock", weights: ["grass", "road"] });
+t.add({ type: "noise", kind: "ridged", scale: 80, amplitude: 12, warp: { amount: 6 } });
+const road = new TerrainSpline([{ position: [0, 4, 0], width: 6 }, { position: [60, 9, 30], width: 6, roll: 0.05 }]);
+for (const p of road.points) p.weights = { road: 1 };
+t.add({ type: "spline", spline: road });
+scene.add(new SplineMesh(deck, road.curve, { repeat: true }));   // starhermit:splines
+// each frame: t.update(); flowMesh.update();
+```
+
+A layer gives each cell a value and a coverage (0 to 1), and its blend folds the value into the height composed below it, k being coverage times alpha: "add" h + k v (alpha −1 to 1: negative subtracts), "alpha" toward v by k, "set" toward v by the alpha alone wherever it covers (hard edges), "min" toward min(h, v) (only lowers), "max" toward max(h, v) (only raises). Paint lays a weight over the others (each scaled by 1 − k p, then k p added), so weights that sum to 1 still do. Order is by priority, then the order added.
+
+Layers: "field" (sculpted: brushes, paint and writes, held as sparse tiles), "noise" (starhermit:procgen's noise over the whole grid, curl warped and terraced: the base a material brush would give), "patch" (a disc, a rounded rectangle, a texture of heights or a mesh seen from above, moved and turned; `recapture()` takes the ground below it so a sculpted hill can be carried elsewhere) and "spline" (a TerrainSpline: a road levels its width, a river carves a bed, a ridge raises, an island raises the inside of a closed spline, a curve profile gives the height across).
+
+Memory: a layer holds what it touched (a field layer about 1 KiB a tile of values, as much for coverage and each weight painted; a texture 8 bytes a texel; a spline about 40 bytes a half cell along it), out of the game's heap beside the grid's fields: an edit that could take more than is left is a RangeError before it is made. Fuel: an update costs its work (cells times each layer's cost: about 1 a cell of a field layer, 6 of a disc, 24 an octave of noise, 8 plus 6 a segment near a cell of a spline) over the threads that did it, like a step; edits by the cells they touch. Nothing is composed until `update()` (at most `maxTiles` tiles a call), so a game spreads big changes over frames; an update with nothing pending costs a call.
+
+### TerrainBlend
+
+*type*
+
+```ts
+export type TerrainBlend = "add" | "min" | "max" | "set" | "alpha";
+```
+
+### TerrainProfile
+
+*type*
+
+```ts
+export type TerrainProfile = "road" | "river" | "ridge" | "island" | readonly (readonly [number, number])[];
+```
+
+"road" (alpha), "river" (min; `depth` metres deep in the middle), "ridge" (max), "island" (max; a closed spline, its inside at its points' mean height) or \[u, height\] points: height above the line at u = distance / half the width (the default blend in brackets).
+
+### TerrainLayerOptions
+
+*interface*
+
+```ts
+export interface TerrainLayerOptions { … }
+```
+
+- `name?: string;`
+
+- `priority?: number;`
+
+  Default: after the layers already there (the last one's priority plus 1).
+
+- `alpha?: number;`
+
+  −1 to 1 (default 1).
+
+- `visible?: boolean;`
+- `locked?: boolean;`
+
+- `blend?: TerrainBlend;`
+
+  Default "add" for field and noise layers, "alpha" for patches, the profile's for splines.
+
+### TerrainNoiseOptions
+
+*interface*
+
+```ts
+export interface TerrainNoiseOptions { … }
+```
+
+- `kind?: "perlin" | "fbm" | "ridged" | "billow" | "cells";`
+
+  Default "fbm".
+
+- `seed?: number;`
+
+- `octaves?: number;`
+
+  1 to 16 (default 5).
+
+- `scale?: number;`
+
+  Metres a lattice cell of the noise spans (default 64).
+
+- `amplitude?: number;`
+
+  value = offset + amplitude \* noise (defaults 0 and 1).
+
+- `offset?: number;`
+
+- `warp?: { amount: number; scale?: number } | null;`
+
+  Each cell's point moved about `amount` metres along curl noise of lattice `scale` metres (default 32) first: swirls instead of straight ridges.
+
+- `terrace?: { height: number; sharpness?: number } | null;`
+
+  Steps `height` metres apart whose treads flatten as `sharpness` (default 0.5) goes from 0 to 1.
+
+### TerrainPatchOptions
+
+*interface*
+
+```ts
+export interface TerrainPatchOptions { … }
+```
+
+- `shape?: "disc" | "rect" | "texture" | "mesh" | "captured";`
+
+  Default "disc". "captured" is what `options` says after `recapture()`: the ground it took, kept by `set` until it is given another shape.
+
+- `x?: number;`
+
+  Its centre (x, z), its height (`y`, added to a texture's or mesh's heights) and its turn about +Y in radians, as an object's rotation.y.
+
+- `z?: number;`
+- `y?: number;`
+- `angle?: number;`
+
+- `falloff?: number;`
+
+  Metres past its edge over which it fades (default 0).
+
+- `paint?: Record<string, number>;`
+
+  Weights it paints where it covers, 0 to 1 each.
+
+- `radius?: number;`
+
+  A disc's (default 1).
+
+- `width?: number;`
+
+  A rectangle's or texture's size in metres (default 2), and a rectangle's corners' radius.
+
+- `depth?: number;`
+- `corner?: number;`
+
+- `heights?: Float32Array;`
+
+  A texture's heights, `texels[0]` x `texels[1]` (at most 4,096 a side and 4,194,304), row by row along its x; `alphaMap` its coverage, 0 to 1 a texel (as a material's alphaMap; `alpha` is the layer's), or null.
+
+- `texels?: readonly [number, number];`
+- `alphaMap?: Float32Array | null;`
+
+- `geometry?: BufferGeometry;`
+
+  A mesh's geometry in the patch's frame, seen from above at `texel` metres (default the grid's cell): its highest surface over each texel, or with `side: "bottom"` its lowest; nothing where it has none. At most 1,048,576 triangles, which visit at most 67,108,864 texels between them, those near each in each row it spans (a closed mesh over the whole texture about twice its texels, fans too; a RangeError past that).
+
+- `texel?: number;`
+- `side?: "top" | "bottom";`
+
+### TerrainSplinePoint
+
+*interface*
+
+```ts
+export interface TerrainSplinePoint { … }
+```
+
+- `position: Vector3 | readonly [number, number, number];`
+
+- `width?: number;`
+
+  Metres across (default 4): the curve's scale across, so a deck one metre wide laid along `curve` with starhermit:splines is the road's width.
+
+- `falloff?: number;`
+
+  Metres past the width over which it fades (default 2).
+
+- `roll?: number;`
+
+  Radians the road banks about the curve, its top toward the right, as SplineCurve3's roll.
+
+- `weights?: Record<string, number>;`
+
+  Weights painted along it, 0 to 1 each, eased from point to point.
+
+- `type?: "curve" | "linear";`
+
+### TerrainSpline
+
+*class*
+
+A spline that shapes ground. Every layer added with it follows its points and options after `update()`.
+
+```ts
+export class TerrainSpline { … }
+```
+
+- `constructor(points: readonly TerrainSplinePoint[], options?: { closed?: boolean; profile?: TerrainProfile; depth?: number });`
+- `points: TerrainSplinePoint[];`
+- `closed: boolean;`
+- `profile: TerrainProfile;`
+
+- `depth: number;`
+
+  A river's depth in metres (default 1).
+
+- `readonly curve: SplineCurve3;`
+
+  The SplineCurve3 through the points, with their roll and width (scale across): what the ground is shaped under, read every half cell. Lay meshes along it with starhermit:splines (SplineMesh, sweep) and they lie on the ground.
+
+- `update(): this;`
+
+  After changing points or options: a new curve, and its layers' old and new footprints composed at the next update.
+
+### TerrainLayer
+
+*class*
+
+A layer of a TerrainLayers stack. Changing its priority, alpha, visibility or blend composes what it covers again; methods of another type's layer throw a TypeError, as do edits of a locked one.
+
+```ts
+export class TerrainLayer { … }
+```
+
+- `readonly stack: TerrainLayers;`
+- `readonly type: "field" | "noise" | "patch" | "spline";`
+- `name: string;`
+- `priority: number;`
+- `alpha: number;`
+- `visible: boolean;`
+- `locked: boolean;`
+- `blend: TerrainBlend;`
+- `readonly spline: TerrainSpline | null;`
+
+- `readonly options: (TerrainNoiseOptions & TerrainPatchOptions) | undefined;`
+
+  A noise layer's or patch's options as last set.
+
+- `set(options: TerrainNoiseOptions | TerrainPatchOptions): this;`
+
+  A noise layer's or patch's options changed (the others kept). The layer's own settings (`alpha`, `priority`, `visible`, `locked`, `blend`, `name`) are its properties: in `set` they are a TypeError, and `options` leaves out those `add` took.
+
+- `move(x: number, z: number, y?: number, angle?: number): this;`
+
+  A patch moved, raised and turned: where it was is, after the update, the ground without it, to the bit.
+
+- `rotate(angle: number): this;`
+
+- `recapture(): this;`
+
+  The ground the layers below give under a patch (its falloff too) becomes its texture, relative to its `y`, its coverage its alphaMap: moved, it carries that ground. Its `options` then say shape "captured" and falloff 0; `set` keeps that ground (other options change) until it is given a `shape` other than "captured", and a shape's own options without one are a TypeError.
+
+- `brush(brush: { x: number; z: number; radius: number; amount?: number; mode?: "add" | "set" | "erase"; falloff?: "smooth" | "linear" | "constant" }): this;`
+
+  Sculpts a field layer within `radius` metres of (x, z), falloff "smooth" by default: "add" adds `amount` times the falloff, "set" moves toward `amount` (a height) and covers the cells by the falloff, "erase" takes the layer away.
+
+- `paint(weight: string, brush: { x: number; z: number; radius: number; amount?: number; falloff?: "smooth" | "linear" | "constant" }): this;`
+
+  Paints a field layer's weight toward `amount` (0 to 1, default 1).
+
+- `write(values: ArrayLike<number>, rect?: FlowRect): this;`
+
+  A field layer's cells (the whole grid without `rect`) set and covered from `values`, row by row: a heightmap's change, a captured stroke.
+
+- `read(out?: Float32Array, rect?: FlowRect): Float32Array;`
+
+  A field layer's values (0 where it holds none).
+
+- `clear(): this;`
+- `remove(): void;`
+
+### TerrainTiming
+
+*interface*
+
+```ts
+export interface TerrainTiming { … }
+```
+
+- `layer: TerrainLayer;`
+- `name: string;`
+
+- `cells: number;`
+
+  Cells it covered in the last update.
+
+- `work: number;`
+
+  Its work in the crate's units (fuel times 4).
+
+- `ms: number;`
+
+  Its share of the last update's time, by work.
+
+### TerrainLayers
+
+*class*
+
+```ts
+export class TerrainLayers { … }
+```
+
+- `constructor(grid: FlowGrid, options: { output: string; base?: string; weights?: readonly string[]; maxTiles?: number });`
+
+  Composes into `output` from `base` (a field of the grid, say a loaded heightmap; default 0 under every layer), painting up to 8 `weights` fields (all different). Every tile is pending at first. At most 16 stacks at once.
+
+- `readonly grid: FlowGrid;`
+- `readonly output: string;`
+- `readonly base: string | null;`
+- `readonly weights: readonly string[];`
+
+- `maxTiles: number;`
+
+  Tiles of 16 x 16 cells `update()` composes at most (default 256).
+
+- `readonly layers: TerrainLayer[];`
+
+  In the order composed. At most 256.
+
+- ```ts
+  add(layer: TerrainLayerOptions & (
+      | { type: "field" }
+      | ({ type: "noise" } & TerrainNoiseOptions)
+      | ({ type: "patch" } & TerrainPatchOptions)
+      | { type: "spline"; spline: TerrainSpline }
+    )): TerrainLayer;
+  ```
+
+- `get(name: string): TerrainLayer | undefined;`
+
+- `readonly pending: number;`
+
+  Tiles still to compose.
+
+- `readonly bytes: number;`
+
+  Bytes its layers hold, out of the game's heap.
+
+- `update(maxTiles?: number): number;`
+
+  Composes up to `maxTiles` pending tiles, row by row; how many. Tiles where the base changed since are composed again first.
+
+- `compose(): this;`
+
+  Every pending tile now.
+
+- `collapse(upTo?: TerrainLayer): TerrainLayer;`
+
+  The layers from the first up to `upTo` (default all) become one field layer giving the same ground and weights to the bit (it hides the base in its tiles). A locked or hidden layer among them is a TypeError, as is a layer of another stack or one removed (here and in `export`).
+
+- `export(layer: TerrainLayer, field: string, options?: { alone?: boolean; channel?: string }): this;`
+
+  Writes into field `field` (not one the stack composes or reads) the ground from the base and the visible layers up to `layer`, or with `alone` that layer by itself over 0, or with `channel` that weight: then `encodeHeightmap`.
+
+- `timings(): TerrainTiming[];`
+
+  Each layer's share of the last update that composed anything.
+
+- `dispose(): void;`
+
+  Frees its layers (the fields keep what was composed); its spline layers let go of their TerrainSplines. A grid's dispose frees its stacks too.
 {% endraw %}

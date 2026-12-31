@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:physics`
 
-Engine **1.72.0** (host API 1.71), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.73.0** (host API 1.72), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:physics";
@@ -117,8 +117,22 @@ export type ShapeDesc =
       indices?: ArrayLike<number> | null;
       geometry?: GeometryLike;
       scale?: VectorLike;
+      triangleMaterials?: ArrayLike<number> | "groups" | null;
     }
-  | { type: "heightfield"; rows: number; columns: number; heights: ArrayLike<number>; size: { x: number; z: number } }
+  | {
+      type: "heightfield";
+      rows: number;
+      columns: number;
+      heights: ArrayLike<number>;
+      size: { x: number; z: number };
+      cellMaterials?: ArrayLike<number> | null;
+      holes?: ArrayLike<number> | null;
+      /** With a Uint16Array of heights only. */
+      scale?: number;
+      offset?: number;
+      thickness?: number;
+      simpleStride?: 1 | 2 | 4 | 8 | 16 | 32 | 64;
+    }
   | { type: "plane" }
   | { type: "triangle"; a: VectorLike; b: VectorLike; c: VectorLike };
 ```
@@ -132,6 +146,15 @@ A shape's description. Convex shapes (sphere, box, capsule, cylinder, cone, conv
 - `heightfield`: `rows` x `columns` heights (row by row, rows along Z), spanning `size` centred on the collider (2 to 16,384 a side, at most 4,194,304 heights); each cell split from its (column, row) corner to (column + 1, row + 1); solid below its surface.
 - `plane`: the half-space below the collider's local XZ plane.
 - `triangle`: one two-sided triangle.
+
+From API\_MINOR 72 (`PHYSICS_MATERIALS_MINOR`) `triangleMaterials` gives each triangle of `indices` a place (0 to 255) in its collider's `materials`, or "groups" takes the geometry's (three's BufferGeometry.groups, their materialIndex); `cellMaterials` does for each of a heightfield's (rows - 1) x (columns - 1) cells, row by row.
+
+From API\_MINOR 72 (`HEIGHTFIELD_TILES_MINOR`) a heightfield also takes
+
+- `heights` as a Uint16Array with `scale` and `offset` (metres a step and the height of 0; default 1 and 0), kept in 16 bits.
+- `holes`, an entry for each cell: not 0, and there is no ground.
+- `thickness`: what has sunk less than this many metres is pushed back up, and what is deeper is under the ground and meets its underside. Infinity (solid below) is the default, and 0 (two-sided, so caves work) with holes.
+- `simpleStride`: contacts and continuous motion (`ccd`) touch the surface through every 2nd, 4th … 64th sample, which must divide rows - 1 and columns - 1; queries and the character controller the full one. With holes the contacts keep the full one too.
 
 ### Shape
 
@@ -157,6 +180,124 @@ export class Shape { … }
 ```ts
 export function createShape(desc: ShapeDesc): Shape;
 ```
+
+### CombineMode
+
+*type*
+
+```ts
+export type CombineMode = "geometricMean" | "average" | "min" | "multiply" | "max";
+```
+
+How a contact combines its two surfaces' values. Each surface may name a mode; of two, the later in this order decides. Where neither names one, friction is the geometric mean and restitution the larger.
+
+### PhysicalMaterialDesc
+
+*interface*
+
+```ts
+export interface PhysicalMaterialDesc { … }
+```
+
+- `density?: number;`
+
+  kg/m³, default 1.
+
+- `friction?: number;`
+
+  Default 0.5.
+
+- `restitution?: number;`
+
+  0 to 1, default 0.
+
+- `frictionCombine?: CombineMode | null;`
+- `restitutionCombine?: CombineMode | null;`
+
+- `surfaceType?: string | number | null;`
+
+  The game's own name or number for footsteps, decals and the like.
+
+- `userData?: unknown;`
+
+### PhysicalMaterial
+
+*class*
+
+What a surface is made of, shared by any number of colliders (since API\_MINOR 72, `PHYSICS_MATERIALS_MINOR`). It does not change; give a collider another. Hits and contact events name the one they touched.
+
+```ts
+export class PhysicalMaterial { … }
+```
+
+- `constructor(desc?: PhysicalMaterialDesc);`
+- `readonly density: number;`
+- `readonly friction: number;`
+- `readonly restitution: number;`
+- `readonly frictionCombine: CombineMode | null;`
+- `readonly restitutionCombine: CombineMode | null;`
+- `readonly surfaceType: string | number | null;`
+- `readonly userData: unknown;`
+
+### CollisionProfile
+
+*interface*
+
+What a collider collides with (since API\_MINOR 72). Two colliders push each other when each one's `mask` has a bit of the other's `category`; where not, but each one's `mask` or `overlapMask` has, their touches are only reported (events with `sensor` true). A `sensor` only reports, and queries skip it unless they include sensors.
+
+```ts
+export interface CollisionProfile { … }
+```
+
+- `category: number;`
+- `mask: number;`
+
+- `overlapMask?: number;`
+
+  Default 0.
+
+- `sensor?: boolean;`
+
+  Default false.
+
+### CollisionChannel
+
+*const*
+
+```ts
+export const CollisionChannel: {
+    readonly Default: 1;
+    readonly WorldStatic: 2;
+    readonly WorldDynamic: 4;
+    readonly Pawn: 8;
+    readonly Vehicle: 16;
+    readonly Projectile: 32;
+    readonly Debris: 64;
+    readonly Trigger: 128;
+  };
+```
+
+The category bits the built-in profiles use; a collider's default category is `Default` (1). Bits from 256 up are the game's own.
+
+### defineCollisionProfile
+
+*function*
+
+```ts
+export function defineCollisionProfile(name: string, profile: CollisionProfile): void;
+```
+
+Names a profile for `ColliderDesc.profile` and `setCollisionProfile` (an existing name is replaced, for colliders made or set after). Built in, by category: Default `blockAll`, `overlapAll` (a sensor) and `queryOnly` (rays and casts find it, nothing touches it); `noCollision`; `worldStatic`, `worldDynamic`, `pawn` and `vehicle`, which push everything; `spectator` (a Pawn only Default and WorldStatic stop); `projectile` (not other projectiles nor Debris); `debris` (only Default and WorldStatic); `ragdoll` (WorldDynamic, not Pawn nor Debris); `invisibleWallForPawns`; the sensors `trigger` (any) and `pawnTrigger` (Pawn only).
+
+### collisionProfile
+
+*function*
+
+```ts
+export function collisionProfile(name: string): Readonly<Required<CollisionProfile>>;
+```
+
+The profile of that name; a TypeError without one.
 
 ### BodyType
 
@@ -204,6 +345,30 @@ export interface BodyDesc { … }
 
   Placed by `PhysicsWorld.sync`.
 
+- `mass?: number | null;`
+
+  From API\_MINOR 72; see RigidBody's members of the same names.
+
+- `centerOfMass?: VectorLike | null;`
+- `sleepThreshold?: number;`
+- `lockTranslation?: AxisLocks;`
+- `lockRotation?: AxisLocks;`
+- `sleepEvents?: boolean;`
+
+- `solverIterations?: number;`
+
+  From API\_MINOR 72 (`PHYSICS_JOINTS_MINOR`): see RigidBody.
+
+### AxisLocks
+
+*type*
+
+```ts
+export type AxisLocks = boolean | readonly [boolean, boolean, boolean] | { x?: boolean; y?: boolean; z?: boolean };
+```
+
+World axes: all, none, or each of x, y and z.
+
 ### ColliderDesc
 
 *interface*
@@ -236,11 +401,35 @@ export interface ColliderDesc { … }
 
   Reports touches (events) without pushing.
 
-- `collisionGroups?: { category?: number; mask?: number };`
+- `collisionGroups?: { category?: number; mask?: number; overlapMask?: number };`
 
-  Two colliders collide when each one's category shares a bit with the other's mask (defaults: category 1, mask 0xffffffff).
+  Two colliders collide when each one's category shares a bit with the other's mask (defaults: category 1, mask 0xffffffff). From API\_MINOR 72 with `overlapMask`, default 0: see CollisionProfile.
 
 - `userData?: unknown;`
+
+- `material?: PhysicalMaterial | null;`
+
+  From API\_MINOR 72: gives the density, friction, restitution and modes not given here.
+
+- `materials?: readonly PhysicalMaterial[] | null;`
+
+  From API\_MINOR 72: what a trimesh's `triangleMaterials` or a heightfield's `cellMaterials` name, at most 256; an index past its end is the collider's own material.
+
+- `frictionCombine?: CombineMode | null;`
+- `restitutionCombine?: CombineMode | null;`
+
+- `profile?: string | CollisionProfile | null;`
+
+  From API\_MINOR 72: a profile or its name; `collisionGroups` and `sensor` given here win over it.
+
+- `oneWay?: VectorLike | null;`
+
+  From API\_MINOR 72; see Collider's members of the same names.
+
+- `surfaceVelocity?: VectorLike | null;`
+- `contactEvents?: "begin" | "persist" | null;`
+- `contactThreshold?: number;`
+- `walkableSlope?: number | null;`
 
 ### QueryFilter
 
@@ -258,7 +447,9 @@ export interface QueryFilter { … }
 
   Default false.
 
-- `exclude?: RigidBody | null;`
+- `exclude?: RigidBody | Collider | readonly (RigidBody | Collider)[] | null;`
+
+  Passed over. From API\_MINOR 72 also a collider, or a list of up to 4096 bodies and colliders; the character controller's moves heed it from then too.
 
 ### RigidBody
 
@@ -284,14 +475,17 @@ export class RigidBody { … }
 - `readonly angularVelocity: Vec3;`
 - `readonly isSleeping: boolean;`
 
-- `readonly mass: number;`
+- `get mass(): number;`
 
-  From its colliders' densities (dynamic bodies; 0 otherwise).
+  From its colliders' densities (dynamic bodies; 0 otherwise). From API\_MINOR 72 it can be set, in kg from 1e-6 to 1e12: the colliders then only say how it is spread; null goes back to their sum.
 
-- `readonly centerOfMass: Vec3;`
+- `set mass(mass: number | null);`
 
-  In the body's frame.
+- `get centerOfMass(): Vec3;`
 
+  In the body's frame. From API\_MINOR 72 it can be set (the inertia about it stays as it was about the colliders' own); null goes back.
+
+- `set centerOfMass(center: VectorLike | null);`
 - `readonly colliders: readonly Collider[];`
 
 - `readonly removed: boolean;`
@@ -320,6 +514,45 @@ export class RigidBody { … }
 
 - `wakeUp(): void;`
 
+Since API\_MINOR 72 (`PHYSICS_MATERIALS_MINOR`): changing any of these wakes the body.
+
+- `gravityScale: number;`
+
+  As in BodyDesc.
+
+- `linearDamping: number;`
+- `angularDamping: number;`
+- `canSleep: boolean;`
+- `ccd: boolean;`
+
+- `sleepThreshold: number;`
+
+  Scales the world's speeds under which it falls asleep (default 1; 0: never).
+
+- `get lockTranslation(): [boolean, boolean, boolean];`
+
+  World axes a dynamic body does not move along (its centre of mass), and does not turn about: what hits it meets a wall there. Default none.
+
+- `set lockTranslation(locked: AxisLocks);`
+- `get lockRotation(): [boolean, boolean, boolean];`
+- `set lockRotation(locked: AxisLocks);`
+
+- `sleepEvents: boolean;`
+
+  Told of in `world.sleepEvents` (default false).
+
+- `solverIterations: number;`
+
+  From API\_MINOR 72 (`PHYSICS_JOINTS_MINOR`): velocity and position iterations its contacts and joints have at least, up to 256 (default 0: the world's). Only they get the extra passes: a heavy chain's end, a ragdoll's hands.
+
+- `sleep(): void;`
+
+  Puts a dynamic body to sleep, still where it is until something wakes it.
+
+- `sweepNextKinematicPose(position: VectorLike, quaternion?: QuaternionLike, filter?: QueryFilter): ShapeHit | null;`
+
+  Kinematic bodies: `setNextKinematicPose`, stopping short of the first collider in the way that its own colliders would push (they must be convex; turning is not swept, and what it already touches stops it only when it moves into it): that hit, or null for a clear way. When either collider asks for `contactEvents`, the next step's `world.contacts` has it too, as a "sweep".
+
 ### Collider
 
 *class*
@@ -332,26 +565,255 @@ export class Collider { … }
 - `readonly world: PhysicsWorld;`
 - `readonly id: number;`
 - `readonly body: RigidBody;`
-- `readonly shape: Shape;`
-- `readonly sensor: boolean;`
+
+- `get shape(): Shape;`
+
+  Settable from API\_MINOR 72, as is `sensor`.
+
+- `set shape(shape: Shape | ShapeDesc);`
+- `sensor: boolean;`
 - `userData: unknown;`
+
+Since API\_MINOR 72 (`PHYSICS_MATERIALS_MINOR`). Changing any of these wakes the body and the bodies about the collider.
+
+- `readonly position: Vec3;`
+
+  Its place on its body.
+
+- `readonly quaternion: Quat;`
+- `setPosition(position: VectorLike, quaternion?: QuaternionLike): void;`
+
+- `containsPoint(point: VectorLike): boolean;`
+
+  Since API\_MINOR 72 (`LEVEL_STREAMING_MINOR`): whether a point in the world is in this collider: inside its sphere, box, capsule or hull, or below its plane, or within a millimetre of it. A mesh or triangle, which holds no volume, holds only the points that near its surface. Its groups and `sensor` do not matter, and it makes no object (streaming volumes ask it each frame).
+
+- `density: number;`
+- `friction: number;`
+- `restitution: number;`
+
+- `frictionCombine: CombineMode | null;`
+
+  null: it names none (see CombineMode).
+
+- `restitutionCombine: CombineMode | null;`
+
+- `material: PhysicalMaterial | null;`
+
+  Setting one sets the five above; each can then be changed on its own. null leaves them.
+
+- `materials: readonly PhysicalMaterial[] | null;`
+
+- `get collisionGroups(): { category: number; mask: number; overlapMask: number };`
+
+  Setting it changes the members given.
+
+- `set collisionGroups(groups: { category?: number; mask?: number; overlapMask?: number });`
+- `setCollisionProfile(profile: string | CollisionProfile): void;`
+
+- `get oneWay(): Vec3 | null;`
+
+  Solid only against what comes from this side, a direction in the collider's frame (a platform's up): bodies and characters that meet it from elsewhere pass through, and it holds them once they are clear. Rays and casts hit it from any side.
+
+- `set oneWay(direction: VectorLike | null);`
+
+- `get surfaceVelocity(): Vec3;`
+
+  How its surface runs, in its frame (m/s): friction carries what lies on it along, as on a conveyor belt. null or zero: it does not.
+
+- `set surfaceVelocity(velocity: VectorLike | null);`
+
+- `contactEvents: "begin" | "persist" | null;`
+
+  Its contacts in `world.contacts` (`PHYSICS_CONTACTS_MINOR`): the step they "begin", or also each step they "persist". Default null. Of two colliders the one asking for more decides.
+
+- `contactThreshold: number;`
+
+  Contacts pressing less than this (N·s a step) do not count, and begin when they reach it. Default 0.
+
+- `get walkableSlope(): number | null;`
+
+  Radians (`CHARACTER_MOVER_MINOR`): the steepest slope of it that characters walk up and stand on, instead of their own limits (π: all of it; 0: only where it is level). It stops none that swim or fly. Its slopes they walk along, even or not; a face of it that is upright or overhangs, which walking cannot climb, they still step up as a kerb or stair if it is low enough. null (the default): their own.
+
+- `set walkableSlope(slope: number | null);`
 
 ### JointType
 
 *type*
 
 ```ts
-export type JointType = "fixed" | "ball" | "hinge" | "slider" | "distance" | "rope" | "spring" | "coneTwist";
+export type JointType = "fixed" | "ball" | "hinge" | "slider" | "distance" | "rope" | "spring" | "coneTwist" | "sixDof";
 ```
 
 - fixed: the bodies keep their relative pose.
 - ball: the anchors meet; rotation is free.
-- hinge: rotation only about `axis` (in A's frame; default Z), with optional `limits` (radians within ±π) and `motor`.
+- hinge: rotation only about `axis` (in A's frame; default Z), with optional `limits` (radians within ±π; from API\_MINOR 72 any number of turns, unless `turns: false`) and `motor`.
 - slider: B's anchor moves along `axis` (default X) only, rotation locked; `limits` in metres, `motor`.
 - distance: the anchors stay `length` apart.
 - rope: between `minLength` (default 0) and `maxLength`.
 - spring: soft toward `length`, `frequency` Hz (default 2), `dampingRatio` (default 0.5).
 - coneTwist: a ball whose `axis` (default Y) stays within `swing` radians and twists within `twist` (default ±π).
+- sixDof (from API\_MINOR 72, `PHYSICS_JOINTS_MINOR`): each of its `axes` free, locked or limited: x along `axis` (default X), y along `normal` (default: Y made perpendicular, or X when `axis` is near Y), z along their cross product, the twist about x and two swings about y and z. By default the linear axes are locked and the angular free (a ball). One free angular axis makes a hinge that counts turns.
+
+### JointAxisMotion
+
+*type*
+
+```ts
+export type JointAxisMotion = "free" | "locked" | [number, number];
+```
+
+Since API\_MINOR 72: how a six-DOF axis moves: free, locked, or between \[min, max\] (metres; radians, the twist within ±π, swings within ±0.99π, a turn-counting single axis any number of turns).
+
+### JointAxisDesc
+
+*interface*
+
+Since API\_MINOR 72: an axis and how its limits give. Stiffness (N/m or N·m/rad) or damping above 0 make the limits springs that push only once crossed; restitution (0 to 1) bounces off rigid ones.
+
+```ts
+export interface JointAxisDesc { … }
+```
+
+- `motion?: JointAxisMotion;`
+- `stiffness?: number;`
+- `damping?: number;`
+- `restitution?: number;`
+
+### JointStrength
+
+*interface*
+
+Since API\_MINOR 72: a drive's spring (N/m and N·s/m, or N·m/rad and N·m·s/rad; per kilogram, or kg·m², with `acceleration`) and its most force or torque (default Infinity).
+
+```ts
+export interface JointStrength { … }
+```
+
+- `stiffness?: number;`
+- `damping?: number;`
+- `maxForce?: number;`
+
+### LinearDriveDesc
+
+*interface*
+
+Since API\_MINOR 72: pulls anchor B toward `target` (its offset from anchor A along the joint's axes, metres) at `velocity` (m/s). A slider's are numbers along its axis, the target from where it was made; a vector on a slider is a TypeError. Six-DOF joints drive their unlocked axes. Rows are implicit, so stiff drives stay stable.
+
+```ts
+export interface LinearDriveDesc { … }
+```
+
+- `target?: VectorLike | number;`
+- `velocity?: VectorLike | number;`
+- `stiffness?: number;`
+- `damping?: number;`
+
+- `maxForce?: number;`
+
+  All axes together (N), default Infinity.
+
+- `acceleration?: boolean;`
+
+  Stiffness and damping per unit of the mass moved (default false).
+
+### AngularDriveDesc
+
+*interface*
+
+Since API\_MINOR 72: turns B toward `target` (a rotation from the rest pose in A's frame) at `velocity` (rad/s in A's frame). A hinge's are numbers about its axis: the target its angle in radians, any number of turns. A rotation or vector on a hinge, a `swing` on a hinge, or an angle on another joint, is a TypeError. "slerp" pulls the shortest way with the one strength; "twistSwing" pulls the twist with it and the swings with `swing` (default: the same strength; a hinge has no swings).
+
+```ts
+export interface AngularDriveDesc { … }
+```
+
+- `mode?: "slerp" | "twistSwing";`
+- `target?: QuaternionLike | number;`
+- `velocity?: VectorLike | number;`
+- `stiffness?: number;`
+- `damping?: number;`
+- `maxForce?: number;`
+- `swing?: JointStrength;`
+- `acceleration?: boolean;`
+
+### JointDrive
+
+*interface*
+
+Since API\_MINOR 72: `joint.setDrive`'s argument; null turns a part off, a part not given stays. Linear drives on sliders and six-DOF joints, angular on hinges, balls, cone twists and six-DOF joints.
+
+```ts
+export interface JointDrive { … }
+```
+
+- `linear?: LinearDriveDesc | null;`
+- `angular?: AngularDriveDesc | null;`
+
+### JointProfile
+
+*interface*
+
+Since API\_MINOR 72: joint settings by name (`defineJointProfile`), for `createJoint({ profile })` and `joint.setProfile`. Also the same names on a JointDesc.
+
+```ts
+export interface JointProfile { … }
+```
+
+- `axes?: { x?: JointAxisMotion | JointAxisDesc; y?: JointAxisMotion | JointAxisDesc; z?: JointAxisMotion | JointAxisDesc; twist?: JointAxisMotion | JointAxisDesc; swing1?: JointAxisMotion | JointAxisDesc; swing2?: JointAxisMotion | JointAxisDesc };`
+
+  Six-DOF joints.
+
+- `softLimits?: { stiffness?: number; damping?: number } | null;`
+
+  Limits as springs (a hinge's and cone's twist, a cone's swing, a slider's and rope's length, every six-DOF axis); null: rigid.
+
+- `restitution?: number;`
+
+  The same limits bounce back at this share of the speed (0 to 1).
+
+- `swingCone?: boolean;`
+
+  Six-DOF: the swings, limited ± each, share an elliptical cone.
+
+- `drive?: JointDrive | null;`
+
+- `projection?: number | { linear?: number; angular?: number };`
+
+  Of the error left after solving, the share (0 to 1) taken out by moving body B alone, joints in order from the first body: chains of any mass ratio stay together. A body also jointed to one that does not move (a bridge's far post) or moved by two projected joints, and the bodies leading to it, are left to the solver: use `substeps` there. Default 0.
+
+- `massScale?: [number, number];`
+
+  Scales bodies A's and B's inverse mass and inertia in this joint (default \[1, 1\]; 0: the joint does not move that body).
+
+- `parentDominates?: boolean;`
+
+  massScale \[0, 1\]: body A leads, B follows.
+
+- `plasticity?: number | { linear?: number; angular?: number };`
+
+  A drive (or spring joint) pulled further than this from its target (metres, radians) moves the target to stay this far: it keeps the bend. Default Infinity.
+
+- `breakForce?: number;`
+- `breakTorque?: number;`
+
+### defineJointProfile
+
+*function*
+
+```ts
+export function defineJointProfile(name: string, profile: JointProfile): void;
+```
+
+Since API\_MINOR 72: names a joint profile.
+
+### jointProfile
+
+*function*
+
+```ts
+export function jointProfile(name: string): Readonly<JointProfile>;
+```
+
+Since API\_MINOR 72: a named joint profile (TypeError when none).
 
 ### JointDesc
 
@@ -392,6 +854,28 @@ export interface JointDesc { … }
 - `breakTorque?: number;`
 - `userData?: unknown;`
 
+- `normal?: VectorLike;`
+
+  From API\_MINOR 72: a six-DOF joint's second axis.
+
+- `profile?: string | JointProfile;`
+
+  From API\_MINOR 72: settings by name, under those given here.
+
+- `turns?: boolean;`
+
+  From API\_MINOR 72: hinges (and six-DOF joints with one free angular axis) count turns, so their angle and limits go past half a turn, and so does a hinge's drive angle; a six-DOF drive's target is a rotation, taken the short way (default true).
+
+- `axes?: JointProfile["axes"];`
+- `softLimits?: JointProfile["softLimits"];`
+- `restitution?: number;`
+- `swingCone?: boolean;`
+- `drive?: JointDrive | null;`
+- `projection?: JointProfile["projection"];`
+- `massScale?: [number, number];`
+- `parentDominates?: boolean;`
+- `plasticity?: JointProfile["plasticity"];`
+
 ### Joint
 
 *class*
@@ -416,11 +900,344 @@ export class Joint { … }
 
   The force and torque it applied in the last step.
 
+Since API\_MINOR 72 (`PHYSICS_JOINTS_MINOR`). Changes wake both bodies and keep measuring from the pose the joint was made in; refused ones throw and change nothing.
+
+- `setDrive(drive: JointDrive | null): void;`
+
+  Drives toward targets and velocities (see JointDrive).
+
+- `setDriveTarget(target: { linear?: VectorLike | number; angular?: QuaternionLike | number }): void;`
+
+  Moves the drives' targets only (numbers on a hinge's angular and a slider's linear drive, as in JointDrive).
+
+- ```ts
+  readonly drive: {
+      linear: { target: Vec3 | number; velocity: Vec3 | number; stiffness: number; damping: number; maxForce: number; acceleration: boolean };
+      angular: { mode: "slerp" | "twistSwing"; target: Quat | number; velocity: Vec3 | number; stiffness: number; damping: number; maxForce: number; swing: Required<JointStrength>; acceleration: boolean };
+    };
+  ```
+
+  The drives now (plasticity may have moved their targets); a hinge's angular and a slider's linear target and velocity as numbers.
+
+- `setLimits(limits: [number, number] | null | { swing?: number; twist?: [number, number] } | JointProfile["axes"]): void;`
+
+  Hinges, sliders and ropes: \[min, max\] (null: none); cone twists: \{ swing, twist \}; six-DOF joints: their axes as in JointProfile.
+
+- `setSpring(spring: { length?: number; frequency?: number; dampingRatio?: number } | { stiffness?: number; damping?: number } | null): void;`
+
+  Spring joints: \{ length, frequency, dampingRatio \}; hinges, sliders, ropes, cone twists and six-DOF joints: their limits' springs (null: rigid). Fixed, ball and distance joints have no limits: it throws a TypeError.
+
+- `setBreak(limits: { force?: number; torque?: number }): void;`
+
+  What breaks it (Infinity: nothing); what is not given stays.
+
+- `setProfile(profile: string | JointProfile): void;`
+
+  Applies a profile (or its name) over its settings.
+
+- `readonly angle: number;`
+
+  A hinge's angle from its rest pose (radians, counting turns); a six-DOF joint's twist.
+
+- `readonly state: { linear: Vec3; angular: Vec3 };`
+
+  Anchor B's offset from anchor A along the joint's axes (a slider's along its own, a distance joint's length in x), and its twist and two swings from the pose it was made in (a hinge's angle in x).
+
+### PhysicsHandleOptions
+
+*interface*
+
+Since API\_MINOR 72: `PhysicsHandle`'s options.
+
+```ts
+export interface PhysicsHandleOptions { … }
+```
+
+- `stiffness?: number;`
+
+  Per kilogram held, so light and heavy bodies follow alike: default 400 (N/m per kg) and 40.
+
+- `damping?: number;`
+
+- `maxForce?: number;`
+
+  The most force it pulls with (N), default Infinity.
+
+- `holdRotation?: boolean;`
+
+  Turns the body with the target too (default true).
+
+- `angularStiffness?: number;`
+- `angularDamping?: number;`
+
+- `maxTorque?: number;`
+
+  The most torque it turns with (N·m), default Infinity.
+
+### PhysicsHandle
+
+*class*
+
+Since API\_MINOR 72: grabs a body at a point and pulls it toward a target on a soft six-DOF drive with a force cap (a gravity gun, a mouse drag, a crane's hook). While it holds, its hand is a kinematic body without colliders in the world (`handBody`).
+
+```ts
+export class PhysicsHandle { … }
+```
+
+- `constructor(world: PhysicsWorld, options?: PhysicsHandleOptions);`
+- `readonly world: PhysicsWorld;`
+
+- `grab(body: RigidBody, point?: VectorLike): void;`
+
+  Holds `body` at `point` (world; default its centre of mass), letting go of what it held.
+
+- `setTarget(position: VectorLike, quaternion?: QuaternionLike): void;`
+
+  Where the grabbed point is pulled to, and (holding rotation) how the body turns, from its rotation when grabbed.
+
+- `release(): void;`
+- `readonly body: RigidBody | null;`
+- `readonly joint: Joint | null;`
+- `readonly handBody: RigidBody | null;`
+
+## Physics assets and ragdolls (API\_MINOR 72, `RAGDOLL_MINOR`)
+
+### PhysicsAssetBody
+
+*interface*
+
+A physics asset's body: a shape on a bone, at `position` and `quaternion` in the bone's frame as it is bound (its scale left out; lengths in the units of the mesh's vertices), with its mass (kg), surface, collision groups and damping.
+
+```ts
+export interface PhysicsAssetBody { … }
+```
+
+- `bone: string;`
+
+- ```ts
+  shape:
+    | { type: "sphere"; radius: number }
+    | { type: "box"; halfExtents: [number, number, number] }
+    | { type: "capsule"; halfHeight: number; radius: number }
+    | { type: "convexHull"; points: number[] };
+  ```
+
+- `position: [number, number, number];`
+- `quaternion: [number, number, number, number];`
+- `mass: number;`
+
+- `friction: number;`
+
+  0.6 unless given.
+
+- `restitution: number;`
+
+  0 unless given.
+
+- `collisionGroups: { category: number; mask: number };`
+
+  Every category and mask bit unless given.
+
+- `linearDamping: number;`
+
+  0.05 and 0.6 unless given.
+
+- `angularDamping: number;`
+
+### PhysicsAssetJoint
+
+*interface*
+
+A joint between the bodies of two bones, at `anchor` in the child's frame, its angles counted from the bind pose. A cone twist keeps the child's copy of `axis` within `swing` of the parent's and its turn about it within `twist` (±π unless given); a hinge turns about `axis` only, within `limits` (radians, positive toward `axis × the child bone's direction`; free when null).
+
+```ts
+export interface PhysicsAssetJoint { … }
+```
+
+- `parent: string;`
+- `child: string;`
+- `type: "coneTwist" | "hinge" | "ball" | "fixed";`
+- `anchor: [number, number, number];`
+- `axis: [number, number, number];`
+- `swing?: number;`
+- `twist?: [number, number];`
+- `limits?: [number, number] | null;`
+
+### FitOptions
+
+*interface*
+
+`PhysicsAsset.fromSkeleton`'s options.
+
+```ts
+export interface FitOptions { … }
+```
+
+- `minBoneSize?: number;`
+
+  A bone whose own vertices (and the reach to its children) span less is merged into its parent's body (fingers, toes, twist bones): 3.5% of the mesh's size unless given.
+
+- `shape?: "auto" | "capsule" | "box" | "sphere";`
+
+  "auto" (the default): capsules, boxes for bones that branch.
+
+- `jointLimits?: "humanoid" | { swing?: number; twist?: number };`
+
+  "humanoid" (the default): bones named as a humanoid's (Mixamo, Unreal, Unity or VRM names) get its limits (knees and elbows hinge), others a cone of 0.6 rad; or one swing and twist for every joint. Name hints are presets only: edit the JSON to change any joint.
+
+- `density?: number;`
+
+  kg/m³ (1000 unless given), or the whole asset's mass shared by volume.
+
+- `totalMass?: number;`
+
+- `forward?: [number, number, number];`
+
+  The character's forward in the mesh's space (\[0, 0, 1\] unless given): which way knees and elbows bend.
+
+- `friction?: number;`
+- `restitution?: number;`
+
+### PhysicsAsset
+
+*class*
+
+A skeleton's bodies and joints as plain JSON (`version` 1): fitted to a skinned mesh by `fromSkeleton` (or `cargo starhermit physics-asset` at package time), read from a .json file or a glTF node's extras, edited by hand. Checked as it is made: unknown members, a second body on a bone and joints naming no body throw a RangeError.
+
+```ts
+export class PhysicsAsset { … }
+```
+
+- `constructor(json: string | object);`
+
+  From JSON text or a parsed object.
+
+- `readonly version: number;`
+- `readonly bodies: readonly PhysicsAssetBody[];`
+- `readonly joints: readonly PhysicsAssetJoint[];`
+
+- `static fromSkeleton(mesh: import("starhermit:scene").SkinnedMesh, options?: FitOptions): PhysicsAsset;`
+
+  Fits capsules (boxes for bones that branch) to the vertices each bone dominates (by skin weight) in its bind pose, merges bones too small into their parents, shares the mass by volume and joins each body to its nearest ancestor's with a cone twist or hinge. The same numbers on every platform.
+
+- `static fromObject(object: import("starhermit:scene").Object3D | null): PhysicsAsset | null;`
+
+  The asset in `userData.starhermitPhysicsAsset` of `object` or its nearest parent with one (a glTF node's extras, as loaded); null when none has.
+
+- `bodyOf(bone: string): PhysicsAssetBody | null;`
+- `toJSON(): { version: number; bodies: readonly PhysicsAssetBody[]; joints: readonly PhysicsAssetJoint[] };`
+
+### RagdollMode
+
+*type*
+
+```ts
+export type RagdollMode = "kinematic" | "dynamic";
+```
+
+### RagdollOptions
+
+*interface*
+
+```ts
+export interface RagdollOptions { … }
+```
+
+- `mode?: RagdollMode;`
+
+  Every body's mode as it is made ("kinematic" unless given).
+
+- `solverIterations?: number;`
+
+  Solver iterations each dynamic body has at least, given again to a body each time it is made dynamic (0 to 256; 0: the world's; 20 unless given; kinematic bodies keep the world's). Limp limbs at their limits settle sooner with more; crowds step faster with fewer.
+
+### Ragdoll
+
+*class*
+
+A physics asset's bodies in a world, bound to a SkinnedMesh's bones by name. Each body is kinematic, following its bone (hitboxes for rays and contacts), or dynamic, posing its bone (a ragdoll); a body made dynamic leaves with the velocity its bone last moved at. Its bodies, colliders and joints are the world's own (in `world.bodies`, events and queries); a ragdoll's bodies do not collide with each other where they touch at the bind pose, and joined bodies never do.
+
+Each frame, in this order: the animation (an AnimationMixer's `update`), `ragdoll.update(seconds)` (the kinematic bodies follow), `world.step(seconds)`, then `ragdoll.sync(alpha)` (the dynamic bodies' bones get local positions and quaternions in one native call, exact through scaled and turned parents, a non-uniform scale's shear left out as three.js's `decompose` leaves it). Bones not under a body keep their pose.
+
+With an Animator (starhermit:animation) the order is `updateAnimators`, `update`, the step. The ragdoll binds the bones it reads (`bindBones`), so hitboxes follow the pose shown, whether the Animator was made before the ragdoll or after. The Animator draws its own pose, though, so a body whose bone it poses cannot go dynamic: `setMode`, `setBodyMode`, `setSimulatedBelow`, the `mode` option and `sync` throw a TypeError while it does. To let a character go, dispose of its Animator first (its bones keep the pose shown), then make the bodies dynamic. A limb that goes limp while the rest animates needs an AnimationMixer.
+
+```ts
+export class Ragdoll { … }
+```
+
+- `constructor(world: PhysicsWorld, mesh: import("starhermit:scene").SkinnedMesh, asset: PhysicsAsset, options?: RagdollOptions);`
+- `readonly world: PhysicsWorld;`
+- `readonly mesh: import("starhermit:scene").SkinnedMesh;`
+- `readonly asset: PhysicsAsset;`
+
+- `readonly bodies: readonly RigidBody[];`
+
+  The asset's bodies, in its order.
+
+- `readonly joints: readonly Joint[];`
+
+- `weight: number;`
+
+  How far `sync` takes a dynamic body's bone from its animated pose (0 to 1; 1 unless set): blend in or out of the ragdoll over time.
+
+- `get mode(): RagdollMode | "mixed";`
+
+  "mixed" when some bodies are kinematic and some dynamic.
+
+- `set mode(mode: RagdollMode);`
+- `setMode(mode: RagdollMode): void;`
+
+- `setBodyMode(body: RigidBody | import("starhermit:scene").Bone | string | number, mode: RagdollMode): void;`
+
+  One body's mode, by the body, its bone, the bone's name or the asset's index.
+
+- `setSimulatedBelow(bone: import("starhermit:scene").Bone | string, mode?: RagdollMode): void;`
+
+  The bodies of `bone` and every bone below it `mode` ("dynamic" unless given), the rest the other: a limb goes limp while the rest animates.
+
+- `update(seconds?: number, teleport?: boolean): void;`
+
+  The kinematic bodies sent to their bones over the next step (`seconds`: the world's timestep unless given, at most 1); `teleport` puts them there now.
+
+- `sync(alpha?: number): void;`
+
+  The dynamic bodies' bones posed, `alpha` of the way through the last step (onRender's interpolation; 1 unless given).
+
+- `boneOf(body: RigidBody | Collider): import("starhermit:scene").Bone | null;`
+
+  The bone a body (or its collider) is on, or null.
+
+- `bodyOf(bone: import("starhermit:scene").Bone | string): RigidBody | null;`
+
+  The body on a bone (or the bone of that name), or null.
+
+- `static of(body: RigidBody | Collider): { ragdoll: Ragdoll; bone: import("starhermit:scene").Bone; body: RigidBody } | null;`
+
+  The ragdoll and bone a hit body or collider belongs to, or null.
+
+- `readonly isSleeping: boolean;`
+
+  Whether every dynamic body sleeps.
+
+- `sleep(): void;`
+
+  Puts the dynamic bodies to sleep now.
+
+- `frozen: boolean;`
+
+  Frozen, every body stays where it is as a kinematic body and `update` and `sync` leave bodies and bones alone (crowds far off); thawed, each body takes its mode again at rest.
+
+- `readonly disposed: boolean;`
+
+- `dispose(): void;`
+
+  Removes its bodies and joints from the world.
+
 ### CollisionEvent
 
 *interface*
 
-A touch between two colliders that began or ended in the last step (contacts within the solver's slop count as touching).
+A touch between two colliders that began or ended in the last step (contacts within the solver's slop count as touching). Before API\_MINOR 72 a touch also ended when both bodies fell asleep, and began again when one woke.
 
 ```ts
 export interface CollisionEvent { … }
@@ -432,6 +1249,70 @@ export interface CollisionEvent { … }
 - `colliderB: Collider;`
 - `bodyA: RigidBody;`
 - `bodyB: RigidBody;`
+
+### ContactPoint
+
+*interface*
+
+A point two colliders press each other at (since API\_MINOR 72, `PHYSICS_CONTACTS_MINOR`).
+
+```ts
+export interface ContactPoint { … }
+```
+
+- `point: Vec3;`
+
+- `normal: Vec3;`
+
+  From collider A toward B.
+
+- `impulse: number;`
+
+  Along the normal over the step, in N·s: divided by the step's seconds, the force.
+
+- `separation: number;`
+
+  Metres between the surfaces as the step began; negative where they overlap.
+
+- `faceIndex: number | null;`
+
+  As RayHit's, of whichever collider is made of triangles.
+
+- `materialA: PhysicalMaterial | null;`
+- `materialB: PhysicalMaterial | null;`
+
+### ContactEvent
+
+*interface*
+
+Two colliders in contact in the last step, one of which asked (`contactEvents`). Its `impulse` is the sum of all its points'; point, normal and the rest are those of the point pressing hardest. A "sweep" is a hit of `sweepNextKinematicPose`, A the body swept, without an impulse.
+
+```ts
+export interface ContactEvent extends ContactPoint { … }
+```
+
+- `type: "begin" | "persist" | "sweep";`
+- `colliderA: Collider;`
+- `colliderB: Collider;`
+- `bodyA: RigidBody;`
+- `bodyB: RigidBody;`
+
+- `points: ContactPoint[];`
+
+  At most 8, the hardest pressing first.
+
+### SleepEvent
+
+*interface*
+
+A body with `sleepEvents` fell asleep or woke (since API\_MINOR 72).
+
+```ts
+export interface SleepEvent { … }
+```
+
+- `type: "sleep" | "wake";`
+- `body: RigidBody;`
 
 ### JointBreak
 
@@ -467,6 +1348,14 @@ export interface RayHit { … }
 
   Facing the ray (meshes are two-sided).
 
+- `faceIndex: number | null;`
+
+  From API\_MINOR 72 (`PHYSICS_CONTACTS_MINOR`), named as in three's Intersection: the trimesh's triangle as its `indices` number it, or the heightfield's: cell \* 2, + 1 for the half toward +x; null for other shapes.
+
+- `material: PhysicalMaterial | null;`
+
+  From API\_MINOR 72: the material there, by triangle or cell where the collider has `materials`; null without any.
+
 ### ShapeHit
 
 *interface*
@@ -485,6 +1374,47 @@ export interface ShapeHit { … }
 - `normal: Vec3;`
 
   From the cast shape toward the collider hit.
+
+- `point: Vec3;`
+
+  From API\_MINOR 72, as `faceIndex` and `material` (see RayHit): where they touch, on the collider hit.
+
+- `faceIndex: number | null;`
+- `material: PhysicalMaterial | null;`
+
+### RayHits
+
+*class*
+
+What `castRays` found (since API\_MINOR 72), ray by ray in flat arrays.
+
+```ts
+export class RayHits { … }
+```
+
+- `constructor(count: number);`
+
+  For up to 65,536 rays, for `castRays` to fill.
+
+- `readonly count: number;`
+
+- `readonly fractions: Float32Array;`
+
+  Of each segment; 1 for a miss.
+
+- `readonly points: Float32Array;`
+
+  Three numbers a ray.
+
+- `readonly normals: Float32Array;`
+
+- `readonly colliderIds: Uint32Array;`
+
+  `Collider.id`s; 0 for a miss.
+
+- `collider(ray: number): Collider | null;`
+- `faceIndex(ray: number): number | null;`
+- `material(ray: number): PhysicalMaterial | null;`
 
 ### WorldOptions
 
@@ -519,6 +1449,146 @@ export interface WorldOptions { … }
 
   `step()`'s seconds when given none: default 1/60, at most 0.1.
 
+- `sleepLinearSpeed?: number;`
+
+  From API\_MINOR 72: a body sleeps once it and what it touches have been under these speeds (defaults 0.05 m/s and 0.05 rad/s) for `timeToSleep` seconds (default 0.5).
+
+- `sleepAngularSpeed?: number;`
+- `timeToSleep?: number;`
+
+- `maxContactEvents?: number;`
+
+  From API\_MINOR 72: `contacts` a step has at most: default 1024, up to 4096.
+
+- `substeps?: number;`
+
+  From API\_MINOR 72 (`PHYSICS_JOINTS_MINOR`): each step solved in this many substeps (1 to 16, default 1): collisions are found once, then each substep moves the bodies by its share with the iterations above. Stiffer joints and stacks for the solver's cost times the substeps.
+
+- `jointsWake?: boolean;`
+
+  From API\_MINOR 72: a sleeping body wakes when a joint ties it to one awake or moving (default false: it stays asleep and holds its joint still).
+
+- `killY?: number | null;`
+
+  From API\_MINOR 72 (`PHYSICS_GAMEPLAY_MINOR`): see PhysicsWorld's.
+
+### HeightfieldTilesOptions
+
+*interface*
+
+Since API\_MINOR 72 (`HEIGHTFIELD_TILES_MINOR`): what `world.createHeightfieldTiles` takes. The rest is each tile's collider's (friction, material, collisionGroups, profile, contactEvents …).
+
+```ts
+export interface HeightfieldTilesOptions extends Omit<ColliderDesc, "shape" | "position" | "quaternion" | "materials"> { … }
+```
+
+- `grid: import("starhermit:flow").FlowGrid;`
+
+- `height?: string | readonly string[];`
+
+  Fields summed for the height (default "ground").
+
+- `holes?: string | null;`
+
+  A field over 0.5 where the ground is open: the ground nearest each such cell's middle is gone, as a Terrain of `cellStep` 1 and a FlowMesh draw it.
+
+- `layers?: readonly (string | { field: string; material?: PhysicalMaterial })[];`
+
+  Up to 32 weight fields: a cell has the material of the layer with the most weight over its four samples (the first of equals), or with none over 0 the collider's own. A layer without a material has the collider's values and its field's name as `surfaceType`.
+
+- `tileCells?: number;`
+
+  Cells a tile spans a side: 16, 32 … 512 (default the smallest from 64 that makes at most 1,024 tiles).
+
+- `simpleStride?: number | ((tile: HeightfieldTile) => number);`
+
+  What contacts touch: every 1st (default), 2nd … 64th sample, for every tile or by tile. A tile with a hole, or whose cells it does not divide, has a finer one. Queries and the character controller meet the full ground everywhere.
+
+- `precision?: number;`
+
+  Heights are kept to the power of two at or under this many metres (default 1/512): 16 bits each where a tile's range allows.
+
+- `thickness?: number;`
+
+  As a heightfield's (default Infinity, or 0 with `holes`).
+
+### HeightfieldTile
+
+*interface*
+
+```ts
+export interface HeightfieldTile { … }
+```
+
+- `index: number;`
+
+  Its place in `colliders`.
+
+- `x: number;`
+
+  Its middle and size in metres.
+
+- `z: number;`
+- `width: number;`
+- `depth: number;`
+
+### HeightfieldTiles
+
+*class*
+
+A FlowGrid's ground as tiled heightfield colliders on a static body of their own, read from the grid natively and built on the engine's threads: nothing passes through the game's heap. Samples lie at the cells' middles and cells split as Terrain, FlowMesh and `grid.raycast` split them, so things rest on the ground that is drawn. Tiles share their borders' samples and know the ground across them: nothing catches on a seam, whatever the strides beside it.
+
+```text
+const tiles = world.createHeightfieldTiles({ grid, holes: "open",
+  layers: [{ field: "mud", material: mud }, "grass"] });
+onFixedUpdate(() => { tiles.update(); world.step(); });
+```
+
+4960 x 3168 cells of 1 m take 32 MiB (2 MiB a km²; 47 with layers); the 256 MiB of shapes a game may have counts them twice (the shape and the collider that uses it). A world's `maxColliders` must have room for the tiles.
+
+```ts
+export class HeightfieldTiles { … }
+```
+
+- `private constructor();`
+- `readonly world: PhysicsWorld;`
+- `readonly grid: import("starhermit:flow").FlowGrid;`
+- `readonly body: RigidBody;`
+
+- `readonly colliders: readonly Collider[];`
+
+  By tile, along x and then z.
+
+- `readonly layers: readonly PhysicalMaterial[];`
+- `readonly tileCells: number;`
+- `readonly tilesX: number;`
+- `readonly tilesZ: number;`
+
+- `readonly bytes: number;`
+
+  Bytes their shapes hold.
+
+- `simpleStride: number | ((tile: HeightfieldTile) => number);`
+
+  A function is asked about every tile as it is set (set it again when the camera has moved); the next `update` rebuilds what changed.
+
+- `update(): number;`
+
+  Rebuilds the tiles whose heights, holes or layers changed in the grid since the last call, and wakes what touches them; how many. Next to free when the grid did not change. The grid tells changes by blocks of 16 cells, so a change near a tile's side rebuilds its neighbour too. A replaced tile's shape is released at once, unless the game has read it (`collider.shape`): then once it is dropped and collected. A RangeError (heights over 1,000,000 m or not finite) leaves the change for the next call. A tile the game removed (`world.removeCollider`) stays gone.
+
+- ```ts
+  cellOf(
+      hit: { collider: Collider; faceIndex: number | null } | ContactEvent,
+      point?: { faceIndex: number | null },
+    ): { x: number; z: number } | null;
+  ```
+
+  The grid cell a hit on a tile names (the sample at its corner towards -x and -z), or a contact event's `point` (one of its `points`, default the one pressing hardest); null for another collider's.
+
+- `dispose(): void;`
+
+  Removes the tiles and their body, and releases their shapes at once, unless the game has read them: a tile's `collider.shape` read for the first time after this is a released shape, and using it throws a TypeError.
+
 ### PhysicsWorld
 
 *class*
@@ -551,6 +1621,11 @@ export class PhysicsWorld { … }
   On `body`, or on the world's own static body when none is given.
 
 - `removeCollider(collider: Collider): void;`
+
+- `createHeightfieldTiles(options: HeightfieldTilesOptions): HeightfieldTiles;`
+
+  Since API\_MINOR 72 (`HEIGHTFIELD_TILES_MINOR`): a FlowGrid's ground as colliders (see HeightfieldTiles).
+
 - `createJoint(desc: JointDesc): Joint;`
 - `removeJoint(joint: Joint): void;`
 
@@ -566,6 +1641,26 @@ export class PhysicsWorld { … }
 
   Joints the last step broke (and removed).
 
+- `readonly contacts: readonly ContactEvent[];`
+
+  Since API\_MINOR 72 (`PHYSICS_CONTACTS_MINOR`): the last step's contacts of colliders with `contactEvents` (sweeps first, then in the colliders' order), made when first read after a step.
+
+- `readonly contactsDropped: number;`
+
+  Those left out for `maxContactEvents`.
+
+- `readonly sleepEvents: readonly SleepEvent[];`
+
+  Since API\_MINOR 72: which bodies with `sleepEvents` fell asleep or woke, as of the last step.
+
+- `killY: number | null;`
+
+  Since API\_MINOR 72 (`PHYSICS_GAMEPLAY_MINOR`): a height (as UE's Kill Z, along y): bodies, dynamic or kinematic, whose centre of mass goes below it are told of in `fellOut`, and projectiles below it expire. Nothing is removed: the game decides (UE destroys). Default null: none.
+
+- `readonly fellOut: readonly RigidBody[];`
+
+  The bodies that went below `killY` in the last step: each once, until it is above it again (or `killY` is set again).
+
 - `castRay(from: VectorLike, to: VectorLike, filter?: QueryFilter): RayHit | null;`
 
 - ```ts
@@ -579,6 +1674,27 @@ export class PhysicsWorld { … }
   ```
 
   A convex shape moved by `translation` from a pose.
+
+- `castRayAll(from: VectorLike, to: VectorLike, filter?: QueryFilter, maxHits?: number): RayHit[];`
+
+  Since API\_MINOR 72: every collider the segment hits, each where it first does, the closest first; at most `maxHits` (default 256, up to 16384).
+
+- `castRays(rays: Float32Array, filter?: QueryFilter, target?: RayHits): RayHits;`
+
+  Since API\_MINOR 72: `castRay` for many segments in one call (six numbers each: from, then to), without an object a hit; pass the last result as `target` to use its arrays again.
+
+- ```ts
+  castShapeAll(
+      shape: Shape | ShapeDesc,
+      position: VectorLike,
+      quaternion: QuaternionLike | null | undefined,
+      translation: VectorLike,
+      filter?: QueryFilter,
+      maxHits?: number,
+    ): ShapeHit[];
+  ```
+
+  Since API\_MINOR 72: every collider `castShape` would hit, as `castRayAll`.
 
 - ```ts
   intersectShape(
@@ -665,7 +1781,16 @@ export interface CharacterMove { … }
 
   It slid down a slope too steep to stand on.
 
-- `collisions: { collider: Collider; normal: Vec3 }[];`
+- ```ts
+  collisions: {
+      collider: Collider;
+      normal: Vec3;
+      /** From API_MINOR 72, as in ShapeHit. */
+      point: Vec3;
+      faceIndex: number | null;
+      material: PhysicalMaterial | null;
+    }[];
+  ```
 
   What it ran into (each once, at most 16); normals face it.
 
@@ -695,9 +1820,275 @@ export class CharacterController { … }
   move(
       collider: Collider,
       desired: VectorLike,
-      options?: { filter?: QueryFilter; seconds?: number; apply?: boolean },
+      options?: { filter?: QueryFilter; seconds?: number; apply?: boolean; dropThrough?: boolean },
     ): CharacterMove;
   ```
 
-  The move `desired` (metres this step) allows; a kinematic body's next pose follows it unless `apply` is false. `seconds` (default the world's timestep) sets pushes' speeds.
+  The move `desired` (metres this step) allows; a kinematic body's next pose follows it unless `apply` is false. `seconds` (default the world's timestep) sets pushes' speeds. From API\_MINOR 72 (`PHYSICS_GAMEPLAY_MINOR`), `dropThrough`: one-way colliders neither stop the move nor hold it up, so it drops through a platform it stands on. Pass it for the moves until the character is below the platform (a few frames): once it is inside or under it, the platform lets it pass anyway.
+
+## Gameplay physics (API\_MINOR 72, `PHYSICS_GAMEPLAY_MINOR`)
+
+### GameplayVolumeOptions
+
+*interface*
+
+```ts
+export interface GameplayVolumeOptions { … }
+```
+
+- `collider?: Collider;`
+
+  A collider of the world to be the volume (a sensor, as a rule); else one is made, a sensor, of `shape` and the rest.
+
+- `shape?: Shape | ShapeDesc;`
+- `position?: VectorLike;`
+- `quaternion?: QuaternionLike;`
+
+- `body?: RigidBody;`
+
+  It moves with this body (default the world's static body).
+
+- `collisionGroups?: { category?: number; mask?: number; overlapMask?: number };`
+
+- `priority?: number;`
+
+  Whole, within ±1e9 (default 0).
+
+- `gravity?: VectorLike | null;`
+
+  Default null: the world's.
+
+- `fluidFriction?: number;`
+
+  1/s, from 0 to 1e6 (default 0).
+
+- `userData?: unknown;`
+
+### GameplayVolume
+
+*class*
+
+A region of the world (UE's trigger and physics volumes): who entered, left and is in it, as of the last step; and for the dynamic bodies in it, a medium. Each body takes that of the volume of highest priority it is in (equal: the one made first): its `gravity` in place of the world's (times the body's gravityScale) and its `fluidFriction` on top of the body's linearDamping. Static bodies are never in one; kinematic ones (characters) are, but move as the game says: read `GameplayVolume.of(body)` for theirs. Making, changing or removing a volume wakes the bodies at it, so sleeping props are found in a new one and take a changed medium; a volume with a medium that moves (on a kinematic `body`) wakes a sleeping body as it reaches it and as it leaves it, so a crate asleep in a moving zero-g bay falls when the bay leaves. Damage or sound zones are the game's: read `entered`, `exited` and `occupants`.
+
+```text
+const lava = new GameplayVolume(world, { shape: { type: "box", halfExtents: [4, 1, 4] }, position: [0, -1, 0] });
+const water = new GameplayVolume(world, { shape: pool, priority: 1, fluidFriction: 3, gravity: [0, -2, 0] });
+onFixedUpdate(() => { world.step(); for (const b of lava.occupants) hurt(b); });
+```
+
+A world with no volumes does none of this work.
+
+```ts
+export class GameplayVolume { … }
+```
+
+- `constructor(world: PhysicsWorld, options: GameplayVolumeOptions);`
+- `readonly world: PhysicsWorld;`
+- `readonly collider: Collider;`
+- `userData: unknown;`
+- `priority: number;`
+- `get gravity(): Vec3 | null;`
+- `set gravity(gravity: VectorLike | null);`
+- `fluidFriction: number;`
+
+- `readonly occupants: readonly RigidBody[];`
+
+  By body id.
+
+- `readonly entered: readonly RigidBody[];`
+
+- `readonly exited: readonly RigidBody[];`
+
+  A body removed from the world leaves without being told of.
+
+- `contains(body: RigidBody): boolean;`
+- `readonly disposed: boolean;`
+
+- `dispose(): void;`
+
+  It is a volume no more; a collider it made is removed.
+
+- `static of(body: RigidBody): GameplayVolume | null;`
+
+  The volume of highest priority the body is in, or null.
+
+### ProjectilePoolOptions
+
+*interface*
+
+```ts
+export interface ProjectilePoolOptions { … }
+```
+
+- `gravityScale?: number;`
+
+  Of the world's gravity, within ±1000 (default 1).
+
+- `drag?: number;`
+
+  Linear damping, 1/s, 0 to 1000 (default 0).
+
+- `maxSpeed?: number;`
+
+  m/s (default Infinity: none).
+
+- `radius?: number;`
+
+  0 (the default): points, swept as rays; else spheres of this many metres, at most 10, swept as `castShape` sweeps them.
+
+- `bounces?: number;`
+
+  Hits a shot bounces off before the next ends it (default 0; Infinity: no limit). A bounce that leaves it slower than 0.05 m/s ends it too.
+
+- `restitution?: number;`
+
+  0 to 1: of the speed into a surface, what a bounce keeps (default 0.5).
+
+- `friction?: number;`
+
+  0 to 1: of the speed along it, what a bounce loses (default 0).
+
+- `homing?: number;`
+
+  m/s² toward a shot's target, at most 1e6 (default 0).
+
+- `lifetime?: number;`
+
+  Seconds (default Infinity).
+
+- `substeps?: number;`
+
+  Sweeps a step, 1 to 16 (default 1): gravity, homing and drag between them.
+
+- `filter?: QueryFilter;`
+
+  What shots hit (default everything solid). The body it excludes may be removed later (a destroyed turret's): the pool flies on.
+
+- `mesh?: import("starhermit:scene").InstancedMesh | null;`
+
+  Drawn by `world.sync`: see `sync`. Its `frustumCulled` is set false.
+
+- `tracer?: number;`
+
+  See `sync` (default 0, at most 1000).
+
+### FireOptions
+
+*interface*
+
+```ts
+export interface FireOptions { … }
+```
+
+- `ignore?: RigidBody | null;`
+
+  A body the shot passes through (whoever fired it).
+
+- `target?: VectorLike | RigidBody | null;`
+
+  What it homes on: a point, or a body's centre of mass while it lasts.
+
+- `lifetime?: number;`
+
+  Seconds in place of the pool's.
+
+### ProjectileHit
+
+*interface*
+
+A shot hit something in the last step (UE's OnProjectileStop or OnProjectileBounce).
+
+```ts
+export interface ProjectileHit { … }
+```
+
+- `id: number;`
+- `collider: Collider;`
+- `body: RigidBody;`
+
+- `point: Vec3;`
+
+  On the collider.
+
+- `normal: Vec3;`
+
+  The surface's, facing the shot.
+
+- `velocity: Vec3;`
+
+  The shot's as it hit.
+
+- `bounced: boolean;`
+
+  It flew on; else it ended there.
+
+- `faceIndex: number | null;`
+- `material: PhysicalMaterial | null;`
+
+### ProjectilePool
+
+*class*
+
+Shots flown natively through a world, many at a time (UE's UProjectileMovementComponent for thousands): each `world.step` flies every live shot the same seconds after the bodies have moved. Each substep a shot gains gravity and homing, loses drag, is held to `maxSpeed` and sweeps its motion against the world's colliders, so no speed passes through a wall; it bounces or ends at what it meets. Shots are not bodies: they push nothing (apply the hit's impulse yourself) and nothing pushes them, and volumes do not change their gravity. A pool of 1 to 65,536 shots takes its room as it is made (about 450 bytes a shot, with room for a step's hits), counted with the game's physics shapes; at most 64 pools a world.
+
+```text
+const tracers = new InstancedMesh(new BoxGeometry(0.03, 0.03, 1).translate(0, 0, -0.5), glow, 4096);
+const bullets = new ProjectilePool(world, 4096, { lifetime: 3, mesh: tracers, tracer: 0.02 });
+bullets.fire(muzzle, aim.multiplyScalar(400), { ignore: player });
+onFixedUpdate(() => { world.step(); for (const hit of bullets.hits) spark(hit.point, hit.normal); });
+onRender((alpha) => world.sync(alpha));
+```
+
+```ts
+export class ProjectilePool { … }
+```
+
+- `constructor(world: PhysicsWorld, capacity: number, options?: ProjectilePoolOptions);`
+- `readonly world: PhysicsWorld;`
+- `readonly capacity: number;`
+- `readonly radius: number;`
+- `mesh: import("starhermit:scene").InstancedMesh | null;`
+- `tracer: number;`
+
+- `readonly count: number;`
+
+  Live shots.
+
+- `fire(position: VectorLike, velocity: VectorLike, options?: FireOptions): number | null;`
+
+  Flies from the next step: its id (1, 2, 3 …), or null when the pool is full.
+
+- `kill(id: number): boolean;`
+
+  Ends it now (not told of as expired): whether it was live.
+
+- `clear(): void;`
+
+- `setTarget(id: number, target: VectorLike | RigidBody | null): boolean;`
+
+  Whether the shot is live.
+
+- `state(id: number): { position: Vec3; velocity: Vec3; age: number } | null;`
+
+- `readonly hits: readonly ProjectileHit[];`
+
+  The last step's, shot by shot in the order fired: at most four a shot of the pool's capacity, and 65,536.
+
+- `readonly hitsDropped: number;`
+
+  Those past that left out.
+
+- `readonly expired: readonly number[];`
+
+  The shots the last step ended without a hit: their lifetime was up, they fell below the world's `killY`, or they were to leave the world's bounds (1e6 m on each axis).
+
+- `sync(alpha?: number): void;`
+
+  Writes the live shots into `mesh` (as many as its instanceMatrix holds) and sets its `count`: each at its place `alpha` of the way through the last step, its z axis along its velocity and, with a `tracer` over 0, stretched to the distance it flies in that many seconds. `world.sync(alpha)` calls it for pools with a mesh.
+
+- `readonly disposed: boolean;`
+
+- `dispose(): void;`
+
+  Frees its room now (else with its world).
 {% endraw %}

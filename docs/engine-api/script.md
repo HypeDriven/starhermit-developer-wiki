@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:script`
 
-Engine **1.72.0** (host API 1.71), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.73.0** (host API 1.72), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:script";
@@ -256,6 +256,8 @@ export interface WorkerEvents { … }
 *class*
 
 A worker's script: a classic script (or a module importing package modules) that sets `globalThis.onmessage` (also `self.onmessage`) to hear `{ data }` for each message the game posts, and calls `postMessage(value, transfer?)` (a RangeError past 1 MiB of JSON or 64 MiB of buffers, or when the game's queue is full, a TypeError for what is not JSON; buffers, views and the transfer list since API\_MINOR 25). A message's promise jobs run before the next message. An exception from `onmessage` is reported and the worker goes on; running out of heap or call depth ends it. A long entry is not cut short: its fuel is renewed, and past three seconds (since API\_MINOR 33, three seconds after its last `reportProgress` that advanced) the game hears it is not responding.
+
+In browsers from API\_MINOR 72 the script runs on the browser's own engine (in its thread, a nested Web Worker), as the game's code does: at its speed, with no fuel and no heap limit of its own; a stack overflow it catches goes on, an uncaught one ends it as the call depth does. Its globals are what natively a worker has (the language's built-ins as the browser has them, `console`, `queueMicrotask`, the text codecs, `atob`, `btoa`, `crypto`'s `getRandomValues` and `randomUUID`, WebAssembly, `performance`, `files`, `reportProgress`): every other browser global is gone (the network, timers, the browser's asynchronous APIs, `FinalizationRegistry`, `structuredClone`, `URL`, `Blob`), and a listener it adds to its global object never runs. An entry ends once the WebAssembly compiles and `import()`s it started have settled, so a message posted meanwhile waits for them, as natively; a top-level await that waits on a later message fails that import with the interpreter's TypeError. In a module that calls `import()` the name `__sh_import` is the runtime's.
 
 ```ts
 export class Worker { … }

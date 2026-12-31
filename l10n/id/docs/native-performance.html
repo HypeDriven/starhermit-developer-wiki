@@ -4,7 +4,7 @@ lang: "id"
 title: "Performa asli untuk permainan skrip"
 source_url: "/docs/native-performance.html"
 source_path: "docs/native-performance.md"
-source_hash: "8d8f0d93e0aa5fed875140881416dcbe3ef8add347c7d9ff72459c8f098d2f37"
+source_hash: "91810ca76c1bf3cbe8beb5b5d1897640f42a10857790fc78aae0d3567dc2b3c0"
 translation: "machine"
 permalink: "/id/docs/native-performance.html"
 ---
@@ -25,7 +25,7 @@ kecepatan, WebAssembly, adegan yang terikat GPU, pekerja, dan pengukuran.</p>
 <tbody>
 <tr>
 <td>JavaScript Permainan</td>
-<td>V8 browser, kecepatan penuh</td>
+<td>Mesin browser sendiri, kecepatan penuh</td>
 <td>Penerjemah mesin sendiri, tanpa JIT (sesuai desain, untuk keamanan)</td>
 </tr>
 <tr>
@@ -34,8 +34,13 @@ kecepatan, WebAssembly, adegan yang terikat GPU, pekerja, dan pengukuran.</p>
 <td>Kode asli yang dikompilasi platform (<a href="#compiled-webassembly">detail</a>); jika tidak, penerjemah mesin</td>
 </tr>
 <tr>
+<td><code>starhermit:script</code> JavaScript pekerja, <code>sandbox()</code> Dan <code>authority()</code></td>
+<td>Mesin browser sendiri dari host API 1.72; penerjemah mesin untuk game lama</td>
+<td>Penerjemah mesin</td>
+</tr>
+<tr>
 <td>WebPerakitan di <code>starhermit:script</code> pekerja</td>
-<td>Penerjemah mesin, untuk hasil yang sedikit persis</td>
+<td>WebAssembly browser dari host API 1.72, dengan hasil mesin dan batas memori; penerjemah mesin untuk game lama</td>
 <td>Kode asli yang dikompilasi platform, seperti di ranah utama</td>
 </tr>
 </tbody>
@@ -54,16 +59,19 @@ pembuatan mesin saja.</li>
 bangunan kotak pasir dan menandatangani hasilnya. Runtime asli mengunduhnya, memverifikasi tanda tangan,
 menyimpannya dalam cache, dan menjalankannya sebagai kode asli. Anda tidak perlu mengubah permainan; publikasikan saja.</p>
 <ul>
-<li><strong>Di mana:</strong> Windows x86-64, Linux x86-64, dan Intel macOS, pada CPU x86-64-v2 atau lebih baru (SSE4.2 dan
-POPCNT). Apple Silicon Mac dan CPU lama masih melakukan interpretasi, begitu pula modul yang menggunakan SIMD.</li>
+<li><strong>Di mana:</strong> Windows x86-64, Linux x86-64, macOS (Intel dan Apple Silicon), dan Android (arm64 dan
+x86-64), modul SIMD disertakan. CPU x86-64 memerlukan x86-64-v2 atau lebih baru (SSE4.2 dan POPCNT). CPU lama,
+ARM Android 32-bit dan klien didistribusikan melalui interpretasi Google Play.</li>
 <li><strong>Kapan:</strong> sebuah instance yang dibuat sebelum kode yang dikompilasi diunduh terus ditafsirkan. Nanti
 instance dijalankan dikompilasi, termasuk peluncuran berikutnya, yang memuatnya dari cache disk.</li>
 <li><strong>Hasil yang sama:</strong> kode yang dikompilasi cocok dengan penerjemah sedikit demi sedikit, termasuk bahan bakar dan jebakan.</li>
 <li><strong>Periksa dan nonaktifkan:</strong> <code>stats().wasm</code> melaporkan apakah setiap modul yang dipakai sedang berjalan
 <code>"native"</code> atau <code>"interpreted"</code>. Dengan <code>--dev</code>, log juga menunjukkan alasannya. <code>STARHERMIT_WASM_AOT=0</code> ternyata
 kompilasi mati.</li>
-<li><strong>Browser tidak berubah:</strong> ranah utama menggunakan WebAssembly browser, dan pekerja menggunakan
-penerjemah mesin.</li>
+<li><strong>Hanya WebAssembly:</strong> platform tidak mengkompilasi game JavaScript atau TypeScript. Biasanya selalu begitu
+berjalan di penerjemah.</li>
+<li><strong>Kernel mesin:</strong> sebuah modul bernama dengan <code>engine.kernels</code> (<code>volume</code>, <code>water</code> dan lainnya, host API 1.72) adalah
+dikompilasi ke dalam runtime asli itu sendiri, sehingga tidak perlu diunduh dan dijalankan di mana saja.</li>
 </ul>
 <h2 id="heavy-per-frame-work">Pekerjaan per frame yang berat</h2>
 <p>Simulasi, meshing, pencarian jalan, dan pembangunan entitas adalah titik panas yang biasa terjadi.</p>
@@ -72,8 +80,8 @@ penerjemah mesin.</li>
 <code>starhermit:script</code> pekerja. Setelah game diterbitkan, game tersebut berjalan secara native dengan kecepatan mendekati V8,
 sementara JavaScript biasa tetap sekitar 15–25× lebih lambat.</li>
 <li><strong>Pilih jalur dengan <code>runtime()</code></strong> dari <code>starhermit:engine</code>. <code>"web"</code> berarti V8, jadi JavaScript
-baik-baik saja di sana. <code>"native"</code> berarti Anda sebaiknya memilih jalur WASM. Pekerja selalu mengambil jalur asal
-dan tidak dapat mengimpor <code>starhermit:engine</code>.</li>
+baik-baik saja di sana. <code>"native"</code> berarti Anda sebaiknya memilih jalur WASM. Pekerja tidak bisa mengimpor
+<code>starhermit:engine</code>, jadi sampaikan jawabannya melalui pesan.</li>
 <li><strong>Pertahankan JavaScript biasa untuk logika game, UI, dan orkestrasi.</strong> Sebarkan pekerjaan berat yang jarang terjadi
 bingkai.</li>
 <li><strong>Jangan kompilasi JavaScript atau TypeScript ke WebAssembly untuk kecepatan.</strong> Hasilnya masih membutuhkan a
@@ -82,7 +90,13 @@ Model objek JavaScript, jadi tidak menghasilkan apa-apa.</li>
 <p>Bagi banyak entitas serupa, <a href="/id/docs/tutorials/starhermit-engine.html#6-many-things-at-once-starhermitworld"><code>starhermit:world</code> kernel</a>
 berjalan secara asli juga. Untuk pekerjaan pada jaringan sel 2D (air, erosi, panas, asap, polusi),
 <code>starhermit:flow</code> program berjalan secara asli di seluruh thread dengan hasil yang sedikit identik (lihat
-<a href="/id/docs/engine-features.html#grid-simulation-starhermitflow">Fitur mesin</a>).</p>
+<a href="/id/docs/engine-features.html#grid-simulation-starhermitflow">Fitur mesin</a>). Untuk loop peta ubin Anda sendiri yang diketik
+array, <code>grid.kernel</code> di dalam <code>starhermit:world</code> (host API 1.72) mengkompilasi fungsi satu sel dan selnya
+tetangga: pada peta 2048 × 2048, tolok ukur mesin berjalan 22–27× lebih cepat dibandingkan pada penerjemah, kira-kira
+1,4–2,2× waktu V8.</p>
+<p>Sebelum menulis sistem dalam skrip, periksa apakah host API 1.72 sudah menjalankannya secara asli: animasi kerangka
+(<code>starhermit:animation</code>), karakter (<code>stepMovers</code>), pohon perilaku, persepsi, lalu lintas, keramaian dan arus
+bidang, proyektil, dan hamburan (<code>starhermit:procgen</code>). Melihat <a href="/id/docs/engine-features.html">Fitur mesin</a>.</p>
 <p>Jika simulasi langkah tetap itu sendiri lebih lambat dibandingkan kecepatannya pada perangkat yang lemah, batasi kecepatannya
 <code>setFixedRate(hz, { maxSteps })</code> (host API 1.71) sehingga frame yang lambat menurunkan waktu alih-alih berjalan hingga
 lima langkah lambat.</p>
@@ -91,6 +105,9 @@ lima langkah lambat.</p>
 <ul>
 <li>Menggunakan <code>InstancedMesh.setLevels([...])</code> (atau <code>generateLods</code>) dengan level poli rendah dan jarak imbang,
 tiga <code>LOD</code>, dan seluruh adegan <code>renderer.lodBudget</code> (<code>LodBudget</code>).</li>
+<li>Dari host API 1.72, pemusnahan oklusi diaktifkan secara default. Menggunakan <code>BatchedMesh</code> atau <code>renderer.batchObjects</code> bagi banyak orang
+objek pada beberapa jerat, <code>buildClusterGeometry</code> untuk model padat, <code>buildProxy</code> untuk kelompok yang jauh, dan
+<code>engine.textures.stream=true</code> ketika tekstur melebihi anggaran.</li>
 <li>Berbelok <code>castShadow</code> mati untuk alat peraga kecil atau jauh, dan tandai geometri statis dengan <code>movable = false</code>
 Dan <code>shadow.cascades.cached</code> jika sesuai.</li>
 <li>Batasi bayangan kaskade dengan <code>shadow.cascades = { count, maxDistance }</code>, ekstensi mesin.</li>
@@ -115,6 +132,9 @@ dengan <code>reportProgress</code>.</li>
 <code>framesOver50Ms</code>), skrip vs waktu GPU (<code>stats().gpu</code>, dengan <code>approximate</code> di mana stempel waktu perangkat keras
 tidak tersedia), backend, status peningkatan skala/pembuatan bingkai, dan aktivitas resolusi dinamis otomatis
 (<code>stats().auto</code>).</li>
+<li><code>starhermit &lt;game&gt; --trace</code> mencatat utas, lintasan GPU, pemuatan, dan skrip sebagai garis waktu itu
+<a href="https://ui.perfetto.dev">ui.perfetto.dev</a> terbuka. <code>--trace-on-hitch 50</code> hanya menyimpan beberapa detik saja
+frame 50 ms atau lebih, dan <code>--dev --inspect</code> memungkinkan Chrome DevTools mengambil profil CPU.</li>
 <li>Secara asli, simpan data skrip langsung (<code>stats().heapBytes</code>) di bawah <code>stats().heapTargetBytes</code> dimana itu
 sudah diatur (host API 1.71); melewatinya kolektor berjalan lebih sering dan perangkat kemungkinan besar akan habis
 permainan.</li>

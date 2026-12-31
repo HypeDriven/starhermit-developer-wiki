@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:nav`
 
-Engine **1.72.0** (host API 1.71), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.73.0** (host API 1.72), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:nav";
@@ -15,11 +15,11 @@ import { … } from "starhermit:nav";
 
 Navigation for game agents (since API\_MINOR 42, `NAV_MINOR`; for a game declaring an older `engine.minor` the import throws a TypeError as the module evaluates). An engine extension: three.js has no navigation. Run natively (starhermit-nav), so a mesh, a path and a crowd come to the same bits natively and in browsers. Y is up.
 
-A NavMesh is built from triangles: they are voxelised (cellSize across, cellHeight up), the floors an agent of agentHeight can stand on (no steeper than agentMaxSlope, steps of at most agentMaxClimb to their neighbours) are kept, those nearer an edge (a wall, a drop) than agentRadius are dropped, and the rest are covered by planar convex polygons. Bake one with toBytes and ship it; NavMesh.fromBytes reads it back (checked). Queries: A\* over the polygons with string pulling, area costs and areas left out (NavQueryFilter), off-mesh links (jumps, drops, ladders), the nearest point, a ray cast along the mesh, random points. NavGrid is A\* over a 2D grid for tile games; Crowd steers agents along paths (arrival, separation, collision, links).
+A NavMesh is built from triangles: they are voxelised (cellSize across, cellHeight up), the floors an agent of agentHeight can stand on (no steeper than agentMaxSlope, steps of at most agentMaxClimb to their neighbours) are kept, those nearer an edge (a wall, a drop) than agentRadius are dropped, and the rest are covered by planar convex polygons. Bake one with toBytes and ship it; NavMesh.fromBytes reads it back (checked). Queries: A\* over the polygons with string pulling, area costs and areas left out (NavQueryFilter), off-mesh links (jumps, drops, ladders), the nearest point, a ray cast along the mesh, random points. NavGrid is A\* over a 2D grid for tile games; Crowd steers agents along paths (arrival, separation, collision, links). Since API\_MINOR 72 a TiledNavMesh is a mesh in tiles, for worlds that stream, and an EnvironmentQuery picks places (cover, a flank, a spawn point).
 
-Bounds: a build takes at most 1,048,576 triangles and a voxel grid of 4,194,304 columns; at most 16 meshes (1,048,576 polygons in all), 16 grids (8,388,608 cells in all, 4096 a side), 8 crowds (256 agents each) and 64 filters at once (a RangeError past them; dispose() lets one go). A path opens at most maxNodes polygons (4096 by default, at most 65,536); a crowd plans at most 8 paths an update.
+Bounds: a build takes at most 1,048,576 triangles and a voxel grid of 4,194,304 columns; at most 16 meshes (1,048,576 polygons in all, those of a TiledNavMesh's loaded tiles among them), 16 grids (8,388,608 cells in all, 4096 a side; since API\_MINOR 72 33,554,432 cells a grid, 8,192 a side, 67,108,864 in all), 8 crowds (256 agents each) and 64 filters at once (a RangeError past them; dispose() lets one go). A path opens at most maxNodes polygons (4096 by default, at most 65,536); a crowd plans at most 8 paths an update, on a TiledNavMesh none once the update's searches came to some 4,096 nodes.
 
-Fuel: a build about 20 instructions a triangle, 10 a voxel interval and 100 a polygon (a 20 m room at 0.3 m cells about 60,000); a path about 30 a polygon opened; a crowd's update about 150 an agent plus its searches.
+Fuel: a build about 20 instructions a triangle, 10 a voxel interval and 100 a polygon (a 20 m room at 0.3 m cells about 60,000); a path about 30 a polygon opened; a crowd's update about 150 an agent plus its searches. Since API\_MINOR 72 a grid's calls charge 50 a node expanded by sectors, queued searches, sector tables and flow fields (15 a cell plain A\* opens, as before), 8 a position sampled, and their cells. A TiledNavMesh's tile costs what a mesh of its columns and its border's does, its routes, queued paths and a crowd's searches on it 100 a node; a tile it builds itself its estimate (50 a column with its border and 100 a triangle, or 1 a column and 3 a floor from its layer: about its time) and what the build counted past it, a source 20 a triangle and 4 a tile each reaches.
 
 ### Vec3Like
 
@@ -266,15 +266,385 @@ export class NavMesh { … }
 
 - `dispose(): void;`
 
+### TiledNavMeshOptions
+
+*interface*
+
+What a TiledNavMesh is made for (since API\_MINOR 72, `NAV_TILES_MINOR`).
+
+```ts
+export interface TiledNavMeshOptions { … }
+```
+
+- `origin?: Vec3Like;`
+
+  Where tile (0, 0) begins (\[0, 0, 0\]).
+
+- `tileSize?: number;`
+
+  A tile's side in world units (48): a whole number of cells, 8 to 1,024 of them (a RangeError otherwise, naming the cell size that fits).
+
+- `cellSize?: number;`
+
+  Voxel width and depth (0.3) and height (0.2).
+
+- `cellHeight?: number;`
+
+- `agent?: { radius?: number; height?: number; maxClimb?: number; maxSlope?: number };`
+
+  Radius (0.6), height (2), highest step (0.9) and steepest slope in degrees (45).
+
+- `regionMinSize?: number;`
+
+  As NavMeshBuildOptions' (8, 64 and 0.4). An island that reaches its tile's border is never dropped.
+
+- `maxPolySize?: number;`
+- `heightError?: number;`
+
+- `mode?: NavGenerationMode;`
+
+  How the tiles it builds from its sources take later changes (since API\_MINOR 72, `NAV_DYNAMIC_MINOR`): "static" builds each from the sources and modifiers there are as it is built; "modifiers" (the default) keeps each tile's floors after erosion (about 11 bytes a column of floor, from the game's heap), so that a modifier's change repeats only its marks and polygons, never voxelising; "dynamic" also builds again the tiles a source added or removed reaches.
+
+- `invokers?: boolean;`
+
+  Builds tiles of its own only near invokers (addInvoker), and takes them out past their removal distance; else every tile its sources reach (at most 4,096).
+
+### NavGenerationMode
+
+*type*
+
+```ts
+export type NavGenerationMode = "static" | "modifiers" | "dynamic";
+```
+
+### NavShape
+
+*type*
+
+```ts
+export type NavShape =
+  | { type: "box"; size: Vec3Like; center?: Vec3Like; yaw?: number }
+  | { type: "cylinder"; radius: number; height: number; center?: Vec3Like }
+  | { type: "convex"; points: readonly Vec3Like[] };
+```
+
+Where a modifier or an obstacle marks, in its object's space (else the world's; `center` \[0, 0, 0\]). A box is turned about the vertical only (`yaw` without an object, else its object's x axis seen from above) and scaled by its object; a convex shape is the hull seen from above of its points (at most 256), from the lowest to the highest.
+
+### NavModifierOptions
+
+*interface*
+
+```ts
+export interface NavModifierOptions { … }
+```
+
+- `shape: NavShape;`
+
+- `area?: number;`
+
+  The area the floors in it take, 0 to 63 (0: cut out).
+
+- `object?: import("starhermit:scene").Object3D | null;`
+
+  An Object3D it follows: its matrixWorld as last updated (a frame drawn updates it), read by each update().
+
+- `minMove?: number;`
+
+  How far a corner (any of a convex shape's points), radius or height of it moves before the tiles it reaches are built again (the mesh's cellSize): a moving object does not rebuild a tile a step.
+
+### NavSource
+
+*class*
+
+Triangles a TiledNavMesh builds tiles from (addSource).
+
+```ts
+export class NavSource { … }
+```
+
+- `remove(): boolean;`
+
+  Takes them out; in "dynamic" mode the tiles they reached are built again (or go, when no source reaches one). Whether they were there.
+
+### NavModifier
+
+*class*
+
+A modifier or an obstacle of a TiledNavMesh (addModifier, addObstacle). The tiles it reaches are built again as it comes, moves, changes area and goes (not in "static" mode, where only tiles built later see it). Where two meet a floor takes the later one's area; one cut stays cut.
+
+```ts
+export class NavModifier { … }
+```
+
+- `readonly obstacle: boolean;`
+- `readonly object: import("starhermit:scene").Object3D | null;`
+- `area: number;`
+
+- `moveTo(center: Vec3Like, yaw?: number): boolean;`
+
+  Moves one without an object to `center`, turned `yaw` radians about the vertical; whether it moved past minMove (else nothing changes).
+
+- `remove(): boolean;`
+
+### NavInvoker
+
+*class*
+
+Where a TiledNavMesh made with `invokers: true` keeps its tiles (addInvoker): at an Object3D it follows, or a point. It is heeded once it has moved a sixteenth of a tile.
+
+```ts
+export class NavInvoker { … }
+```
+
+- `readonly object: import("starhermit:scene").Object3D | null;`
+
+- `moveTo(point: Vec3Like): void;`
+
+  Moves one without an object.
+
+- `remove(): boolean;`
+
+### NavTileBuildOptions
+
+*interface*
+
+```ts
+export interface NavTileBuildOptions { … }
+```
+
+- `areaBoxes?: { min: Vec3Like; max: Vec3Like; area: number }[];`
+
+  As NavMeshBuildOptions'.
+
+- `areas?: ArrayLike<number>;`
+
+### NavOffMeshLink
+
+*interface*
+
+```ts
+export interface NavOffMeshLink { … }
+```
+
+- `start: NavPoint;`
+- `end: NavPoint;`
+- `radius: number;`
+- `bidirectional: boolean;`
+- `area: number;`
+- `userId: number;`
+- `joined: boolean`
+
+### NavRouteStep
+
+*interface*
+
+A step of a route: where it comes into tile (tileX, tileZ), about, over a border or (`link`) by an off-mesh link. The start of a link that joins ground of two tiles beside its own is a step on its own tile.
+
+```ts
+export interface NavRouteStep extends NavPoint { … }
+```
+
+- `tileX: number;`
+- `tileZ: number;`
+- `link: boolean`
+
+### NavRoute
+
+*interface*
+
+```ts
+export interface NavRoute { … }
+```
+
+- `steps: NavRouteStep[];`
+- `end: NavPoint;`
+
+- `reaches: boolean;`
+
+  Whether it gets there; else it leads as near as there is a way to (or maxNodes were met).
+
+- `cost: number;`
+
+  What it costs, about.
+
+### NavTilePathStatus
+
+*type*
+
+```ts
+export type NavTilePathStatus = "complete" | "loading" | "partial" | "none";
+```
+
+How a queued path ended: "complete" at its goal; "loading" where the loaded tiles end, with the route on in `ahead` (load its tiles and ask again); "partial" as near as a way was found: the goal is cut off, or its route is past what the search may look at (1,048,576 islands, or as many as the heap has room for) or past 32 ways that the index had and the loaded tiles did not; "none" when an end is on no tile known or the start's tile is not loaded.
+
+### NavTilePath
+
+*interface*
+
+```ts
+export interface NavTilePath { … }
+```
+
+- `id: number;`
+
+  The id requestPath gave.
+
+- `status: NavTilePathStatus;`
+
+- `points: NavPathPoint[];`
+
+  Its corners, as findPath's (at most 1,024).
+
+- `ahead: NavRouteStep[];`
+
+### TiledNavMesh
+
+*class*
+
+A navigation mesh in square tiles that are built, baked, added and removed while the game runs (since API\_MINOR 72, `NAV_TILES_MINOR`), for worlds that stream.
+
+Tiles join their neighbours as they come, in any order, to the same mesh bit for bit: each is built with `border` world units of the ground round it, so hand buildTile the triangles that far past the tile. A path's polygons that go with a tile are found again: a Crowd's agents go on over what there is, wait where their ground or the way on is not loaded and walk on when it is.
+
+The mesh remembers the islands of every tile it had, or read with addIndex (connected ground of one area: some 100 bytes for a tile of one, more for each area or storey), and what each joins: findRoute, requestPath and a Crowd's agents route over those, loaded or not, round areas their filter leaves out. For short ways findPath answers at once.
+
+At most 4,096 tiles loaded of 65,536 polygons and 65,535 islands each, 1,048,576 tiles known, 4,096 links, 1,024 queued paths, and tiles within 524,288 cells of the world's origin (157 km at 0.3). Tiles, what is known of them and queued searches come out of the game's heap: a RangeError when a tile or an index does not fit, and routes' searches are held to what is left.
+
+It builds tiles of its own too (since API\_MINOR 72, `NAV_DYNAMIC_MINOR`), as Unreal's runtime navigation generation does: from triangles registered once (addSource), marked or cut by modifiers and obstacles that may follow objects, every tile its sources reach or (`invokers: true`) only those near invokers. Changes queue the tiles they reach; update() builds them nearest an invoker first, a budget of work at a time, on the engine's threads where it has them (in a browser one after another on the game's worker), and puts them in in that order: the mesh comes to the same bits on any machine and any thread count, so a lockstep game may lockBuilds() and flush() at a fixed step. A tile put in with buildTile or addTile where it builds one is the game's until removed; one of its own the game removes is built again. At most 1,024 sources (16,777,216 triangles a tile in all), 4,096 modifiers and 64 invokers.
+
+```ts
+export class TiledNavMesh { … }
+```
+
+- `constructor(options?: TiledNavMeshOptions);`
+- `readonly tileSize: number;`
+- `readonly cellSize: number;`
+- `readonly border: number;`
+- `readonly origin: Readonly<NavPoint>;`
+- `readonly agent: Readonly<{ cellSize: number; radius: number; height: number; maxClimb: number }>;`
+- `readonly mode: NavGenerationMode;`
+- `readonly invokers: boolean;`
+
+- `onTile: ((x: number, z: number, built: boolean) => void) | null;`
+
+  Called as tiles it builds are put in (`built` true) and taken out, during update() and flush() (null).
+
+- `addSource(source: import("starhermit:scene").Object3D | { positions: ArrayLike<number>; indices?: ArrayLike<number> | null; areas?: ArrayLike<number> }, options?: { area?: number; filter?: (mesh: import("starhermit:scene").Mesh) => boolean }): NavSource;`
+
+  Registers triangles its tiles are built from: an Object3D's meshes in world space as NavMesh.fromObject reads them (`filter` chooses), or `{ positions, indices?, areas? }` as fromTriangles'. Walkable triangles take `area` (63) unless `areas` names one each. Kept natively from the game's heap, sorted by the tiles each reaches, so a tile reads only its own.
+
+- `addModifier(options: NavModifierOptions): NavModifier;`
+
+  Adds a modifier: the floors whose column's centre it covers and whose top lies within its heights take its area.
+
+- `addObstacle(options: NavModifierOptions): NavModifier;`
+
+  Adds an obstacle: a modifier grown by the agent's radius and reaching an agent's height below its bottom, so agents keep clear of it as of walls; it cuts (area 0) unless given an area.
+
+- `addInvoker(at: import("starhermit:scene").Object3D | Vec3Like, options?: { build?: number; remove?: number }): NavInvoker;`
+
+  Adds an invoker: tiles whose square is within `build` (80) of it are built, and kept until it is over `remove` (the greater of 120 and `build`; at most 30 tiles) away.
+
+- `lockBuilds(): void;`
+
+  Holds the tiles queued: update() builds and takes out none until unlockBuilds().
+
+- `unlockBuilds(): void;`
+
+- `flush(): void;`
+
+  Builds every tile queued now, locked or not.
+
+- `readonly pendingTiles: number;`
+
+  The tiles waiting to be built or taken out.
+
+- `tileAt(point: Vec3Like): { x: number; z: number };`
+
+  The tile a point is on, and a tile's square.
+
+- `tileBounds(x: number, z: number): { minX: number; minZ: number; maxX: number; maxZ: number };`
+
+- `buildTile(x: number, z: number, positions: ArrayLike<number>, indices?: ArrayLike<number> | null, options?: NavTileBuildOptions): NavMeshBuildStats;`
+
+  Builds tile (x, z) from triangles as NavMesh.fromTriangles' (those farther off than `border` cost little) and puts it in, in place of the one there, whose off-mesh links it keeps.
+
+- `addTile(bytes: ArrayBuffer | ArrayBufferView): { x: number; z: number };`
+
+  Puts in a tile baked by tileToBytes from a mesh of the same options (a TypeError otherwise, or when the bytes are not one); its place.
+
+- `removeTile(x: number, z: number, options?: { forget?: boolean }): boolean;`
+
+  Takes a tile out with the off-mesh links that start on it; whether it was there. Routes still cross it unless `forget` is set.
+
+- `hasTile(x: number, z: number): boolean;`
+
+- `tileToBytes(x: number, z: number): Uint8Array | null;`
+
+  A tile and its off-mesh links as bytes, or null.
+
+- `readonly tiles: { x: number; z: number }[];`
+- `readonly tileCount: number;`
+- `readonly polygonCount: number;`
+- `readonly offMeshLinkCount: number;`
+
+- `readonly knownTileCount: number;`
+
+  The tiles routes know.
+
+- `indexToBytes(): Uint8Array;`
+
+  What routes know of every tile, to ship with a game; and reading it back (a TypeError when the bytes are not that of the same options), the number of tiles in it. Tiles loaded keep their own.
+
+- `addIndex(bytes: ArrayBuffer | ArrayBufferView): number;`
+
+- `addOffMeshLink(start: Vec3Like, end: Vec3Like, options?: { radius?: number; bidirectional?: boolean; area?: number; userId?: number }): { index: number; joined: boolean };`
+
+  As NavMesh.addOffMeshLink, on the tile `start` is on (tileAt), which must be loaded: the link is baked with that tile and goes with it. Each end joins the nearest ground within `radius`, of the tile it is on or of one beside. `joined` may be false for now: the ends join as those tiles come, in any order.
+
+- `removeOffMeshLink(index: number): boolean;`
+
+- `getOffMeshLink(index: number): NavOffMeshLink | null;`
+
+  A link by its index (a path point's `link`), or null. A tile's links have new indices each time it comes: know them by `userId`.
+
+- `findPath(start: Vec3Like, end: Vec3Like, options?: NavQueryOptions): NavPath | null;`
+
+  NavMesh's queries, over the tiles loaded.
+
+- `findNearestPoint(point: Vec3Like, options?: NavQueryOptions): NavPoint | null;`
+- `raycast(start: Vec3Like, end: Vec3Like, options?: { filter?: NavQueryFilter }): NavRaycastHit | null;`
+- `randomPoint(random?: () => number, options?: { filter?: NavQueryFilter }): NavPoint | null;`
+- `debugGeometry(): { edges: Float32Array; walls: Float32Array; links: Float32Array; triangles: Float32Array; areas: Uint8Array };`
+
+- `findRoute(start: Vec3Like, end: Vec3Like, options?: { filter?: NavQueryFilter; extents?: Vec3Like; maxNodes?: number }): NavRoute | null;`
+
+  A route over every tile known, loaded or not: the tiles it passes and about where. Null when an end is on none. `maxNodes` (262,144; at most 1,048,576) bounds the islands of tiles it looks at.
+
+- `requestPath(start: Vec3Like, end: Vec3Like, options?: { priority?: number; filter?: NavQueryFilter; extents?: Vec3Like }): number;`
+
+  Queues a path from a loaded tile to any tile known, worked by update(), the highest `priority` (0 to 255; 0) first; its id.
+
+- `cancelPath(request: number): boolean;`
+
+  Drops a queued path; whether it was queued.
+
+- `readonly pendingPaths: number;`
+
+- `update(options?: { nodes?: number; work?: number }): NavTilePath[];`
+
+  Builds the tiles queued, about `work` units (10 ns of a core each; 1,000,000) of them by their estimates and at least one, nearest an invoker first, after reading the objects its modifiers and invokers follow (since API\_MINOR 72, `NAV_DYNAMIC_MINOR`). A tile is built whole in one update: a 48 m one at 0.3 m cells takes some 15 ms from triangles and 1 ms again from its layer, so smaller tiles keep frames shorter, in browsers above all. Then works the queued paths for at most `nodes` nodes of search (2,048; at most 1,048,576); the paths finished. One not done goes on next time, after those of a higher priority asked for since. A tile it builds that the game's heap or polygons cannot hold is a RangeError (the paths are not worked that update); the tile there stays, and it is built again when a change reaches it, not at each update.
+
+- `dispose(): void;`
+
 ### createNavMeshHelper
 
 *function*
 
 ```ts
-export function createNavMeshHelper(navMesh: NavMesh, SCENE: typeof import("starhermit:scene"), options?: { lift?: number; fillOpacity?: number }): import("starhermit:scene").Group;
+export function createNavMeshHelper(navMesh: NavMesh | TiledNavMesh, SCENE: typeof import("starhermit:scene"), options?: { lift?: number; fillOpacity?: number }): import("starhermit:scene").Group;
 ```
 
-A debug view of a mesh as a Group of the scene module passed (`import * as SCENE from "starhermit:scene"`; starhermit:nav does not import it, so a 2D game using only NavGrid gets no 3D scene): the polygons coloured by area, `fillOpacity` (0.35) see-through, their edges, the walls and the links, `lift` (0.05) above the mesh.
+A debug view of a mesh as a Group of the scene module passed (`import * as SCENE from "starhermit:scene"`; starhermit:nav does not import it, so a 2D game using only NavGrid gets no 3D scene): the polygons coloured by area, `fillOpacity` (0.35) see-through, their edges, the walls and the links, `lift` (0.05) above the mesh. A TiledNavMesh's (since API\_MINOR 72) are those of the tiles loaded as it is made.
 
 ### NavGridPathOptions
 
@@ -286,7 +656,7 @@ export interface NavGridPathOptions { … }
 
 - `diagonal?: boolean;`
 
-  Eight ways (true, the default; never cutting a blocked corner) or four.
+  Eight ways (true, the default; never cutting a blocked corner) or four. Since API\_MINOR 72 it defaults to the grid's, and on a grid with sectors it must be the grid's (a TypeError otherwise).
 
 - `smooth?: boolean;`
 
@@ -294,7 +664,11 @@ export interface NavGridPathOptions { … }
 
 - `maxNodes?: number;`
 
-  The most cells opened (65,536; at most 1,048,576).
+  The most cells opened (65,536; at most 1,048,576). On a grid with sectors (since API\_MINOR 72): the most node expansions, 1,048,576 by default.
+
+- `class?: number;`
+
+  Since API\_MINOR 72: the cost class (0, the terrain as costs, by default).
 
 ### NavGridPath
 
@@ -308,17 +682,97 @@ export interface NavGridPath { … }
 - `cost: number;`
 - `partial: boolean`
 
+### NavGridOptions
+
+*interface*
+
+How a grid is made (since API\_MINOR 72, `NAV_GRID_MINOR`).
+
+```ts
+export interface NavGridOptions { … }
+```
+
+- `sectors?: number;`
+
+  findPath by sectors of this many cells a side, 4 to 64 (HPA\*: long routes over the sectors' entrances, then refined and polished; within a few percent of the cheapest, never over 1.35 times it on the engine's test maps). 0, the default, keeps plain A\*.
+
+- `diagonal?: boolean;`
+
+  Paths move eight ways (true, the default) or four.
+
+- `sectorMemory?: number;`
+
+  The bytes each class's sector tables may hold (32 MiB by default, 1 MiB to 1 GiB), and never more than the game's heap has left less an eighth kept for the script: past it those used longest ago are dropped and built again when needed. Tables can take all the rest of the heap between the grid's calls; a lower value keeps more of it for the script.
+
+### NavGridRequestOptions
+
+*interface*
+
+A queued path request's options (since API\_MINOR 72).
+
+```ts
+export interface NavGridRequestOptions { … }
+```
+
+- `priority?: number;`
+
+  0 to 255: higher is worked first, then in the order asked (0).
+
+- `class?: number;`
+
+  The cost class (0).
+
+- `smooth?: boolean;`
+
+  Drop corners a straight line of open cells joins (false).
+
+### NavGridPathResults
+
+*interface*
+
+The paths an update finished (since API\_MINOR 72), in the order they finished. `status[i]`: 0 found, 1 no path (an end blocked, off the grid or cut off), 2 failed (over 4,194,304 node expansions, or the nodes it opened or its path did not fit in the game's heap; see NavGrid).
+
+```ts
+export interface NavGridPathResults { … }
+```
+
+- `readonly count: number;`
+
+- `readonly ids: Float64Array;`
+
+  The requests' ids (requestPath's).
+
+- `readonly costs: Float64Array;`
+
+  Each path's cost in cell costs (Infinity when none).
+
+- `readonly status: Uint32Array;`
+
+- `readonly offsets: Uint32Array;`
+
+  Path i's cells are cells\[2 \* offsets\[i\]\] up to cells\[2 \* offsets\[i + 1\]\], x then y; count + 1 offsets.
+
+- `readonly cells: Uint16Array;`
+
+  Every path's cells, one after another.
+
+- `cellsOf(i: number): Uint16Array;`
+
+  Path i's cells, x then y (a view into `cells`).
+
 ### NavGrid
 
 *class*
 
 A 2D grid for tile games: each cell a cost, 0 blocked, 1 to 255 what a step into it costs (√2 times that diagonally). All 1 at first.
 
+Since API\_MINOR 72 (`NAV_GRID_MINOR`) a grid is up to 8,192 cells a side and 33,554,432 cells (two such in all), and its cells are terrain: class 0 reads them as costs, and each class defineClass adds (infantry, tracked, boat) reads them through a 256-entry table. A class's costs are made the first time it is searched (a byte a cell) and follow every change. Long routes go by sectors (`sectors`); queued requests (requestPath) are worked a node budget an update and answered from a path cache when they can be (the same start and goal for the class, or a straight line over cost-1 cells within 32 cells); a flow field steers any number of agents toward goals. Everything a grid holds comes out of the game's heap, the nodes queued searches have opened among it; a grid, a class, a queued request or a flow field past what it has left (less an eighth kept for the script; for a request, once the script's garbage is collected) is a RangeError. Sector tables and crossings, any class's, and cached paths are dropped to fit what it has left and built again when needed (a search in little room goes on where it was, only slower). Next, queued searches begun give up their nodes and start over when their turn comes: to the request update works, all those behind it (once the script's garbage is collected); to anything else, all but the one update works next (a queued request still short once the garbage is collected takes its room too). A search whose own nodes and 16 sectors at their largest (about 160 KB with `sectors` 16, 2.2 MB with 64) still do not fit fails (a RangeError from findPath, status 2 from update).
+
 ```ts
 export class NavGrid { … }
 ```
 
-- `constructor(width: number, height: number);`
+- `constructor(width: number, height: number, options?: NavGridOptions);`
 - `readonly width: number;`
 - `readonly height: number;`
 - `setCost(x: number, y: number, cost: number): this;`
@@ -334,7 +788,71 @@ export class NavGrid { … }
 
 - `findPath(startX: number, startY: number, goalX: number, goalY: number, options?: NavGridPathOptions): NavGridPath | null;`
 
-  The cheapest path's cells by A\* (octile distance); partial when the goal cannot be reached, null when the start is blocked.
+  The cheapest path's cells by A\* (octile distance); partial when the goal cannot be reached, null when the start is blocked. On a grid with sectors (since API\_MINOR 72): by sectors, through the class's path cache, never partial, null when the goal cannot be reached.
+
+- `readonly sectors: number;`
+
+  Since API\_MINOR 72: the sector side findPath goes by (0: plain A\*).
+
+- `readonly diagonal: boolean;`
+
+  Since API\_MINOR 72: whether paths move eight ways.
+
+- `defineClass(costs: ArrayLike<number>): number;`
+
+  Since API\_MINOR 72: adds a cost class, `costs[t]` (0 blocked, 1 to 255) the cost of a cell of terrain t: 256 numbers. Its id, 1 to 15 (a RangeError past 15). Its first search is charged a fill of every cell.
+
+- `setClassCosts(classId: number, costs: ArrayLike<number>): this;`
+
+  Since API\_MINOR 72: changes a class's costs (made again at once when the class was searched, charged as a fill of every cell); its cached paths, queued requests and flow fields start again.
+
+- `requestPath(startX: number, startY: number, goalX: number, goalY: number, options?: NavGridRequestOptions): number;`
+
+  Since API\_MINOR 72: queues a path request (by sectors whatever the grid's `sectors`, 16 when 0), worked by update(); its id. At most 65,536 queued.
+
+- `cancelPath(request: number): boolean;`
+
+  Since API\_MINOR 72: drops a queued request; whether it was queued.
+
+- `readonly pendingPaths: number;`
+
+  Since API\_MINOR 72: the requests queued.
+
+- `update(options?: { nodes?: number }): NavGridPathResults;`
+
+  Since API\_MINOR 72: works the queued requests, highest priority first, for at most `nodes` node expansions (2,048; at most 4,194,304; a request out of budget goes on next update, one whose grid changed starts over). Sector tables built on the way count against the budget (a search stops once its share is spent, at most one sector's tables and crossings past it), and so do the answers: one node each, one more every 25 cells (counted before smoothing) and every 400 cells smoothing looks at. Paths that do not fit in what the game's heap has left beside those given (about 12 bytes a cell) wait for the next update, so one may stop short of `nodes`; a request that waited so 60 updates on end and is still short alone once the script's garbage is collected, or whose search was dropped twice as the heap, once collected, had no room for it alone or for a request queued after it, fails (status 2). The paths finished, in one set of typed arrays.
+
+- `flowField(goals: ArrayLike<number> | readonly (readonly [number, number])[], options?: { class?: number }): NavFlowField;`
+
+  Since API\_MINOR 72: a flow field toward 1 to 256 goal cells (\[x, y\] pairs, or x, y numbers) for a class (0). Nothing is searched until it is asked about.
+
+- `dispose(): void;`
+
+  Frees the grid, its classes, queued requests and flow fields.
+
+### NavFlowField
+
+*class*
+
+Steering toward goal cells over a NavGrid for any number of agents (since API\_MINOR 72). Its costs and steps are a whole-grid flow field's (Dijkstra from the goals; every step lowers the cost, ties to east, south, west, north, then the diagonals) but worked out only for the cells asked about and the routes between them and the goals (an A\* from the goals toward the first cells asked about, resumed for others), kept in tiles (the sector side rounded up to a power of two, 16 at least) and repaired after the grid changes. On open ground of cost 1 a far goal touches about the tiles along the way; on ground of mixed costs the search widens toward the whole grid. A cell no goal can be reached from is answered without searching everything (its tile, then the sectors). Positions are in cells: cell (x, y) covers \[x, x + 1) × \[y, y + 1).
+
+```ts
+export class NavFlowField { … }
+```
+
+- `private constructor();`
+
+- `sampleMany(positions: Float32Array, out: Float32Array, options?: { states?: Uint8Array | null; bilinear?: boolean; nodes?: number }): void;`
+
+  The unit direction at each position (`positions` x, y pairs, at most 1,048,576) into `out` (x, y a position; zero at a goal, cut off or pending), and into `states` when given: 0 steering, 1 at a goal, 2 cut off or off the grid, 3 pending. `bilinear` (true) blends the four nearest cells' steps for smooth headings in the open (it can lean round a wall's corner: keep agents off walls by collision); false gives the cell's own step, which never leads into a blocked cell. `nodes` holds the search to about that many node expansions: positions it has not reached are pending (ask again next update; the answers they get then are the unbounded ones). By default it searches until every position is answered: on a big grid with agents spread far from the goals the first call can search most of the grid, tens of seconds on mixed costs (13.5 s for 2,000 agents on a 4,960 x 3,168 grid natively on a build host), so pass `nodes` there.
+
+- `sample(x: number, y: number, options?: { bilinear?: boolean; nodes?: number }): { x: number; y: number; state: "steering" | "goal" | "unreachable" | "pending" };`
+
+  One position's direction and state (see sampleMany).
+
+- `cost(x: number, y: number): number | null;`
+
+  A cell's cost to the nearest goal in cell costs, or null when cut off or off the grid. A diagonal step counts 1.4142 times its cell's cost (findPath: √2 in plain A\*, 1.414 by sectors), so a route's cost here and from findPath can differ in the fourth or fifth digit.
 
 - `dispose(): void;`
 
@@ -370,6 +888,123 @@ export interface CrowdAgentParams { … }
 
   It slows within this of its target (1.5).
 
+- `quality?: number;`
+
+  Since API\_MINOR 72 (`CROWD_AVOIDANCE_MINOR`): how it avoids others in an adaptive crowd (see CrowdAgentAvoidance).
+
+- `priority?: number;`
+- `group?: number;`
+- `avoids?: number;`
+
+### CrowdAvoidance
+
+*type*
+
+```ts
+export type CrowdAvoidance = "separation" | "adaptive";
+```
+
+How a crowd's agents keep apart (since API\_MINOR 72): "separation" is the 1.42 model, the default, with its answers bit for bit; "adaptive" picks each agent's velocity from sampled reciprocal velocity obstacles (after van den Berg et al. and Detour), so agents pass each other early and on the right, sharing the avoiding.
+
+### CrowdOptions
+
+*interface*
+
+A Crowd's options (since API\_MINOR 72 all but `filter`).
+
+```ts
+export interface CrowdOptions { … }
+```
+
+- `filter?: NavQueryFilter;`
+
+- `max?: number;`
+
+  Agents it holds at most, 1 to 4,096 (256).
+
+- `avoidance?: CrowdAvoidance;`
+
+- `horizon?: number;`
+
+  Seconds ahead adaptive avoidance looks for contacts (0.1 to 30; 2.5).
+
+- `maxPlans?: number;`
+
+  Paths planned an update at most (1 to 1,024; 8); the rest wait.
+
+- `corridor?: boolean;`
+
+  Corridors shortened as agents walk: a ray towards the corners ahead a quarter second apart, and a small search round the polygons ahead when an agent was pushed off its corridor (false).
+
+- `lod?: { near?: number; stride?: number };`
+
+  Agents further than `near` metres from every focus point (`setFocus`) are steered every `stride`-th update (1 to 64), in turn; between they keep the velocity they wanted. Default: every agent every update.
+
+### CrowdAgentAvoidance
+
+*interface*
+
+How an agent avoids others in an adaptive crowd (since API\_MINOR 72). Its avoidance is solved from where everyone was at the step's start, so the answers are the same on any number of threads.
+
+```ts
+export interface CrowdAgentAvoidance { … }
+```
+
+- `quality?: number;`
+
+  Velocities tried: 0 (fewest, cheapest) to 3 (most); 1.
+
+- `priority?: number;`
+
+  0 to 255 (0): an agent gives way to those of a higher priority, shares the avoiding with its own and is given way to by lower ones.
+
+- `group?: number;`
+
+  The groups it is in and those it avoids, a bit each (1, and every group): an agent steers round only those whose group meets its avoids. Obstacles have a group too.
+
+- `avoids?: number;`
+
+### CrowdObstacleShape
+
+*type*
+
+```ts
+export type CrowdObstacleShape =
+  | { type: "circle"; radius: number; rotation?: number; group?: number }
+  | { type: "box"; width: number; depth: number; rotation?: number; group?: number };
+```
+
+An obstacle's shape: a circle, or a box `width` (along its x) by `depth`, turned `rotation` radians about y as three.js turns an object; `group` (every group) as an agent's.
+
+### CrowdTrackable
+
+*interface*
+
+What `Crowd.track` follows: a RigidBody, a Vehicle, a CharacterMover or anything with a `position` (and a `linearVelocity` or `velocity`, else its velocity is found from how it moved; a `quaternion` turns a box). A velocity is held to 1,000 m/s on each axis, and a move faster than that in one update (a respawn) counts as standing still. A CharacterController has no position: track its collider's body.
+
+```ts
+export interface CrowdTrackable { … }
+```
+
+- `position: Vec3Like;`
+- `linearVelocity?: Vec3Like;`
+- `velocity?: Vec3Like;`
+- `quaternion?: ArrayLike<number> | { x: number; y: number; z: number; w: number };`
+
+### CrowdTableColumns
+
+*interface*
+
+Columns of a starhermit:world table `Crowd.readInto` writes: a vec3 (x, y, z) or vec2 (x, z) position and velocity, and a number state (0 idle, 1 walking, 2 off-mesh, 3 arrived, -1 no agent).
+
+```ts
+export interface CrowdTableColumns { … }
+```
+
+- `position?: string;`
+- `velocity?: string;`
+- `state?: string;`
+
 ### CrowdAgent
 
 *interface*
@@ -391,13 +1026,15 @@ export interface CrowdAgent { … }
 
 *class*
 
-Agents walking a NavMesh: each steers for its path's next corner, slows to a stop at its target, keeps apart from others (to the right of one coming at it), is pushed out of others it overlaps, slides along walls and is carried along off-mesh links at its top speed.
+Agents walking a NavMesh: each steers for its path's next corner, slows to a stop at its target, keeps apart from others (to the right of one coming at it), is pushed out of others it overlaps, slides along walls and is carried along off-mesh links at its top speed. On a TiledNavMesh (since API\_MINOR 72) it walks toward targets on tiles not loaded as far as the tiles go, and on as they come. There an update begins no more search after some 4,096 nodes (the stretch of a path it is at may take up to some 16,384 more over finely cut ground): agents plan in turn, and one with a long route stands until it is found, over several updates. One after a moving target walks on while it plans again, over the same route for as long as the target is on the same ground of its tile. The routes they keep come out of the game's heap. Since API\_MINOR 72 (`NAV_DYNAMIC_MINOR`) it reads its filter before each update, and its agents plan again when its areas or costs changed, those that stopped short of their goal too; older games' crowds keep the filter as it was when they were made.
 
 ```ts
 export class Crowd { … }
 ```
 
-- `constructor(navMesh: NavMesh, options?: { filter?: NavQueryFilter });`
+- `constructor(navMesh: NavMesh | TiledNavMesh, options?: CrowdOptions);`
+
+  Since API\_MINOR 72 with options (`CROWD_AVOIDANCE_MINOR`): `new Crowd(nav, { max: 4096, avoidance: "adaptive" })`. A crowd made without them (or with only `filter`) steers as the 1.42 crowd, bit for bit, and never refuses an update; every crowd reads its filter before each update.
 
 - `addAgent(position: Vec3Like, params?: CrowdAgentParams): number;`
 
@@ -411,9 +1048,398 @@ export class Crowd { … }
 
 - `update(seconds: number): void;`
 
-  Moves every agent on (from onFixedUpdate, say; at most a second).
+  Moves every agent on (from onFixedUpdate, say; at most a second), charged by its work. A crowd with options throws a RangeError, moving no one, when its agents are piled: agents on one spot (a spawn point) are each other's neighbours, so the work grows with their count squared, and an update whose agents have more neighbours than as many of their sizes standing shoulder to shoulder is refused before that work (agents of each size and group counted against their own, and those that avoid one another together, so others of another size, such as radius 0 or a car, neither hide a pile nor make one, and a pile split into teams is one pile; agents far smaller than the rest fit many to a search, so a pile of them is refused only once more than fit there). A crowd whose agents keep apart is never refused, up to 4,096 at any quality, nor are adaptive agents that do not avoid one another (`avoids`) for standing on one spot, whatever others of their group avoid; the same agents are refused or not on every platform, whatever fuel is left. Spread a spawn out.
 
 - `getAgent(id: number): CrowdAgent | null;`
 - `readonly agentIds: number[];`
+
+- `setAgentAvoidance(id: number, avoidance: CrowdAgentAvoidance): void;`
+
+  How agent `id` avoids others (since API\_MINOR 72); what is left out goes back to its default.
+
+- `addObstacle(shape: CrowdObstacleShape & { position: Vec3Like }, velocity?: Vec3Like): number;`
+
+  Something the agents avoid that does not avoid them (a player, a car): `shape` at `position` moving at `velocity` (since API\_MINOR 72). Its id, or -1 when the crowd has 64. Agents steer round it in an adaptive crowd and are pushed out of it in either kind.
+
+- `setObstacle(id: number, shape: CrowdObstacleShape & { position: Vec3Like }, velocity?: Vec3Like): void;`
+
+  Moves obstacle `id`, or changes its shape (since API\_MINOR 72).
+
+- `removeObstacle(id: number): void;`
+
+  Takes obstacle `id` away, tracked or not (since API\_MINOR 72).
+
+- `track(target: CrowdTrackable, shape: CrowdObstacleShape): number;`
+
+  An obstacle that follows `target` each update (since API\_MINOR 72); its id, or -1 when the crowd has 64.
+
+- `setFocus(points: readonly Vec3Like[]): void;`
+
+  Up to 8 points the player is at (since API\_MINOR 72): with `lod`, agents far from all of them are steered less often.
+
+- `readonly state: Float32Array;`
+
+  Every agent slot at once (since API\_MINOR 72), the one array kept and refilled by each update: 9 numbers a slot (live 0/1, x, y, z, vx, vy, vz, state 0 idle 1 walking 2 off-mesh 3 arrived, link), zeros after the last slot.
+
+- `readInto(table: { readonly name: string }, columns: CrowdTableColumns): number;`
+
+  Writes each agent slot's position, velocity and state into that row of a starhermit:world table (with no ids, of at least as many rows) and sets its count to the slots; the slots (since API\_MINOR 72).
+
 - `dispose(): void;`
+
+### LocalAvoidance
+
+*class*
+
+The solver alone (since API\_MINOR 72): each agent's velocity from where all are, what each wants and how big each is, with no mesh or crowd; for agents a game moves itself (boids, ships, units on a grid). Answers are the same on any number of threads and in browsers. It gives velocities only: nothing pushes agents apart after, so a jam from every side at once (a ring all walking to its middle) may still close in; a Crowd pushes its agents apart.
+
+```ts
+export class LocalAvoidance { … }
+```
+
+- `constructor(options?: { horizon?: number; quality?: number; maxSpeed?: number });`
+
+  `horizon` seconds (2.5), `quality` 0 to 3 (1), `maxSpeed` (0: as fast as each agent wants to go).
+
+- `solve(positions: Float32Array, wanted: Float32Array, radii: Float32Array, out: Float32Array): void;`
+
+  Float32Arrays: `positions`, `wanted` and `out` an x and z each, `radii` one each (its length is the count, at most 16,384). `out` holds each agent's velocity now as it comes in, and the one it should take as it goes out. Charged by its work. A RangeError, with `out` untouched, when the agents are piled (more neighbours than as many of their sizes standing shoulder to shoulder have, as a Crowd's update; radii below 1/256 of the largest count as that): agents apart are never refused, up to 16,384 at any quality. Unused slots on one spot are piled too: pass views of the agents in use.
+
+- `dispose(): void;`
+
+### neighbours
+
+*function*
+
+```ts
+export function neighbours(
+    table: { readonly name: string },
+    options: { position: string; radius: number; k?: number; into: string | readonly string[]; count?: string },
+  ): void;
+```
+
+For each live row of a starhermit:world table, the rows whose `position` column (a vec3's x and z, a vec2's x and y) is within `radius`, nearest first (ties by row), at most `k` (1 to 32, default every column), into its ref columns `into` (refs of the table itself, the rows' ids in a table with ids; -1 past the last), and how many into number column `count` (since API\_MINOR 72). One hash grid, kept between calls: call it each step before the kernels that read the refs. A RangeError (rows written so far kept) when the work would pass the fuel the call has left (or a frame's default fuel, if more): rows crowded within `radius` cost by their count squared.
+
+## Environment queries (since API\_MINOR 72, `ENVIRONMENT_QUERY_MINOR`)
+
+Unreal's EQS: generators lay candidate items about contexts, tests filter and score them, and a run picks the best (cover out of an enemy's sight, a flanking spot, a pickup). Run natively (starhermit\_nav::envquery), the same picks natively and in browsers.
+
+Filters run before scores and cheap tests before dear ones (tags, distances and dots, projection, overlaps, traces, path costs, script), an item dropped at the first filter it fails; that changes only the work, never the picks. A score is the sum of each scoring test's weight times its curve of the value normalised over the items that passed every filter (or over `clamp`). When every score's range is fixed (`clamp` with both ends, or yes-or-no tests), picking the best runs the overlaps and traces on the most promising items first and stops once no item left could win. A path cost test is one bounded search for all items from each of its context's points, costed with findPath's search's steps (the cheapest way by them; the path findPath gives costs the same most often, never less). A run holds at most 4,096 items (a RangeError past that); a game at most 64 queries and 256 runs at once, each run's room booked against the game's heap.
+
+### QueryNumber
+
+*type*
+
+```ts
+export type QueryNumber = number | { readonly param: string; readonly default: number };
+```
+
+A number of a spec, or a parameter: the run's `params[param]`, else `default`.
+
+### QueryContextValue
+
+*type*
+
+```ts
+export type QueryContextValue = unknown;
+```
+
+A context: a point (\[x, y, z\] or \{x, y, z\}), an Object3D (its world place and facing, +Z, or -Z for a camera), a RigidBody (a physics trace from it in its world passes through its body, as it does through the body that drives an Object3D, `body.object`), an array of them, a Float32Array or Float64Array of x, y, z, or a function giving any of these as the run starts. A test whose context has no points drops every item.
+
+### QueryContexts
+
+*type*
+
+```ts
+export type QueryContexts = { readonly querier?: QueryContextValue; readonly [name: string]: QueryContextValue };
+```
+
+A run's contexts by name; `querier` is the agent asking.
+
+### QueryProjection
+
+*type*
+
+```ts
+export type QueryProjection =
+  | NavMesh | TiledNavMesh | true
+  | { nav?: NavMesh | TiledNavMesh; extents?: Vec3Like; filter?: NavQueryFilter }
+  | { physics: import("starhermit:physics").PhysicsWorld; up?: number; down?: number; groups?: number };
+```
+
+Where a generator's points go: a mesh's nearest point within `extents` (half sizes, default \[0.5, 2, 0.5\]), or the ground a ray down meets in a physics world (from `up`, 2, above to `down`, 10, below); `true` the query's nav, else its physics. Points with none are dropped.
+
+### QueryGeneratorBase
+
+*interface*
+
+```ts
+interface QueryGeneratorBase { … }
+```
+
+- `around?: string;`
+
+  The context whose points it lays about (default "querier").
+
+- `project?: QueryProjection;`
+
+### QueryGenerator
+
+*type*
+
+```ts
+export type QueryGenerator =
+  | QueryGeneratorBase & { type: "circle"; radius: QueryNumber; count?: QueryNumber; spacing?: QueryNumber; arc?: QueryNumber }
+  | QueryGeneratorBase & { type: "donut"; inner: QueryNumber; outer: QueryNumber; rings?: QueryNumber; count?: QueryNumber; spacing?: QueryNumber; arc?: QueryNumber }
+  | QueryGeneratorBase & { type: "cone"; range: QueryNumber; angle?: QueryNumber; arcs?: QueryNumber; count?: QueryNumber; spacing?: QueryNumber }
+  | QueryGeneratorBase & { type: "grid"; size: QueryNumber; spacing?: QueryNumber }
+  | QueryGeneratorBase & { type: "pathingGrid"; size: QueryNumber; spacing?: QueryNumber; max: QueryNumber; nav?: NavMesh | TiledNavMesh; filter?: NavQueryFilter; nodes?: number }
+  | { type: "current"; of?: string; project?: QueryProjection }
+  | { type: "sources"; of: string; tags?: string | readonly string[]; match?: "any" | "all"; project?: QueryProjection }
+  | { type: "composite"; of: readonly QueryGenerator[] }
+  | { type: "script"; generate(contexts: QueryContexts): Iterable<unknown>; project?: QueryProjection };
+```
+
+Angles are degrees about the context's facing (`arc` 360: all round); a ring has `count` points (16), or as many as fit `spacing` apart. `current` gives the context's own points (default the querier's), `sources` a context's objects whose `tags` (a gameplay TagContainer or names) or `userData.tags` match, `script` what `generate` gives (places or objects); results name an item's object, and an item that is a RigidBody, or an Object3D a body drives (`body.object`), is passed through by the traces to it, the overlaps at it and its ground projection in that body's world (a body removed, by none). `composite` is its list's generators, in order. A grid runs `size` either way from the context's point, `spacing` (2) apart; a pathing grid keeps the points of such a grid on the mesh that a path from the context reaches within `max`.
+
+### QueryCurve
+
+*type*
+
+```ts
+export type QueryCurve = "linear" | "inverseLinear" | "square" | "inverseSquare" | "squareRoot" | "constant" | "halfSine" | "sigmoid" | readonly (readonly [number, number])[];
+```
+
+How a normalised value t (0 to 1) scores: t, 1 - t, t², (1 - t)², √t, 1, sin(πt), a logistic step, or straight lines between \[x, y\] points.
+
+### QueryTestBase
+
+*interface*
+
+```ts
+interface QueryTestBase { … }
+```
+
+- `name?: string;`
+
+  A name for debug views (default the kind and its index).
+
+- `min?: QueryNumber;`
+
+  A measure keeps items whose value is within these.
+
+- `max?: QueryNumber;`
+
+- `score?: QueryCurve;`
+
+  Scores: the curve (default "linear" when only `weight` is given) times `weight` (1; negative prefers low values).
+
+- `weight?: QueryNumber;`
+
+- `clamp?: { min?: QueryNumber; max?: QueryNumber };`
+
+  The range values are normalised over (else the passing items' least and most).
+
+### QueryTest
+
+*type*
+
+```ts
+export type QueryTest =
+  | QueryTestBase & { distance: string; measure?: "3d" | "2d" | "height" | "absHeight"; combine?: "min" | "max" | "mean" }
+  | QueryTestBase & { dot: { a: string | readonly [string, string]; b: string | readonly [string, string] }; flat?: boolean; absolute?: boolean; combine?: "min" | "max" | "mean" }
+  | QueryTestBase & { tags: string | readonly string[] | { matches(tags: unknown): boolean }; match?: "any" | "all" | "none"; want?: boolean }
+  | QueryTestBase & { projection: NavMesh | TiledNavMesh | true; extents?: Vec3Like; filter?: NavQueryFilter; want?: boolean }
+  | QueryTestBase & { overlap: import("starhermit:physics").PhysicsWorld | true; shape: { type: "sphere"; radius: number } | { type: "box"; halfExtents: Vec3Like } | { type: "capsule"; radius: number; halfHeight: number }; lift?: number; groups?: number; want?: "clear" | "overlap" }
+  | QueryTestBase & { trace: string; physics?: import("starhermit:physics").PhysicsWorld; nav?: NavMesh | TiledNavMesh; height?: number; contextHeight?: number; groups?: number; combine?: "all" | "any"; want?: "blocked" | "visible" }
+  | QueryTestBase & { pathCost: string; nav?: NavMesh | TiledNavMesh; filter?: NavQueryFilter; nodes?: number; combine?: "min" | "max" | "mean" }
+  | QueryTestBase & { script(item: QueryItemView, contexts: QueryContexts): number | boolean };
+```
+
+Distance (`measure` "3d", "2d" across the ground, "height" above, "absHeight"), dot of two lines (a context's facing, or \[from, to\] of contexts and "item"), tags of the item's object (`want` false: those that do not match), on the mesh (`projection`), a shape `lift` above the item overlapping a collider (`want` "clear" by default), a line from a context `contextHeight` (1) up to the item `height` (1) up blocked by colliders (or by the mesh's edges, with `nav`), from all of the context's points or any; path cost from the context (`max` the search's bound too: an item not reached fails); or what `script` gives for an item (true is 1, false 0; once an item left after the native filters). A set's values combine by `combine`.
+
+### QueryItemView
+
+*interface*
+
+```ts
+export interface QueryItemView { … }
+```
+
+- `readonly position: NavPoint;`
+- `readonly object: unknown`
+
+### EnvironmentQuerySpec
+
+*interface*
+
+```ts
+export interface EnvironmentQuerySpec { … }
+```
+
+- `generate: QueryGenerator | readonly QueryGenerator[];`
+- `tests?: readonly QueryTest[];`
+
+- `nav?: NavMesh | TiledNavMesh;`
+
+  The mesh (and filter) tests and generators use when they name none.
+
+- `filter?: NavQueryFilter;`
+
+- `physics?: import("starhermit:physics").PhysicsWorld;`
+
+  The physics world traces, overlaps and ground projections use when they name none.
+
+### QueryItem
+
+*interface*
+
+```ts
+export interface QueryItem { … }
+```
+
+- `readonly position: NavPoint;`
+- `readonly score: number;`
+- `readonly object: unknown`
+
+### QueryDebugItem
+
+*interface*
+
+```ts
+export interface QueryDebugItem { … }
+```
+
+- `readonly position: NavPoint;`
+- `readonly object: unknown;`
+- `readonly failed: number`
+
+### QueryResult
+
+*interface*
+
+```ts
+export interface QueryResult { … }
+```
+
+- `readonly best: QueryItem | null;`
+
+- `readonly items: readonly QueryItem[];`
+
+  The picks, best first (higher score, then the earlier item).
+
+- `readonly generated: number;`
+
+- `readonly evaluated: number;`
+
+  Items the overlaps and traces ran on.
+
+- `readonly early: boolean;`
+
+  Whether picking the best stopped early.
+
+- `readonly age: number;`
+
+  Frames (updateQueries calls) from runAsync to the result, and picks the check on arrival dropped.
+
+- `readonly dropped: number;`
+
+- `readonly steps?: readonly string[];`
+
+  With `debug`: the tests' names in the order they ran, and every item with the step it failed at (-1 passed).
+
+- `readonly all?: readonly QueryDebugItem[];`
+
+### QueryPick
+
+*type*
+
+```ts
+export type QueryPick = "best" | "all" | `top${number}`;
+```
+
+"best", "all", or the top share as "top25" (a quarter, at least one).
+
+### QueryRunOptions
+
+*interface*
+
+```ts
+export interface QueryRunOptions { … }
+```
+
+- `pick?: QueryPick;`
+- `params?: { readonly [name: string]: number };`
+- `debug?: boolean`
+
+### QueryAsyncOptions
+
+*interface*
+
+```ts
+export interface QueryAsyncOptions extends QueryRunOptions { … }
+```
+
+- `recheck?: boolean;`
+
+  Runs the filters again on the picks once the run is done, on the contexts its tests name as they are then (default true; a best pick keeps four to fall back on; contexts only generators read are not read again). The check is worked within the budget too, so it may take frames of its own, which `age` counts.
+
+- `signal?: { readonly aborted: boolean } | null;`
+
+### EnvironmentQuery
+
+*class*
+
+Places or the game's objects generated about contexts, filtered and scored (since API\_MINOR 72). At most 16 generators, 16 tests, 16 contexts, 4 meshes and 4 physics worlds. A script test declared before the native filters (or with none) is warned of once: it runs after them, once an item left.
+
+```ts
+export class EnvironmentQuery { … }
+```
+
+- `constructor(spec: EnvironmentQuerySpec);`
+
+- `readonly contexts: readonly string[];`
+
+  The contexts it names, the querier first.
+
+- `run(contexts: QueryContexts, options?: QueryRunOptions): QueryResult;`
+
+  Runs now.
+
+- `runAsync(contexts: QueryContexts, options?: QueryAsyncOptions): Promise<QueryResult>;`
+
+  Queues a run worked within `updateQueries`' budget.
+
+- `dispose(): void;`
+
+### updateQueries
+
+*function*
+
+```ts
+export function updateQueries(options?: { work?: number }): number;
+```
+
+Works queued runs in the order they came for about `work` units in all (20,000; a unit is a unit of fuel, about 10 ns), their checks on arrival too; the runs finished. A frame may go past it by the last piece of work it began, which is not split: an item's test or placing, a few points laid, a path search, or a run's end, which scores and ranks every item left; a fraction of a unit counts as one. Call it once a frame while runs are queued.
+
+### pendingQueries
+
+*function*
+
+```ts
+export function pendingQueries(): number;
+```
+
+### createQueryHelper
+
+*function*
+
+```ts
+export function createQueryHelper(SCENE: typeof import("starhermit:scene"), options?: { size?: number; max?: number; lift?: number }): import("starhermit:scene").Group & {
+    update(result: QueryResult, show?: { step?: number; labels?: { text(position: Vec3Like, text: string, options?: object): void } }): import("starhermit:scene").Group;
+    dispose(): void;
+  };
+```
+
+The scored items as small spheres, red (lowest) to green (highest), the best larger; a debug result's dropped items grey. `update(result, { step })` shows items as they were after `step` tests of `result.steps`; `labels` (starhermit:debug's `debugDraw`) writes the picks' scores for the frame.
 {% endraw %}

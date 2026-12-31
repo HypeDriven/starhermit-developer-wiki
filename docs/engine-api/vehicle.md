@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:vehicle`
 
-Engine **1.72.0** (host API 1.71), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.73.0** (host API 1.72), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:vehicle";
@@ -179,6 +179,8 @@ The GT racing car's numbers, which every spec starts from.
 
 A grid of heights to drive on without a physics world: `columns` samples along +X and `rows` along +Z, `spacing` metres apart, the first at `origin`, row by row (`heights[row * columns + column]`). Each square is two triangles split from its corner nearest the origin to the far one; a mesh drawn with that split is the ground the wheels find. Off the grid there is no ground. `surfaces`, one a sample (an index into `SURFACES`), else `surface` (grass) everywhere. A RangeError for 2 to 4097 samples a side broken, a spacing outside 0.01–1000, heights that are not finite or not one a sample.
 
+From API\_MINOR 72 (`HEIGHTFIELD_TILES_MINOR`) it takes the table a physics heightfield does: `cellMaterials`, a place in `materials` for each of the (rows - 1) x (columns - 1) cells, where a PhysicalMaterial's `surfaceType` names one of `SURFACES` (else the cell is as `surfaces` and `surface` say), and `holes`, cells without ground (not 0): no wheel finds any there, and `sample` and `heightAt` give null.
+
 ```ts
 export class Heightfield { … }
 ```
@@ -192,6 +194,9 @@ export class Heightfield { … }
       heights: ArrayLike<number>;
       surfaces?: Uint8Array | ArrayLike<number> | null;
       surface?: Surface;
+      materials?: readonly { readonly surfaceType: string | number | null }[] | null;
+      cellMaterials?: ArrayLike<number> | null;
+      holes?: ArrayLike<number> | null;
     });
   ```
 
@@ -582,4 +587,49 @@ export class Autopilot { … }
 - `drive(vehicle: Vehicle): { throttle: number; brake: number; steer: number };`
 
   Sets the car's input for its next step; what it asked.
+
+### RouteAutopilot
+
+*class*
+
+A car that drives itself along an open line and stops at its end (since API\_MINOR 72, `LANE_GRAPH_MINOR`; older games' module has none): a LaneGraph's `routeLine(route)`, or any points with a speed each. It steers for a point of the line `lookAhead` (2) + `lookAheadPerSpeed` (0.3) × speed metres on, goes no faster than the line's speeds and `topSpeed` (50), and slows at `braking` (3 m/s²) for bends, taken at `cornering` (3 m/s²), over the next 120 m and for the end.
+
+```text
+const pilot = new RouteAutopilot(graph.routeLine(route));
+onFixedUpdate((dt) => { pilot.drive(car); car.step(dt); });
+```
+
+To stop for a red light or the car ahead, lower `topSpeed`.
+
+```ts
+export class RouteAutopilot { … }
+```
+
+- ```ts
+  constructor(
+      line: { points: Float64Array; speeds: Float32Array },
+      options?: { cornering?: number; braking?: number; topSpeed?: number; lookAhead?: number; lookAheadPerSpeed?: number },
+    );
+  ```
+
+- `cornering: number;`
+- `braking: number;`
+- `topSpeed: number;`
+- `lookAhead: number;`
+- `lookAheadPerSpeed: number;`
+
+- `readonly remaining: number;`
+
+  Metres of the line left, how far the car is off it, and whether it stands at the end, as of the last `drive`.
+
+- `readonly deviation: number;`
+- `readonly arrived: boolean;`
+
+- `setLine(line: { points: Float64Array; speeds: Float32Array }): void;`
+
+  Another line, from its start.
+
+- `drive(vehicle: Vehicle): { throttle: number; brake: number; steer: number };`
+
+  Sets the car's input for its next step; what it asked. Drive every step: it looks for the car near where it was.
 {% endraw %}

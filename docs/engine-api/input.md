@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:input`
 
-Engine **1.72.0** (host API 1.71), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.73.0** (host API 1.72), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:input";
@@ -27,6 +27,21 @@ Its keys are one to four distinct `KeyboardEvent.code` names joined by `+`. F1 i
 
 Gamepad controls and mouse inputs still serve one action each.
 
+Since API\_MINOR 72 (INPUT\_PREFERENCES\_MINOR):
+
+- `engine.mouse.<action>=MouseLeft` gives an action one or two default mouse inputs (`MouseLeft`, `MouseMiddle`, `MouseRight`, `MouseBack`, `MouseForward`, `WheelUp`, `WheelDown`, `WheelLeft`, `WheelRight`, joined by `+` or `,`), an input on one action. The Options menu's controls show them and the player rebinds them (`bindings` lists them with `device: "mouse"`); a wheel notch presses and releases its action at once.
+- `engine.hold=aim,crouch,sprint` names the actions the player's Options › Input "Held actions: Toggle" latches: a press holds the action (`isDown` true, `value` 1, one `onAction` press) and its next press lets go; a release does nothing. A latch lets go when the runtime's interface opens, the window loses focus and the player switches back to "Hold". Each named action once, a declared one.
+
+A refused line is named by its number (`starhermit.txt line 14: engine.mouse.fire: MouseLeft is already bound to 'shoot'`). Older games' keys are unknown ones, ignored with a warning.
+
+Since API\_MINOR 72 (MAPPING\_CONTEXTS\_MINOR) an action may have other bindings while a mapping context plays (on foot, in a vehicle, reading the map):
+
+- `engine.context.vehicle=Vehicle` declares one, at most 31: an id of 1 to 24 lower-case letters, digits and `_`, and the heading its bindings have in the Options menu's controls (1 to 64 characters; translated under `context.<id>`).
+- `control.fire@vehicle=KeyG`, `engine.gamepad.fire@vehicle= RightShoulder` and `engine.mouse.fire@vehicle=MouseRight` bind a declared action in it (any of the three; at most 128 actions in all contexts), with a label of its own (`=KeyB | Handbrake`; translated under `action.<action>-<context>`) or the action's. An action for a context alone is declared without a key: `control.horn= | Horn`. Within a context a gamepad control or a mouse input serves one action, as among the actions' own bindings; across contexts they may repeat. The player rebinds each.
+- `engine.context.vehicle.when=gamepad:nintendo|touch` has it play only while one of these holds: `gamepad` (one in the player's slot), `gamepad:xbox`, `gamepad:playstation`, `gamepad:nintendo`, `gamepad:generic` (the one used last there), `touch` (the touch controls show), `keyboard` (they do not), `web` (a browser) and `native`. It stays in the stack and plays again once one does: a game adds its variants once, and the player's device picks.
+
+The actions' own bindings are the `gameplay` context's, which plays in every slot from the start (`contexts` adds and removes the others, and it). The contexts in a slot stack by priority: each takes the keys, gamepad controls and mouse inputs it binds from those below it, unless added with `consume: false`, and the inputs it does not bind pass through. Keys themselves (`onKey`, `isKeyDown`) and the pointer do not follow contexts. Older games' `engine.context` keys are unknown ones, and their names with an `@` are refused as before.
+
 ### isDown
 
 *function*
@@ -45,7 +60,7 @@ Whether an action is held (its value is at least 0.5). An undeclared action thro
 export function value(action: string, slot?: number): number;
 ```
 
-An action's value, 0–1 (analog triggers and sticks give fractions).
+An action's value, 0–1 (analog triggers and sticks give fractions). Since API\_MINOR 72 (MAPPING\_CONTEXTS\_MINOR) 1 while a mouse button holds the action, as a key does (older games read 0 there).
 
 ### wasPressed
 
@@ -115,10 +130,10 @@ Each press and release (a press is a user gesture).
 *function*
 
 ```ts
-export function bindingLabel(action: string, device?: "keyboard" | "gamepad"): string;
+export function bindingLabel(action: string, device?: "keyboard" | "gamepad", context?: string): string;
 ```
 
-The label of an action's first binding of a device (keyboard by default), for on-screen prompts; `""` when it has none. A key whose place in the player's layout prints one character is that character in upper case (`"D"`, `"Z"` on a French layout's `KeyW`, `"1"`, `"Ö"`); any other key, or any key where the layout is unknown (as in render-check and browsers without the Keyboard API's layout map), is its code's name with letters and digits as a US keyboard prints them (`KeyD` `"D"`, `Digit1` `"1"`) and other names spaced into words (`"Space"`, `"Enter"`, `"Arrow Up"`, `"Shift Left"`, `"Numpad 1"`, `"F1"`). The same on every platform and in browsers, and what the Options menu's controls show. A gamepad label is the control's name (`"South"`, `"LeftStickUp"`). Answers from module scope and `onStart` on, in a window, in browsers and in `starhermit check` and render checks alike (before the window's keyboard layout is known, the layout-free label; `onBindingsChange` follows when the layout's differs). Throws a `TypeError` for an action the manifest does not declare.
+The label of an action's first binding of a device (keyboard by default), for on-screen prompts; `""` when it has none. A key whose place in the player's layout prints one character is that character in upper case (`"D"`, `"Z"` on a French layout's `KeyW`, `"1"`, `"Ö"`); any other key, or any key where the layout is unknown (as in render-check and browsers without the Keyboard API's layout map), is its code's name with letters and digits as a US keyboard prints them (`KeyD` `"D"`, `Digit1` `"1"`) and other names spaced into words (`"Space"`, `"Enter"`, `"Arrow Up"`, `"Shift Left"`, `"Numpad 1"`, `"F1"`). The same on every platform and in browsers, and what the Options menu's controls show. A gamepad label is the control's name (`"South"`, `"LeftStickUp"`). Answers from module scope and `onStart` on, in a window, in browsers and in `starhermit check` and render checks alike (before the window's keyboard layout is known, the layout-free label; `onBindingsChange` follows when the layout's differs). Throws a `TypeError` for an action the manifest does not declare. Since API\_MINOR 72 (MAPPING\_CONTEXTS\_MINOR) `context` asks for the binding the action plays by while that context plays in slot 0 (as `bindings(action, context)` lists them; `""` when none reaches it there; a `TypeError` for an undeclared context), else its own.
 
 ### Binding
 
@@ -143,10 +158,10 @@ export interface Binding { … }
 *function*
 
 ```ts
-export function bindings(action: string): readonly Binding[];
+export function bindings(action: string, context?: string): readonly Binding[];
 ```
 
-Every binding of an action, in the player's order.
+Every binding of an action, in the player's order. Since API\_MINOR 72 (MAPPING\_CONTEXTS\_MINOR), with `context`, those it plays by while that context plays in slot 0: its bindings in the context first, then those of the contexts below it whose inputs no context from there down takes (so `fire` keeps its own key in a `vehicle` that binds other keys). Contexts above it do not count, and one that does not play counts as added on top with `consume`.
 
 ### onBindingsChange
 
@@ -340,10 +355,13 @@ Wheel steps (one notch is about 1; positive y scrolls down).
 *function*
 
 ```ts
-export function onPointerDelta(listener: (dx: number, dy: number) => void): Unsubscribe;
+export function onPointerDelta(
+    listener: (dx: number, dy: number) => void,
+    options?: { readonly raw?: boolean },
+  ): Unsubscribe;
 ```
 
-Relative motion in pixels while the pointer is locked.
+Relative motion in pixels while the pointer is locked. Since API\_MINOR 72 (INPUT\_PREFERENCES\_MINOR) the motion as the player's Options › Input pointer sensitivity scales it and its inverted axes turn it (so the `starhermit:controls` controls and camera rigs, which listen here, follow them too); `{ raw: true }` gives the window's motion instead. A game that scaled the motion by its own sensitivity setting before 72 now scales it twice: drop its own, or ask for raw motion. Older games get the window's motion and take no options.
 
 ### requestPointerLock
 
@@ -867,4 +885,243 @@ export const deviceOrientation: (() => DeviceOrientation) | undefined;
 ```
 
 This frame's device orientation (frozen; the same object all frame). Never null: the assumed pose wherever no reading is.
+
+### InputPreferences
+
+*interface*
+
+The player's look and hold preferences (Options › Input).
+
+```ts
+export interface InputPreferences { … }
+```
+
+- `readonly sensitivity: number;`
+
+  Pointer look and aim speed, 0.1–5 (1 by default): `onPointerDelta` multiplies by it.
+
+- `readonly invertX: boolean;`
+
+  Look is inverted horizontally / vertically: `onPointerDelta` turns the axis's sign.
+
+- `readonly invertY: boolean;`
+
+- `readonly deadZone: number;`
+
+  The gamepad stick dead zone, 0–0.5 of the travel (0.15 by default), which actions bound to sticks already pass through.
+
+- `readonly holdToggle: boolean;`
+
+  Held actions (`engine.hold`) latch: "Toggle" rather than "Hold".
+
+### preferences
+
+*const*
+
+```ts
+export const preferences: (() => InputPreferences) | undefined;
+```
+
+The player's look and hold preferences now (frozen; the same object until they change). Since API\_MINOR 72 (INPUT\_PREFERENCES\_MINOR); undefined for older games.
+
+### onPreferencesChange
+
+*const*
+
+```ts
+export const onPreferencesChange:
+  | ((listener: (preferences: InputPreferences) => void) => Unsubscribe)
+  | undefined;
+```
+
+Calls `listener` with the new preferences when the player changes them (in the Options menu, or on another device through settings synchronization). Since API\_MINOR 72; undefined for older games.
+
+## Mapping contexts
+
+### ContextOptions
+
+*interface*
+
+```ts
+export interface ContextOptions { … }
+```
+
+- `readonly priority?: number;`
+
+  A whole number, -1000 to 1000 (default 0); contexts of a higher one come first, and among equals the one added last. `gameplay` starts at 0.
+
+- `readonly consume?: boolean;`
+
+  Whether the context takes the inputs it binds from the contexts below it (default true); else they hear them too.
+
+- `readonly slot?: number;`
+
+  The player slot, 0 to 7 (default 0, the keyboard's).
+
+### MappingContexts
+
+*interface*
+
+The slots' stacks of mapping contexts (`engine.context.*`).
+
+A change takes effect as the frame ends and presses nothing: an action that no held input reaches any more is released (`onAction`, `wasReleased`), a held input whose binding still plays goes on holding it, and one that would newly reach an action is ignored there until the player lets go of it. So a key held while the player gets into a vehicle never honks, and no action stays stuck. Actions latched by "Held actions: Toggle" in the slot let go.
+
+On-screen touch controls and tilt name an action and play it while any context with bindings for it does. The runtime's interface opening suspends every context and leaves the stacks as they are. A restarted game starts with `gameplay` alone.
+
+```ts
+export interface MappingContexts { … }
+```
+
+- `add(name: string, options?: ContextOptions): void;`
+
+  Adds a declared context (or `"gameplay"`) to the slot's stack; one already there takes the new priority and consumption, and the same again is no change. A TypeError for an undeclared context, a RangeError for a priority or slot out of range.
+
+- `remove(name: string, slot?: number): void;`
+
+  Removes it; nothing where it is not in the stack. `"gameplay"` may go too: then only the other contexts' bindings play.
+
+- `active(slot?: number): readonly string[];`
+
+  The contexts playing in the slot, highest first (a change counts at once; one whose `when` does not hold is left out).
+
+### contexts
+
+*const*
+
+```ts
+export const contexts: MappingContexts | undefined;
+```
+
+Since API\_MINOR 72 (MAPPING\_CONTEXTS\_MINOR); undefined for older games.
+
+### ContextsChangeEvent
+
+*interface*
+
+```ts
+export interface ContextsChangeEvent { … }
+```
+
+- `readonly slot: number;`
+
+- `readonly active: readonly string[];`
+
+  `contexts.active(slot)`.
+
+### onContextsChange
+
+*const*
+
+```ts
+export const onContextsChange: ((listener: (event: ContextsChangeEvent) => void) => Unsubscribe) | undefined;
+```
+
+The contexts playing in a slot changed, by the game's own change or the player's device (a gamepad of another family, the touch controls): heard at the start of the next frame, for prompts (`bindingLabel` in `active[0]`). Since API\_MINOR 72 (MAPPING\_CONTEXTS\_MINOR); undefined for older games.
+
+## Axis actions (since API\_MINOR 72, AXIS\_ACTIONS\_MINOR; undefined for
+
+older games) ------------------------------------------------------------
+
+The manifest declares them, a line each:
+
+```text
+engine.axis.look=2d look | MouseDelta:scale(0.1) RightStick:deadzone(0.15),curve(1.6),rate(180)
+engine.axis.move=2d | Keys(KeyW,KeyS,KeyA,KeyD) LeftStick | Walk
+engine.axis.throttle=1d | Actions(brake,gas) RightTrigger LeftTrigger:negate
+```
+
+The kind (`1d`, `2d` or `3d`; `look` for one the player's look preferences turn), the sources separated by spaces, and a label (the name's by default). Each source is `<source>[:<modifier>,...]`: `MouseDelta`, `MouseX`, `MouseY`, `Wheel`, `LeftStick`, `RightStick`, their `X` and `Y`, `LeftTrigger`, `RightTrigger`, `Keys(...)` (a part each, one to four keys joined by `+`: a 1d axis's minus and plus, a 2d's up, down, left and right, a 3d's forward, back, left, right, up and down), or `Actions(...)` (declared actions, a part each). Keys become actions of their own, `<name>_<part>` (labelled "Walk up" and so on), which the player rebinds in Options as any other row.
+
+Values: x right, y up (2d) or forward (3d, with z up); devices' y down turned up; the mouse in pixels, sticks and triggers 0 to 1, keys and actions their values. A source of one component (an `X` or `Y`, the wheel, a trigger) reads into x (the wheel turned away positive), where `swizzle(yx)` moves it to y. Sources are summed after their chains. A stick source without a `deadzone` reads through the player's dead zone; in a `look` axis the mouse goes by the player's pointer sensitivity, and the mouse's and sticks' x and y turn the other way as the player inverts them, before their chains, wherever those put them (a 1d pitch axis of `MouseY` turns with Invert Y); keys, actions, the wheel and the triggers do not.
+
+Modifiers, in order: `deadzone(lower[, upper][, axial])` (radial by default, rescaled to 0..1), `negate` or `negate(xz)`, `swizzle(yx)` or `swizzle(zxy)`, `scale(k)` or `scale(x, y[, z])`, `curve(exponent)` or `curve(0:0, 0.5:0.2, 1:1)` (2 to 16 keys input:output, linear between; each component's magnitude, its sign kept), `smooth(seconds)` (follows by time, not frames), `clamp(min, max)`, `rate(k)` (× k a second: by the step's seconds; real seconds outside the fixed steps, whatever `setTimeScale`), and `yaw` (turns a 2d move from the slot's view yaw into the world's x and z, forward −z at yaw 0).
+
+The engine evaluates an axis once a step of the frame in each slot, as the game first reads it there: outside the fixed steps with the frame's seconds and mouse motion, and in each fixed step with that step's seconds and its share of the motion (a frame's steps share it evenly; a frame without steps keeps it for the next). So a `rate` and the mouse turn a camera as far at any frame rate, from `onUpdate` or `onFixedUpdate`. Custom modifiers stay in script, on what these return.
+
+### AxisInfo
+
+*interface*
+
+```ts
+export interface AxisInfo { … }
+```
+
+- `readonly name: string;`
+- `readonly kind: "1d" | "2d" | "3d";`
+- `readonly look: boolean;`
+- `readonly label: string;`
+
+- `readonly sources: readonly string[];`
+
+  Its sources' names in order (`"Keys"` for keys and actions), as `setModifiers` takes them.
+
+### axes
+
+*const*
+
+```ts
+export const axes: (() => readonly AxisInfo[]) | undefined;
+```
+
+The declared axes, in manifest order (the same frozen array each call).
+
+### axis
+
+*const*
+
+```ts
+export const axis: ((name: string, slot?: number) => number) | undefined;
+```
+
+An axis's x (a 1d axis's value) in player `slot` (0 to 7, default 0; the keyboard and mouse play in 0). A TypeError for an undeclared axis.
+
+### vector
+
+*const*
+
+```ts
+export const vector: (<T extends { x: number; y: number } = { x: number; y: number }>(name: string, slot?: number, target?: T) => T) | undefined;
+```
+
+An axis's x and y, written into `target` when given (no allocation) or a new object.
+
+### vector3
+
+*const*
+
+```ts
+export const vector3: (<T extends { x: number; y: number; z: number } = { x: number; y: number; z: number }>(name: string, slot?: number, target?: T) => T) | undefined;
+```
+
+An axis's x, y and z, likewise.
+
+### setModifiers
+
+*const*
+
+```ts
+export const setModifiers: ((name: string, chain: string | null, source?: number | string) => void) | undefined;
+```
+
+A chain of modifiers (`"deadzone(0.2),curve(2)"`) for one source, by its place among the axis's sources or its name, or without `source` for the axis after the sum; null puts the manifest's back (none, for the axis's own). From its next read; its smoothing starts over. A TypeError names what is wrong with a chain.
+
+### setScale
+
+*const*
+
+```ts
+export const setScale: ((name: string, scale: number) => void) | undefined;
+```
+
+The axis's value times `scale` (-1e6 to 1e6; 1 at the start), from its next read: a game's own sensitivity slider.
+
+### setViewYaw
+
+*const*
+
+```ts
+export const setViewYaw: ((yaw: number, slot?: number) => void) | undefined;
+```
+
+The slot's view yaw in radians (the camera's, about +y), which `yaw` modifiers turn by from their next read.
 {% endraw %}

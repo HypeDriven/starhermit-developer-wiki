@@ -7,11 +7,28 @@ english_only: true
 
 # `starhermit:voxel`
 
-Engine **1.72.0** (host API 1.71), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.73.0** (host API 1.72), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:voxel";
 ```
+
+Destructible voxel levels (since API\_MINOR 42, `VOXEL_MINOR`; for a game declaring an older `engine.minor` the import throws a TypeError as the module evaluates). An engine extension: three.js has no voxels. The voxels live natively (starhermit-voxel), in chunks of 16³ voxels, a byte each: 0 empty, 1 to 255 an entry of the world's palette (its colour, hardness, density and anchoring). Edits are integer and IEEE basic arithmetic, so the same edits give the same voxels, meshes and islands natively and in browsers (lockstep games can send edits, not voxels). After ThreeRT's voxel engine design (docs/VOXEL.md, MIT).
+
+```text
+const physics = new PhysicsWorld();
+const level = new VoxelWorld({ size: [128, 64, 128], voxelSize: 0.25, physics,
+  palette: { 1: { color: 0x7a7a7a, hardness: 0.3 }, 2: { color: 0xb05a3c } },
+  effects: { dust: dustEmitter, volumes: volumeEffects } });
+level.fillBox([-8, 0, -8], [8, 0.5, 8], 1);
+level.rebuild();
+scene.add(level);
+onFixedUpdate((dt) => { level.update(dt); physics.step(dt); });
+onRender((alpha) => physics.sync(alpha));
+level.explode(hit.point, 1.5);
+```
+
+Each chunk is drawn as a Mesh of its greedy rectangles (one palette entry each, the colour as vertex colours), meshed again only when an edit touched it or a neighbour's face, at most `maxChunkMeshes` an update; with `physics` the same triangles are the chunk's static trimesh collider, which bodies and CharacterControllers stand on. After edits, `update` searches from what was taken out for voxels no chain of face-sharing voxels joins to an anchor (the floor layer, y = 0, with `anchorFloor`, or an `anchor` material): each such island leaves the grid as a dynamic body (a compound of boxes merged from its voxels, or their hull past `islands.maxBoxes`) with its own mesh, or as dust when smaller than `islands.minBodyVoxels`. Every search stops at `islands.maxVoxels` (a larger part stays put) and an update takes out at most `islands.maxPerUpdate` islands (the rest wait). Debris bodies last `debris.lifetime` seconds; past `debris.maxBodies` the oldest goes. Keep the VoxelWorld (a Group) at the scene's origin, unturned and unscaled: `origin` and `voxelSize` place the voxels.
 
 ### VectorLike
 
@@ -244,6 +261,38 @@ export class VoxelDebris { … }
 
   Seconds since it broke off.
 
+### VoxelBreakEvent
+
+*interface*
+
+An island an update took out (since API\_MINOR 72, `DESTRUCTION_MINOR`), told once the update's blasts have pushed it.
+
+```ts
+export interface VoxelBreakEvent { … }
+```
+
+- `type: "break";`
+- `target: VoxelWorld;`
+- `voxels: number;`
+
+- `point: { x: number; y: number; z: number };`
+
+  Its centre of mass.
+
+- `mass: number;`
+
+  kg.
+
+- `speed: number;`
+
+  m/s.
+
+- `body: RigidBody | null;`
+
+  Null for one that went as dust.
+
+- `debris: VoxelDebris | null;`
+
 ### VoxelWorld
 
 *class*
@@ -253,6 +302,15 @@ export class VoxelWorld extends Group { … }
 ```
 
 - `constructor(options: VoxelWorldOptions);`
+
+- `addEventListener(type: "break", listener: (event: VoxelBreakEvent) => void): void;`
+
+  three.js's EventDispatcher methods, for the "break" event.
+
+- `addEventListener(type: string, listener: (event: any) => void): void;`
+- `hasEventListener(type: string, listener: (event: any) => void): boolean;`
+- `removeEventListener(type: string, listener: (event: any) => void): void;`
+- `dispatchEvent(event: { type: string; [key: string]: unknown }): void;`
 - `readonly isVoxelWorld: true;`
 - `readonly size: readonly [number, number, number];`
 - `readonly voxelSize: number;`

@@ -151,9 +151,10 @@ function renderMembers(text, sf, members) {
 function renderStatements(text, sf, statements) {
   const out = []; let last = null;
   for (const st of statements) {
-    if (ts.isImportDeclaration(st) || ts.isExportDeclaration(st)) continue;
     const { notes, doc } = leading(text, st);
+    // A module's introduction often stands before its imports: keep it, though imports are left out.
     const n = renderNotes(notes); if (n) out.push(n);
+    if (ts.isImportDeclaration(st) || ts.isExportDeclaration(st)) continue;
     const name = nameOf(st); const kind = kindOf(st);
     if (name && !(last && last.name === name && last.kind === kind)) out.push(`### ${escapeText(name)}\n\n*${kind}*`);
     last = { name, kind };
@@ -176,28 +177,51 @@ function renderStatements(text, sf, statements) {
 // One line per module for the index; a module missing here falls back to its first sentence.
 const SUMMARIES = {
   engine: 'Lifecycle (`onStart`, `onFixedUpdate`, `onUpdate`, `onRender`), frames and timing, graphics levels, fuel and busy states, files, the game\'s manifest and runtime information.',
-  input: 'Actions bound from `control.*` lines, keyboard, pointer, touch and gamepads, rebinding and the on-screen controls.',
+  input: 'Actions bound from `control.*` lines, axis actions with modifier chains, mapping contexts, keyboard, pointer, touch and gamepads, rebinding and the on-screen controls.',
   storage: 'The game\'s private stores: key-value storage, `localStorage`, settings, game-declared Options and cloud saves.',
-  scene: 'The 3D scene after three.js r185: cameras, lights, physical materials, subsurface scattering, meshes, loaders, animation, LOD, particles, video textures and the renderer.',
+  scene: 'The 3D scene after three.js r185: cameras, lights, fog, physical materials, meshes, batched and cluster meshes, loaders and exporters, animation, LOD, particles, texture streaming, large worlds and the renderer.',
   volume: 'Volumetric effects: smoke, explosions, fire, dust, clouds, fog banks, custom fields and `.vdb`/WebVDB level sets and point clouds (an engine extension).',
   sky: 'A physically based sky (`SkyAtmosphere`) with sun, moon, stars, aerial perspective and custom fog hooks, plus three.js\'s Preetham `Sky`.',
   weather: 'Wind (`WindField`), foliage sway, and weather visuals: volumetric clouds, rain, wet surfaces and lightning.',
   canvas: 'Off-screen 2D canvases after the web\'s CanvasRenderingContext2D, with CSS filters and wide-gamut colours, for textures and HUD images.',
   draw: 'The per-frame 2D overlay over the 3D scene (HUDs): shapes, images and text drawn in call order.',
   ui: 'The engine\'s immediate-mode UI for the game\'s own menus and HUD panels: widgets called every frame, layout, styles, queries and focus.',
-  audio: 'Sounds, music streams, clip filters and the mixer after the Web Audio API.',
+  audio: 'Sounds, music streams, mix buses, attenuation, occlusion, voice management, clip filters and the mixer after the Web Audio API.',
   platform: 'The StarHermit platform: the signed-in player, rooms and sockets, allied drop-in, AI crew agents, leaderboards, achievements, replays, chat and voice.',
-  world: 'Native per-entity work: tables, kernels and bindings that move thousands of objects without per-object script.',
-  physics: '3D rigid bodies, colliders, joints, queries and a character controller, deterministic on every runtime.',
+  world: 'Native per-entity work: tables, kernels, grid kernels and bindings that move thousands of objects without per-object script.',
+  physics: '3D rigid bodies, colliders, materials, joints and drives, ragdolls, projectiles, queries and a character controller, deterministic on every runtime.',
   script: 'Other realms: classic scripts, multi-threaded workers, the platform\'s sandboxed server script run locally, and authorities for client-side prediction.',
-  particles: 'GPU particles (`GPUParticleEmitter`) with flipbooks, beams, distortion and Solstice `.particles` effects.',
-  vehicle: 'Vehicle dynamics, tracks, lap timing and autopilots.',
+  particles: 'GPU particles (`GPUParticleEmitter`) with flipbooks, ribbons, trails, beams, distortion and Solstice `.particles` effects, and `Trail` strips.',
+  vehicle: 'Vehicle dynamics, tracks, lap timing, autopilots and lane-route driving.',
   water: 'FFT oceans, ponds, water shading, physical refraction and underwater rendering, with a deterministic wave field for gameplay.',
   surfaces: 'Procedural tiling surfaces, terrain blending and grass.',
-  controls: 'three.js camera controls, camera rigs, `CameraDirector`, `PlayerController`, built-in movement actions and `TransformGizmo`.',
-  nav: 'Deterministic native navigation: `NavMesh` building and binary baking, A* pathfinding, `NavGrid` and `Crowd` agent steering.',
+  controls: 'three.js camera controls, camera rigs, `CameraDirector` with shakes and modifiers, `PlayerController`, `CharacterMover`, built-in movement actions and `TransformGizmo`.',
+  nav: 'Deterministic native navigation: `NavMesh`, streamed and self-building `TiledNavMesh`, `NavGrid` with flow fields, `Crowd` avoidance and `EnvironmentQuery`.',
   voxel: 'Deterministic destructible voxel levels (`VoxelWorld`) and rigid-body `VoxelDebris`.',
   postprocessing: 'Chainable WGSL post-processing (`EffectComposer`, `RenderPass`, `OutputPass`, `ShaderPass`) and built-in three.js-style shaders and passes.',
+  animation: 'Native skeletal animation for many characters: `Animator`, blend spaces, montages and notifies, root motion, animation graphs and rigs (IK and constraints).',
+  materials: 'Ready-made material hooks (triplanar, snow, flow, rim) and `composeHooks`, built on the engine\'s WGSL library.',
+  speech: 'English text to speech on the player\'s device, with captions and eight voices.',
+  flow: 'Native grid simulation: water, erosion, diffusion and custom stencils over 2D fields, heightmap import and export, and non-destructive terrain layers.',
+  terrain: 'Ground drawn from a heightfield on the GPU with continuous levels of detail and holes, and streamed terrain packs.',
+  virtualtexture: 'A runtime virtual texture: blended ground drawn into pages once and read back by materials.',
+  fracture: 'Cuts meshes into closed pieces for destruction.',
+  proxy: 'Bakes many placed meshes into one mesh and one material that stand in for them at a distance (HLOD).',
+  'mesh-ops': 'Mesh editing at run time: booleans, cuts, remeshing, bevels, level sets and distance queries.',
+  destruction: 'Fractured objects that stand in a physics world until something breaks them, with network deltas and saves.',
+  polygon: '2D polygons with holes, curve helpers and density regions.',
+  buildings: 'Buildings generated from footprints and a JSON style, with roofs and levels of detail.',
+  splines: 'Meshes and profiles laid along splines, and geometry deformers.',
+  perception: 'What agents see, hear, are hurt by and are told.',
+  lanes: 'Streets and paths as lane graphs, routes, and `Traffic` with cars, signals, parking and walkers.',
+  procgen: 'Seeded noise, attributed point sets, biome and detail scatter, and worlds generated in cells.',
+  behavior: 'Behaviour trees, state machines and rules from JSON, run for pools of agents.',
+  dev: 'Development-only commands, variables, scripts, and tools for coding agents.',
+  tilemap: 'Tile sets and tile maps for 2D and 2.5D games, with Tiled and LDtk import.',
+  debug: 'Debug drawing for development runs, including physics and navigation helpers.',
+  level: 'glTF files as levels: placement, colliders and navigation, streamed levels, level travel and world partitions.',
+  gameplay: 'Gameplay tags, a tag-addressed message bus, and typed data and curve tables.',
+  cinematics: 'Sequences of keyed tracks and the player that runs them.',
 };
 
 // ---- pages ------------------------------------------------------------------------------------

@@ -8,9 +8,10 @@ speed, WebAssembly, GPU-bound scenes, workers, and measurement.
 
 | | In browsers | Natively |
 |---|---|---|
-| Game JavaScript | The browser's V8, full speed | The engine's own interpreter, no JIT (by design, for security) |
+| Game JavaScript | The browser's own engine, full speed | The engine's own interpreter, no JIT (by design, for security) |
 | WebAssembly, main realm | The browser's WebAssembly | Platform-compiled native code ([details](#compiled-webassembly)); otherwise the engine's interpreter |
-| WebAssembly in `starhermit:script` workers | The engine's interpreter, for bit-exact results | Platform-compiled native code, as in the main realm |
+| `starhermit:script` workers' JavaScript, `sandbox()` and `authority()` | The browser's own engine from host API 1.72; the engine's interpreter for older games | The engine's interpreter |
+| WebAssembly in `starhermit:script` workers | The browser's WebAssembly from host API 1.72, with the engine's results and memory limit; the engine's interpreter for older games | Platform-compiled native code, as in the main realm |
 
 - Natively, real game JavaScript is about **15–25× slower than V8**. Micro-benchmarks can suggest
   about 8×. Don't rely on them.
@@ -26,16 +27,19 @@ When you publish a game containing `.wasm` modules, the platform compiles each m
 a sandboxed build and signs the result. The native runtime downloads it, verifies the signature,
 caches it, and runs it as native code. You don't need to change the game; just publish it.
 
-- **Where:** Windows x86-64, Linux x86-64, and Intel macOS, on CPUs at x86-64-v2 or newer (SSE4.2 and
-  POPCNT). Apple Silicon Macs and older CPUs still interpret, and so do modules that use SIMD.
+- **Where:** Windows x86-64, Linux x86-64, macOS (Intel and Apple Silicon), and Android (arm64 and
+  x86-64), SIMD modules included. x86-64 CPUs need x86-64-v2 or newer (SSE4.2 and POPCNT). Older CPUs,
+  32-bit ARM Android and clients distributed through Google Play interpret.
 - **When:** an instance created before the compiled code has downloaded keeps interpreting. Later
   instances run compiled, including the next launch, which loads it from the disk cache.
 - **Same results:** compiled code matches the interpreter bit for bit, including fuel and traps.
 - **Check and disable:** `stats().wasm` reports whether each instantiated module is running
   `"native"` or `"interpreted"`. With `--dev`, the log also shows why. `STARHERMIT_WASM_AOT=0` turns
   compilation off.
-- **Browsers are unchanged:** the main realm uses the browser's WebAssembly, and workers use the
-  engine's interpreter.
+- **Only WebAssembly:** the platform does not compile game JavaScript or TypeScript. Natively it always
+  runs in the interpreter.
+- **Engine kernels:** a module named with `engine.kernels` (`volume`, `water` and others, host API 1.72) is
+  compiled into the native runtime itself, so it needs no download and runs compiled everywhere.
 
 ## Heavy per-frame work
 
@@ -45,8 +49,8 @@ Simulation, meshing, pathfinding, and entity builds are the usual hot spots.
    `starhermit:script` worker. Once the game is published, it runs natively at close to V8 speed,
    while plain JavaScript stays about 15–25× slower.
 2. **Choose a path with `runtime()`** from `starhermit:engine`. `"web"` means V8, so JavaScript is
-   fine there. `"native"` means you should prefer the WASM path. Workers always take the native path
-   and can't import `starhermit:engine`.
+   fine there. `"native"` means you should prefer the WASM path. Workers can't import
+   `starhermit:engine`, so pass them the answer in a message.
 3. **Keep plain JavaScript for game logic, UI, and orchestration.** Spread rare heavy work across
    frames.
 4. **Don't compile JavaScript or TypeScript to WebAssembly for speed.** The result still needs a
@@ -55,7 +59,14 @@ Simulation, meshing, pathfinding, and entity builds are the usual hot spots.
 For many similar entities, [`starhermit:world` kernels](tutorials/starhermit-engine.md#6-many-things-at-once-starhermitworld)
 run natively too. For work over a 2D grid of cells (water, erosion, heat, smoke, pollution),
 `starhermit:flow` programs run natively across threads with bit-identical results (see
-[Engine features](engine-features.md#grid-simulation-starhermitflow)).
+[Engine features](engine-features.md#grid-simulation-starhermitflow)). For your own tile-map loops over typed
+arrays, `grid.kernel` in `starhermit:world` (host API 1.72) compiles a function of one cell and its
+neighbours: on 2048 × 2048 maps the engine's benchmarks ran 22–27× faster than in the interpreter, about
+1.4–2.2× V8's time.
+
+Before writing a system in script, check whether host API 1.72 already runs it natively: skeletal animation
+(`starhermit:animation`), characters (`stepMovers`), behaviour trees, perception, traffic, crowds and flow
+fields, projectiles, and scattering (`starhermit:procgen`). See [Engine features](engine-features.md).
 
 If the fixed-step simulation itself is slower than its rate on a weak device, cap the catch-up with
 `setFixedRate(hz, { maxSteps })` (host API 1.71) so a slow frame drops time instead of running up to
@@ -67,6 +78,9 @@ Natively, the GPU usually becomes the limit only after script time is under cont
 
 - Use `InstancedMesh.setLevels([...])` (or `generateLods`) with low-poly levels and a draw distance,
   three's `LOD`, and a scene-wide `renderer.lodBudget` (`LodBudget`).
+- From host API 1.72, occlusion culling is on by default. Use `BatchedMesh` or `renderer.batchObjects` for many
+  objects over few meshes, `buildClusterGeometry` for dense models, `buildProxy` for distant groups, and
+  `engine.textures.stream=true` when textures outgrow the budget.
 - Turn `castShadow` off for small or distant props, and mark static geometry with `movable = false`
   and `shadow.cascades.cached` where appropriate.
 - Limit shadow cascades with `shadow.cascades = { count, maxDistance }`, an engine extension.
@@ -91,6 +105,9 @@ Natively, the GPU usually becomes the limit only after script time is under cont
   `framesOver50Ms`), script vs GPU time (`stats().gpu`, with `approximate` where hardware timestamps
   are unavailable), backend, upscaler/frame-generation state, and Auto dynamic-resolution activity
   (`stats().auto`).
+- `starhermit <game> --trace` records threads, GPU passes, loading and script as a timeline that
+  [ui.perfetto.dev](https://ui.perfetto.dev) opens. `--trace-on-hitch 50` keeps only the seconds around
+  frames of 50 ms or more, and `--dev --inspect` lets Chrome DevTools take CPU profiles.
 - Natively, keep live script data (`stats().heapBytes`) under `stats().heapTargetBytes` where it
   is set (host API 1.71); past it the collector runs more often and the device is likelier to end
   the game.

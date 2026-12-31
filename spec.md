@@ -73,7 +73,8 @@ patterns, not the subject of the docs.
   from the client, `--game <id>` development launches, saves, online play with `server=`), publishing
   (`starhermit package --web --out` for the loader page and file index, `--native` for a client-only game,
   development files left out and `.starhermitignore`, folder upload or repository, the page's script lock),
-  re-pinning and revocations, limits by phase, native and browser differences, and the licence.
+  the development tools (reload, console, debugger, MCP link, debug drawing, traces), re-pinning and revocations with
+  what raising `engine.minor` to the latest host API changes, limits by phase, native and browser differences, and the licence.
   The reference page documents `GET /api/v1/engine/releases` (and `/{version}`) as the one place developers find
   and download releases (API → `native.json` → developer download, each checked by SHA-256, with a tested script),
   the integrity chain, loading the web runtime from `engine.starhermit.com`, what the platform does for a game that
@@ -101,7 +102,9 @@ patterns, not the subject of the docs.
   only** (`npm test` checks both name it); when the engine releases, re-check it and update its version
   and any changed API.
 - `docs/engine-features.md` — an overview of the latest StarHermit engine's script-game features by
-  area (physics, vehicles, rooms and run meshes, controls and camera rigs, navigation, destructible voxels, sky and weather,
+  area (physics, vehicles, rooms and run meshes, controls and camera rigs, input axes and mapping contexts, navigation,
+  AI, roads and traffic, destruction and mesh editing, destructible voxels, terrain, levels and large worlds, procedural
+  content, tile maps, gameplay data and sequences, speech, development and debugging, sky and weather,
   volumes, water and underwater, surfaces and grass, CPU and GPU particles, physical/subsurface
   materials, clustered lights, shadows and hardware ray tracing, TAA/upscalers/frame generation,
   post-processing composer, async pipelines, compressed/video textures, animation, LOD budgets, audio,
@@ -118,7 +121,8 @@ patterns, not the subject of the docs.
   current.
 - `docs/developer-tools.md` — standalone developer-tool downloads and guide for macOS
   (Apple Silicon and Intel), Linux and Windows: package validation, web/native packaging,
-  automated publishing with the developer’s own credentials, and stdio development MCP.
+  asset commands (fracture, physics assets, terrain, tile maps), automated publishing with the developer’s own
+  credentials, and stdio development MCP, including driving a running game.
   Archives and their `.sha256` checksums are on the engine store,
   `https://engine.starhermit.com/engine/tools/<version>/`, and the store's
   `https://engine.starhermit.com/engine/tools/latest.json` is the always-current list; the page's

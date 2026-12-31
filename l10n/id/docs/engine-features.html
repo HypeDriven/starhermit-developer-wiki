@@ -4,26 +4,28 @@ lang: "id"
 title: "Fitur mesin"
 source_url: "/docs/engine-features.html"
 source_path: "docs/engine-features.md"
-source_hash: "e1b817d95b5d817f7ad2c4825124ec7e2e45c24284de41377e9fc27b08eef20d"
+source_hash: "778f707ce0812c8bc20adeea7fb1b8827f757e97a0bf6e1feb28f056c1d592be"
 translation: "machine"
 permalink: "/id/docs/engine-features.html"
 ---
 {% raw %}
 <h1 id="engine-features">Fitur mesin</h1>
-<p>Mesin <strong>1.72.0</strong> (host API 1.71) menyediakan simulasi bawaan, rendering, pasca-pemrosesan, audio, UI,
-dan fitur platform untuk permainan skrip. Halaman ini memberikan ikhtisar setiap area dan apa yang diharapkan
+<p>Mesin <strong>1.73.0</strong> (host API 1.72) menyediakan simulasi bawaan, pembangunan dunia, AI, animasi, rendering,
+fitur pasca-pemrosesan, audio, UI, dan platform untuk permainan skrip. Halaman ini memberikan ikhtisar setiap area dan apa yang diharapkan
 dari itu. Setiap modul, anggota, opsi, unit, dan batasan didokumentasikan dalam
 <a href="/docs/engine-api/index.html">referensi API mesin</a> dan di permainanmu <code>.starhermit/starhermit.d.ts</code>
 (<code>starhermit types</code> menulisnya); halaman ini tidak mengulanginya.</p>
 <h2 id="turning-them-on">Menghidupkannya</h2>
 <p>Deklarasikan rilis saat ini dan host API minor di <code>starhermit.txt</code>:</p>
 <pre><code class="language-text">engine.api=1
-engine.version=1.72.0
-engine.minor=71
+engine.version=1.73.0
+engine.minor=72
 </code></pre>
-<p>Pemeliharaan <code>engine.minor</code> mengikutsertakan game Anda ke dalam modul dan perilaku Host API 1.71; tes pada yang baru
+<p>Pemeliharaan <code>engine.minor</code> mengikutsertakan game Anda ke dalam modul dan perilaku Host API 1.72. Sebuah permainan yang menyatakan
+anak di bawah umur yang lebih tua mempertahankan perilakunya, dan mengimpor modul yang lebih baru akan memunculkan a <code>TypeError</code>. Uji pada yang baru
 runtime sebelum diterbitkan (lihat
-<a href="/id/docs/tutorials/starhermit-engine.html#9-move-to-a-newer-engine">pindah ke mesin yang lebih baru</a>).</p>
+<a href="/id/docs/tutorials/starhermit-engine.html#9-move-to-a-newer-engine">pindah ke mesin yang lebih baru</a>, yang mencantumkan apa
+perubahan untuk game yang sudah ada).</p>
 <p>Beberapa API mengikuti three.js r185 dan tetap mempertahankan nama dan perilakunya. Yang lainnya adalah <strong>ekstensi mesin</strong>,
 ditandai seperti itu dalam deklarasi: mereka tidak memiliki padanan three.js dan tidak berjalan di three.js biasa.</p>
 <h2 id="what-to-expect-on-every-device">Apa yang diharapkan di setiap perangkat</h2>
@@ -33,10 +35,12 @@ asli dan browser. Ketika perangkat atau pengaturan grafis pemain tidak dapat men
 mundur dan mencatat catatan <strong>Pilihan → Grafik</strong> mengatakan apa yang diturunkan. Anda tidak perlu melakukannya
 mendeteksi kemampuan sendiri <code>renderer.capabilities</code> dan properti seperti <code>ocean.tier</code>
 laporkan apa yang dipilih.</li>
-<li><strong>Simulasi bersifat deterministik.</strong> Fisika, kendaraan, navigasi, voxel yang dapat dirusak, jaringan
-simulasi (<code>starhermit:flow</code>, tanpa <code>timeCapMs</code>), bidang gelombang air (<code>heightAt</code>, <code>sampleAt</code>, <code>buoyancy</code>), angin <code>velocityAt</code>, permukaan prosedural, dan
-Partikel CPU memberikan hasil yang sedikit identik secara asli dan di browser, sehingga multipemain lockstep dapat diandalkan
-mereka. Partikel GPU dan semua yang digambar tidak bersifat deterministik dan tidak dapat dibaca oleh gameplay.</li>
+<li><strong>Simulasi bersifat deterministik.</strong> Fisika, kendaraan, lalu lintas, navigasi, persepsi, kehancuran,
+voxel yang dapat dirusak, pembuatan prosedural, animasi asli, simulasi grid (<code>starhermit:flow</code>,
+tanpa <code>timeCapMs</code>), bidang gelombang air (<code>heightAt</code>, <code>sampleAt</code>, <code>buoyancy</code>), angin
+<code>velocityAt</code>, permukaan prosedural, dan partikel CPU memberikan hasil yang sedikit identik secara asli dan dalam
+browser, jadi multipemain langkah demi langkah dapat mengandalkannya. Partikel GPU dan semua yang digambar tidak
+deterministik dan tidak dapat dibaca oleh gameplay.</li>
 <li><strong>Pekerjaan asli dikenakan biaya sebelum dijalankan.</strong> Panggilan ke subsistem asli dikenakan biaya
 <a href="/id/docs/tutorials/starhermit-engine.html#10-limits-and-the-licence">bahan bakar</a> di depan sebanding dengan mereka
 bekerja, dengan batas yang keras sehingga panggilan yang terlalu besar menimbulkan a <code>RangeError</code> alih-alih menghentikan bingkai.
@@ -56,7 +60,23 @@ dan segitiga. Jerat dan lambung kapal dapat dibuat langsung dari a <code>BufferG
 dan melanggar.</li>
 <li><strong>Pertanyaan:</strong> ray cast, shape cast, tumpang tindih, dan peristiwa sentuhan.</li>
 <li><strong>Karakter:</strong> sebuah kinematika <code>CharacterController</code> dengan perosotan, batas kemiringan, autostep, dan tanah
-gertakan.</li>
+gertakan. Untuk gerakan lengkap lihat <code>CharacterMover</code> <a href="#controls-and-cameras-starhermitcontrols">di bawah</a>.</li>
+</ul>
+<p>Dari host API 1.72:</p>
+<ul>
+<li><strong>Bahan dan setting live:</strong> <code>PhysicalMaterial</code> (gesekan, restitusi, kepadatan, jenis permukaan),
+material per segitiga dan per sel, platform satu arah, konveyor <code>surfaceVelocity</code>, bernama tabrakan
+profil, dan massa, redaman, skala gravitasi, CCD dan kunci sumbu pada benda hidup.</li>
+<li><strong>Kontak dan pertanyaan:</strong> <code>world.contacts</code> dengan titik, impuls dan material, <code>castRayAll</code>,
+<code>castShapeAll</code>, dikumpulkan <code>castRays</code>, Dan <code>sweepNextKinematicPose</code>.</li>
+<li><strong>Sendi:</strong> sambungan enam derajat kebebasan, penggerak, batas lunak, profil sambungan, <code>substeps</code>, Dan
+<code>PhysicsHandle</code> untuk meraih tubuh.</li>
+<li><strong>boneka kain:</strong> <code>PhysicsAsset.fromSkeleton</code> menyesuaikan tubuh dan persendian ke jaring yang dikuliti dan <code>Ragdoll</code> campuran
+antara animasi dan simulasi. <code>starhermit-tools physics-asset</code> cocok untuk satu pada waktu pembuatan.</li>
+<li><strong>Pembantu gameplay:</strong> <code>ProjectilePool</code> (hingga 65.536 tembakan per pool), <code>GameplayVolume</code> pemicu dengan mereka
+gravitasi dan gesekannya sendiri, dan <code>world.killY</code>.</li>
+<li><strong>Tanah:</strong> <code>createHeightfieldTiles</code> ternyata a <code>FlowGrid</code> menjadi ubin collider yang membangun kembali hanya di tempat
+tanah berubah, dengan lubang dan bahan per lapisan.</li>
 </ul>
 <p>Satuannya adalah meter, kilogram, dan detik, dalam jarak 1.000.000 m dari titik asal. Langkah dari <code>onFixedUpdate</code>
 dan interpolasi visual dalam <code>onRender</code>:</p>
@@ -75,7 +95,7 @@ onRender((alpha) =&gt; world.sync(alpha));
 suspensi, drivetrain (mesin, kopling, girboks, diferensial, rem), aerodinamis, ABS, traksi
 kontrol, dan kontrol stabilitas. Kendaraan melaju di permukaan datar, a <code>Heightfield</code>, atau a <code>PhysicsWorld</code>.
 <code>Track</code>, <code>LapTimer</code>, <code>Autopilot</code>, Dan <code>formatLapTime</code> menyediakan sirkuit, waktu putaran/sektor, dan AI
-pengemudi.</p>
+pengemudi. <code>RouteAutopilot</code> mengendarai mobil sepanjang rute grafik jalur (lihat <a href="#roads-and-traffic-starhermitlanes">Jalan dan lalu lintas</a>).</p>
 <h2 id="controls-and-cameras-starhermitcontrols">Kontrol dan kamera: <code>starhermit:controls</code></h2>
 <ul>
 <li><strong>kontrol kamera three.js:</strong> <code>OrbitControls</code>, <code>MapControls</code>, <code>PointerLockControls</code>,
@@ -86,8 +106,37 @@ pengemudi.</p>
 <li><strong>Pergerakan pemain:</strong> <code>PlayerController</code>, ditambah tindakan gerakan bawaan (<code>engine.movement=walk</code>,
 <code>fly</code>, atau nama tindakan tertentu di <code>starhermit.txt</code>) baca melalui <code>readMovement</code>, <code>MOVEMENT_ACTIONS</code>,
 Dan <code>WALK_ACTIONS</code>.</li>
+<li><strong><code>CharacterMover</code> (host API 1.72):</strong> karakter asli yang berjalan, jatuh, berenang, terbang, berjongkok dan naik bergerak
+platform, dengan apa pun <code>up</code> arah (dinding, planet) dan mode Anda sendiri. <code>stepMovers</code> langkah banyak dalam satu
+panggilan, dan <code>readState</code> / <code>writeState</code> memegang seluruh status penggerak untuk prediksi dan rollback.</li>
+<li><strong>Getaran dan lapisan kamera (host API 1.72):</strong> <code>defineShake</code>, <code>CameraDirector.shake</code>, <code>ShakeSource</code>,
+rig tertimbang dengan <code>push</code>, dan pengubah (<code>PoseFilter</code>, <code>LookAt</code>, <code>AxisLock</code>). Getaran menyusut di bawah
+pengaturan gerakan berkurang pemain.</li>
 <li><strong>Pengeditan adegan:</strong> <code>TransformGizmo</code> menggambar pegangan interaktif pada objek untuk mouse atau sentuhan
 menerjemahkan, memutar, dan memanipulasi skala.</li>
+</ul>
+<h2 id="input-starhermitinput">Masukan: <code>starhermit:input</code></h2>
+<p>Tindakan berasal dari <code>control.*</code> garis masuk <code>starhermit.txt</code>, dan pemain mengikatnya kembali di Opsi. Dari API tuan rumah
+1.72 manifes juga mendeklarasikan default mouse, tindakan yang ditahan, sumbu dan konteks:</p>
+<pre><code class="language-text">control.fire=KeyF | Fire
+control.aim=KeyV | Aim
+engine.mouse.fire=MouseLeft
+engine.mouse.aim=MouseRight
+engine.hold=aim
+engine.axis.look=2d look | MouseDelta:scale(0.1) RightStick:deadzone(0.15),curve(1.6),rate(180)
+engine.axis.move=2d | Keys(KeyW,KeyS,KeyA,KeyD) LeftStick | Walk
+engine.context.vehicle=Vehicle
+control.fire@vehicle=KeyG | Fire the cannon
+</code></pre>
+<ul>
+<li><strong>Tindakan sumbu:</strong> <code>input.axis(name)</code> Dan <code>input.vector(name)</code> membaca nilai 1D, 2D, atau 3D setelah pengubahnya
+rantai (zona mati, kurva, skala, pemulusan, laju, yaw). A <code>look</code> sumbu mengikuti penunjuk pemain
+sensitivitas dan tampilan terbalik.</li>
+<li><strong>Memetakan konteks:</strong> <code>input.contexts.add("vehicle")</code> melapisi ikatan lain di atas yang biasa, untuk masing-masing
+slot pemain. <code>engine.context.&lt;id&gt;.when=</code> memilih varian berdasarkan perangkat.</li>
+<li><strong>Tindakan yang dilakukan:</strong> <code>engine.hold</code> menyebutkan tindakan yang dilakukan pemain "Tindakan yang ditahan: Beralih" pengaturan kait.</li>
+<li><strong>Preferensi:</strong> <code>input.preferences()</code> mengembalikan sensitivitas pemain, inversi, zona mati dan tahan
+pengaturan.</li>
 </ul>
 <h2 id="navigation-starhermitnav">Navigasi: <code>starhermit:nav</code></h2>
 <p>Pencarian jalan asli yang deterministik dan crowd steering (perpanjangan mesin):</p>
@@ -100,11 +149,51 @@ poin.</li>
 <li><strong><code>Crowd</code>:</strong> kemudi lokal hingga 256 agen per kerumunan dengan kedatangan, pemisahan, tabrakan, dan
 traversal tautan off-mesh.</li>
 </ul>
+<p>Dari host API 1.72:</p>
+<ul>
+<li><strong><code>TiledNavMesh</code>:</strong> jaring navigasi di ubin untuk dunia yang mengalir. Ubin dipanggang, ditambahkan dan dihapus
+saat permainan berjalan, <code>findRoute</code> rencana melintasi ubin yang tidak dimuat, dan jaring dapat dibangun kembali dengan sendirinya
+di sekitar rintangan yang bergerak dan pengubah area di dekat pemanggilnya.</li>
+<li><strong><code>NavGrid</code> dalam skala:</strong> hingga 8.192 sel per sisi, pencarian hierarki, kelas biaya per jenis unit, antri
+permintaan jalur, dan <code>flowField</code> kemudi untuk ribuan unit.</li>
+<li><strong>Kerumunan lebih besar:</strong> <code>new Crowd(nav, { max: 4096, avoidance: "adaptive" })</code> menambahkan penghindaran timbal balik,
+prioritas, kelompok dan hambatan yang bergerak. <code>LocalAvoidance</code> menawarkan pemecahnya sendiri.</li>
+<li><strong><code>EnvironmentQuery</code>:</strong> menghasilkan, memfilter, dan menilai tempat (penutup, sayap, titik spawn) dan memilih
+terbaik.</li>
+</ul>
+<h2 id="ai-starhermitbehavior-starhermitperception">AI: <code>starhermit:behavior</code>, <code>starhermit:perception</code></h2>
+<p>Kedua modul memerlukan host API 1.72.</p>
+<ul>
+<li><strong><code>starhermit:behavior</code></strong> menjalankan pohon perilaku, mesin status, dan aturan yang ditulis sebagai JSON. <code>BehaviorHost</code>
+mengambil kondisi, tindakan dan tugas Anda, dan <code>BehaviorPool</code> langkah banyak agen dengan papan tulis yang diketik,
+memasukkan skrip hanya ketika grafik menanyakan sesuatu pada game Anda. Agen yang menganggur akan tidur sampai suatu peristiwa membangunkan mereka.</li>
+<li><strong><code>starhermit:perception</code></strong> memberi tahu agen apa yang mereka lihat, dengar, sakiti, dan diberitahukan. Penglihatan memiliki kerucut dan
+jangkauan dan diblokir oleh fisika, medan, atau bidang jaringan. <code>known</code>, <code>threats</code> Dan <code>target</code> berikan masing-masing agen
+memori.</li>
+</ul>
+<h2 id="roads-and-traffic-starhermitlanes">Jalan dan lalu lintas: <code>starhermit:lanes</code></h2>
+<p><code>LaneGraph</code> (host API 1.72) membangun jalur, persimpangan, trotoar dan penyeberangan yang ditandai dari jalur jalan, menemukan
+merutekan, dan memindahkan ribuan pengikut dalam satu panggilan. <code>Traffic</code> menjalankan mobil, sinyal, parkir dan pejalan kaki
+itu: mobil mengikuti, berpindah jalur dan memberi jalan, dan <code>density</code> membuat jalan-jalan penuh di sekitar kamera tetapi tidak masuk
+penglihatan. <code>promote</code> menyerahkan mobil sampai penuh <code>Vehicle</code> dekat pemain.</p>
 <h2 id="destructible-voxels-starhermitvoxel">Voxel yang dapat dirusak: <code>starhermit:voxel</code></h2>
 <p><code>VoxelWorld</code> Dan <code>VoxelDebris</code> memberikan level voxel yang dapat dirusak secara deterministik dengan bahan palet
 (<code>hardness</code>, <code>density</code>, <code>anchor</code>, <code>indestructible</code>), editan kotak/bola/potong, ledakan yang terlepas
 pulau-pulau yang tidak didukung menjadi puing-puing berbadan tegar, dan pengait opsional ke dalamnya <code>ParticleEmitter</code> Dan
-<code>VolumeEffects</code> untuk debu ledakan, asap, dan api.</p>
+<code>VolumeEffects</code> untuk debu ledakan, asap, dan api. Dari host API 1.72 a <code>break</code> laporan acara setiap pulau
+itu lepas.</p>
+<h2 id="destruction-and-mesh-editing-starhermitfracture-starhermitdestruction-starhermitmesh-ops">Penghancuran dan pengeditan mesh: <code>starhermit:fracture</code>, <code>starhermit:destruction</code>, <code>starhermit:mesh-ops</code></h2>
+<p>Modul ini memerlukan host API 1.72.</p>
+<ul>
+<li><strong><code>starhermit:fracture</code></strong> memotong jaring menjadi potongan-potongan tertutup (Voronoi, bidang, irisan, batu bata) dengan interior
+material dan level istirahat, saat permainan berjalan atau sebelumnya <code>starhermit-tools fracture</code>.</li>
+<li><strong><code>starhermit:destruction</code></strong>: a <code>GeometryCollection</code> adalah satu badan dan satu jaring hingga terjadi benturan, regangan atau
+ledakan menghancurkannya tingkat demi tingkat. Bagian yang tidak terikat akan jatuh, <code>effects</code> menambahkan partikel dan suara, dan
+<code>takeDelta</code> / <code>applyDelta</code> menyimpan salinan secara bertahap di seluruh jaringan.</li>
+<li><strong><code>starhermit:mesh-ops</code></strong>: <code>boolean</code>, <code>planeCut</code>, <code>remesh</code>, <code>bevelEdges</code>, <code>voxelMesh</code>, <code>offset</code>,
+<code>splitParts</code>, pertanyaan jarak dengan <code>MeshBvh</code>, Dan <code>LiveBoolean</code> untuk bentuk yang terus bergerak. Itu
+<code>…Async</code> versi berfungsi di luar alur permainan.</li>
+</ul>
 <h2 id="grid-simulation-starhermitflow">Simulasi jaringan: <code>starhermit:flow</code></h2>
 <p>Ekstensi mesin (host API 1.71) untuk game apa pun yang jika tidak akan dilingkarkan pada kisi sel 2D
 setiap frame, dijalankan secara asli di kumpulan pekerjaan, bukan di skrip:</p>
@@ -116,12 +205,87 @@ menggambarkan tanah sebagai lapisan material di atas batuan dasar (erodibilitas,
 pelacak dan keluaran kecepatan), <code>erode</code>, <code>thermal</code> slide, <code>seep</code>, <code>diffuse</code>, <code>advect</code>, <code>source</code>
 kuas, dan deklaratif per sel <code>stencil</code> rumus dengan deterministik <code>rand()</code>. Tenang 16 × 16
 ubin tidur dengan hasil yang persis sama dengan menjalankannya.</li>
+<li><strong>Peta Ketinggian (host API 1.72):</strong> <code>loadHeightmap</code>, <code>loadWeights</code>, <code>encodeHeightmap</code> Dan <code>encodeWeights</code> bergerak
+File PNG, mentah, dan EXR masuk dan keluar dari kotak, termasuk set ubin. <code>starhermit-tools terrain convert</code>
+melakukan hal yang sama pada baris perintah.</li>
+<li><strong><code>TerrainLayers</code> (host API 1.72)</strong> menyusun kebisingan, ubin pahatan, tambalan dan spline (jalan, sungai,
+punggung bukit) ke dalam bidang tinggi dan berat tanpa merusak apa yang ada di bawahnya, hanya menghitung ulang ubin yang diubah.</li>
 <li><strong><code>FlowTexture</code></strong> Dan <strong><code>FlowMesh</code></strong> bidang gambar tanpa pembacaan kembali per frame: a <code>DataTexture</code> milik siapa
 ubin yang diubah saja yang diunggah, dan potongan medan atau jaring air dengan langkah jarak jauh, rok
 dan masker sel kering.</li>
 </ul>
 <p>Hasilnya sedikit identik secara asli dan di browser pada jumlah thread berapa pun (browser menggunakan satu). Meninggalkan
 <code>timeCapMs</code> keluar dari permainan yang berurutan, dan jangan bercabang <code>threads</code>.</p>
+<p>Untuk loop di atas peta ubin dalam array yang Anda ketik sendiri, <code>grid.kernel</code> di dalam <code>starhermit:world</code> (host API 1.72)
+mengkompilasi fungsi dari satu sel dan tetangganya dan menjalankannya secara asli pada persegi panjang.</p>
+<h2 id="terrain-starhermitterrain-starhermitvirtualtexture">Medan: <code>starhermit:terrain</code>, <code>starhermit:virtualtexture</code></h2>
+<p>Kedua modul memerlukan host API 1.72.</p>
+<ul>
+<li><strong><code>Terrain</code></strong> menggambar a <code>FlowGrid</code>ketinggian pada GPU dengan tingkat detail yang berubah tanpa muncul atau
+retakan, lubang, lapisan per piksel, <code>heightAt</code>, <code>raycast</code>, dan bayangan. Perubahan pada grid menunjukkan frame yang sama.</li>
+<li><strong>Paket medan:</strong> <code>starhermit-tools terrain build</code> memanggang ketinggian, lubang dan lapisan menjadi satu file, dan
+<code>Terrain.open</code> mengalirkan ubinnya di sekitar kamera. Browser mengambil seluruh paket.</li>
+<li><strong><code>createTerrainMaterial</code></strong> (<code>starhermit:surfaces</code>) memadukan 1 hingga 16 lapisan berdasarkan berat, tinggi atau alfa, dengan
+proyeksi triplanar.</li>
+<li><strong><code>RuntimeVirtualTexture</code></strong> menggambar tanah yang telah dicampur menjadi beberapa halaman satu kali dan menggunakannya kembali, serta memadukan objek
+ke dalam tanah di kaki mereka.</li>
+</ul>
+<pre><code class="language-ts">import { onRender } from "starhermit:engine";
+import { FlowGrid } from "starhermit:flow";
+import { renderer, scene } from "starhermit:scene";
+import { Terrain } from "starhermit:terrain";
+
+const grid = new FlowGrid({ width: 512, depth: 512 }).addField("ground");
+grid.write("ground", heights); // a Float32Array of 512 × 512 heights in metres
+const terrain = new Terrain(grid);
+scene.add(terrain);
+onRender(() =&gt; terrain.update(renderer.camera!));
+</code></pre>
+<h2 id="levels-and-large-worlds-starhermitlevel">Level dan dunia besar: <code>starhermit:level</code></h2>
+<p>Fitur-fitur ini memerlukan host API 1.72.</p>
+<ul>
+<li><strong>tingkat glTF:</strong> Properti khusus Blender menempatkan file lain, collider, titik awal, navigasi, dan data
+lapisan. <code>loadLevel(url)</code> memeriksa seluruh grafik, dan <code>level.spawn({ scene, physics, nav })</code> menjadikannya sebagai satu kesatuan
+misalnya itu <code>dispose()</code> mengambil kembali. <code>starhermit check</code> memvalidasi level paket.</li>
+<li><strong><code>StreamedLevel</code> Dan <code>openLevel</code>:</strong> memuat, menampilkan, menyembunyikan dan membongkar level dalam irisan, berdasarkan permintaan atau volume,
+dan melakukan perjalanan antar level yang dinyatakan dengan <code>engine.level.&lt;name&gt;</code>.</li>
+<li><strong><code>WorldPartition</code>:</strong> mengalirkan sel-sel dunia di sekitar sumbernya, dengan jaringan, prioritas, dan anggaran.</li>
+<li><strong>Model yang disewa:</strong> <code>assets.acquire(url)</code> di dalam <code>starhermit:scene</code> berbagi satu beban antara pengguna dan membebaskan
+model ketika sewa terakhir berakhir.</li>
+<li><strong>Koordinat besar:</strong> pemandangan digambar dengan benar ribuan kilometer dari titik asal.
+<code>shiftWorldOrigin</code> Dan <code>setAutoOrigin</code> pindahkan titik asal itu sendiri, sehingga fisika tetap akurat.</li>
+<li><strong><code>starhermit:proxy</code>:</strong> <code>buildProxy</code> memanggang banyak jaring menjadi satu jaring dan bahan untuk pandangan jauh.</li>
+</ul>
+<h2 id="procedural-content-starhermitprocgen-starhermitpolygon-starhermitbuildings-starhermitsplines">Konten prosedural: <code>starhermit:procgen</code>, <code>starhermit:polygon</code>, <code>starhermit:buildings</code>, <code>starhermit:splines</code></h2>
+<p>Modul ini memerlukan host API 1.72.</p>
+<ul>
+<li><strong><code>starhermit:procgen</code>:</strong> kebisingan yang diunggulkan, <code>PointSet</code> (hingga 1.048.576 poin yang diatribusikan diambil sampelnya, disaring dan
+diproyeksikan secara asli), <code>BiomeScatter</code> untuk dedaunan dan alat peraga sesuai aturan, <code>CellGenerator</code> untuk dunia yang diciptakan
+pemain, dan <code>DetailScatter</code> untuk rumput dan sampah di sekitar kamera.</li>
+<li><strong><code>starhermit:polygon</code>:</strong> <code>Polygon2</code> serikat pekerja, perbedaan, offset, pemotongan dan triangulasi, pembantu kurva, dan
+kepadatan <code>Region</code>s.</li>
+<li><strong><code>starhermit:buildings</code>:</strong> <code>createBuildings</code> mengubah jejak kaki dan gaya JSON menjadi bangunan beratap,
+bagian depan modular dan tingkat detail.</li>
+<li><strong><code>starhermit:splines</code>:</strong> <code>SplineMesh</code>, <code>sweep</code>, <code>bend</code> Dan <code>taper</code> sepanjang a <code>SplineCurve3</code>, untuk jalan raya, rel
+dan pipa.</li>
+</ul>
+<h2 id="tile-maps-starhermittilemap">Peta ubin: <code>starhermit:tilemap</code></h2>
+<p><code>TileMap</code> (host API 1.72) menyimpan peta ortogonal, isometrik, terhuyung, dan heksagonal hingga 16.384 sel per sisi
+dan 64 lapisan. <code>createTileMapObject</code> menggambarnya dengan bahan apa pun, hanya membuat apa yang dilihat kamera.
+<code>TileMapLoader</code> berbunyi Ubin (<code>.tmx</code>, <code>.tmj</code>) dan LDtk (<code>.ldtk</code>) memetakan dengan objek dan propertinya, dan
+<code>paintTerrain</code> adalah sikat medan Tiled.</p>
+<h2 id="gameplay-data-and-sequences-starhermitgameplay-starhermitcinematics">Data dan urutan gameplay: <code>starhermit:gameplay</code>, <code>starhermit:cinematics</code></h2>
+<p>Kedua modul memerlukan host API 1.72.</p>
+<ul>
+<li><strong><code>starhermit:gameplay</code>:</strong> tag gameplay bertitik dengan kueri dan penghitungan, bus pesan yang dialamatkan oleh tag, dan
+diketik <code>dataTable</code>pasir <code>curveTable</code>s dari CSV atau JSON, diperiksa berdasarkan Skema JSON oleh <code>starhermit check</code>.
+<code>starhermit types</code> juga menulis <code>.starhermit/starhermit-gameplay.js</code>, logika tag yang sama untuk ditambahkan ke a
+skrip server.</li>
+<li><strong><code>starhermit:cinematics</code>:</strong> <code>Sequence</code> menyimpan jejak bagian dan penanda yang dikunci, dan <code>SequencePlayer</code> bermain,
+mencari dan mengulanginya pada objek, bahan, dan pengaturan.</li>
+<li><strong>Skala waktu:</strong> <code>setTimeScale</code>, <code>hitStop</code> Dan <code>createTimeDomain</code> di dalam <code>starhermit:engine</code> memperlambat atau menghentikan
+jam permainan saat input, UI, dan audio tetap real-time.</li>
+</ul>
 <h2 id="sky-weather-and-volumes-starhermitsky-starhermitweather-starhermitvolume">Langit, cuaca, dan volume: <code>starhermit:sky</code>, <code>starhermit:weather</code>, <code>starhermit:volume</code></h2>
 <ul>
 <li><strong><code>SkyAtmosphere</code></strong> menjadikan langit berbasis fisik dengan matahari, bulan (dengan fase), prosedural
@@ -178,13 +342,25 @@ papan reklame, sinar dua titik, partikel distorsi, Titik Balik Matahari <code>.p
 (<code>loadParticleEffect</code>), dan pelestarian status otomatis <code>deviceResets</code>. Jatuh kembali ke CPU
 (hingga 4.096 partikel) ketika target GPU tidak tersedia.</li>
 </ul>
+<p>Dari host API 1.72:</p>
+<ul>
+<li><strong>Pemijahan dan gerak:</strong> lebih banyak bentuk, muncul pada jerat, tulang dan lekukan, memaksa dan mematikan volume, lekukan
+selama hidup, penyortiran, dan pemijahan per jarak yang ditempuh.</li>
+<li><strong>Terlihat:</strong> pita, jejak partikel, balok berbentuk, mode hadap, dan partikel yang menerangi pemandangan.
+<code>Trail</code> menggambar strip di belakang objek apa pun.</li>
+<li><strong>Siklus hidup dan peristiwa:</strong> <code>duration</code>, <code>loops</code>, <code>play</code>, <code>stop</code> Dan <code>seek</code>, memunculkan, kematian dan tabrakan
+yang memulai penghasil emisi lain, dan <code>read</code> / <code>readAsync</code> untuk data partikel. <code>particlePresets</code> sudah siap pakai
+percikan api, asap, api dan banyak lagi.</li>
+</ul>
 <h2 id="building-games-starhermitrooms-starhermitruns">Membangun permainan: <code>starhermit:rooms</code>, <code>starhermit:runs</code></h2>
 <ul>
 <li><strong><code>starhermit:rooms</code></strong> menemukan ruangan tertutup dalam kotak dengan id stabil, skor tema furnitur, dan
 aturan konflik yang dimuat dari JSON, melaporkan tema dan tingkatan terbaik setiap ruangan, dan menampilkan kejadiannya
 antara dua klasifikasi (host API 1.60).</li>
 <li><strong><code>starhermit:runs</code></strong>: <code>buildRun</code> meletakkan satu jaring kontinu (dinding, pagar, pagar tanaman, tepi jalan, pipa) di sepanjangnya
-polylines atau sel grid yang ditempati, dari penampang melintang atau mesh bagian berulang (host API 1.60).</li>
+polylines atau sel grid yang ditempati, dari penampang melintang atau mesh bagian berulang (host API 1.60). Dari
+jalur host API 1.72 dapat berupa kurva, dan <code>parseGrammar</code>, <code>subdivide</code> Dan <code>facade</code> modul pas dengan panjang yang ditentukan
+sepanjang mereka.</li>
 </ul>
 <h2 id="rendering-shadows-and-post-processing">Rendering, bayangan, dan pasca-pemrosesan</h2>
 <table>
@@ -242,6 +418,41 @@ polylines atau sel grid yang ditempati, dari penampang melintang atau mesh bagia
 <td>Post pass WGSL yang dapat dirantai dengan shader gaya three.js bawaan (<code>CopyShader</code>, <code>DotScreenPass</code>, <code>HalftonePass</code>, <code>RGBShiftShader</code>, <code>SepiaShader</code>, <code>VignetteShader</code>, <code>LuminosityShader</code>, <code>ColorifyShader</code>) dan presisi penuh <code>renderer.sceneDepth</code></td>
 </tr>
 <tr>
+<td>Kabut (host API 1.72)</td>
+<td><code>HeightFog</code>, <code>volumetric</code>, <code>LocalFogVolume</code></td>
+<td>Ketinggian kabut eksponensial dalam satu atau dua lapisan, kabut volumetrik dengan poros cahaya, dan volume kabut lokal</td>
+</tr>
+<tr>
+<td>Lampu (host API 1.72)</td>
+<td><code>maxDrawDistance</code>, <code>setTemperature</code>, <code>LightUnits</code>, <code>renderer.lightCutoff</code>, <code>shadow.cascades.fade</code> / <code>.far</code></td>
+<td>Jarak memudar, unit fisik, kaskade campuran, dan peta bayangan jauh untuk kastor yang ditandai</td>
+</tr>
+<tr>
+<td>Cahaya yang ditangkap (host API 1.72)</td>
+<td><code>LightProbeGrid</code>, <code>CubeCamera</code>, <code>Reflector</code>, <code>GroundedSkybox</code></td>
+<td>probe difus panggang three.js r185, tangkapan kubus langsung, dan cermin planar</td>
+</tr>
+<tr>
+<td>Pemusnahan dan pengelompokan (host API 1.72)</td>
+<td><code>renderer.occlusionCulling</code>, <code>BatchedMesh</code>, <code>renderer.batchObjects</code>, <code>instantiateRepeats</code></td>
+<td>Pemusnahan oklusi CPU (diaktifkan secara default), jerat batch three.js r185, dan pembuatan jerat berulang</td>
+</tr>
+<tr>
+<td>Detail klaster (host API 1.72)</td>
+<td><code>buildClusterGeometry</code>, <code>renderer.clusterLod</code></td>
+<td>Tingkat detail per cluster tanpa retak, untuk jerat yang padat</td>
+</tr>
+<tr>
+<td>Kedalaman dan stensil khusus (host API 1.72)</td>
+<td><code>object.customDepth</code>, <code>object.customStencil</code></td>
+<td>Jerat yang ditandai pada target terpisah, untuk tampilan garis luar dan sinar X</td>
+</tr>
+<tr>
+<td>Pustaka shader (host API 1.72)</td>
+<td>Fungsi WGSL di hook, <code>starhermit:materials</code></td>
+<td>Kebisingan, pencampuran, triplanar, aliran dan pandangan pembantu, penerangan mesin (<code>engine_brdf</code>, <code>environment_light</code>), pengait siap pakai dan <code>composeHooks</code></td>
+</tr>
+<tr>
 <td>Saluran pipa asinkron &amp; resolusi dinamis</td>
 <td><code>engine.pipelines=async</code>, <code>renderer.compileAsync</code>, <code>asyncPipelines</code>, <code>setTargetFps</code>, <code>stats().auto</code></td>
 <td>Kompilasi alur di luar bingkai di browser, pada Direct3D 12 dan (host API 1.71) di Vulkan, program materi khusus yang dihasilkan pada thread latar belakang, manajemen skala render dinamis, dan batas kecepatan bingkai per game</td>
@@ -256,6 +467,21 @@ gambar, glTF <code>KHR_texture_basisu</code>, <code>Texture.preserveCoverage</co
 <code>engine.textures.compress=bc</code> pengemasan otomatis. Periksa alokasi GPU dengan <code>imageUsage()</code>.</li>
 <li><strong>Tekstur video:</strong> <code>VideoTexture</code> memutar video WebM (VP8 dan VP9) dengan audio Opus atau Vorbis ke mana saja
 tekstur pemandangan.</li>
+<li><strong>Format tekstur dan streaming (host API 1.72):</strong> <code>KTX2Loader</code> membaca UASTC, ETC1S, ASTC, ETC2 dan BC6H, dan
+<code>engine.textures.compress=universal</code> mengemas satu file untuk setiap perangkat, termasuk ponsel.
+<code>engine.textures.stream=true</code> memuat level halus hanya saat kamera membutuhkannya, di dalamnya
+<code>renderer.textureStreaming</code>kolam renang.</li>
+<li><strong>Model (host API 1.72):</strong> <code>OBJLoader</code>, <code>STLLoader</code>, <code>PLYLoader</code>, eksportir glTF, OBJ, STL, PLY, EXR dan KTX2,
+set UV <code>uv1</code> ke <code>uv3</code>, dan kompresi meshopt glTF. <code>engine.meshes.build</code> mengkuantisasi dan mengompres <code>.glb</code>
+mengarsipkan dan menambahkan tingkat detail dan bentuk benturan pada kemasan; <code>starhermit import</code> mengkonversi OBJ, STL,
+PLY dan format gambar umum.</li>
+<li><strong>Karakter asli: <code>starhermit:animation</code> (host API 1.72).</strong> <code>Animator</code> Dan <code>updateAnimators</code> berpose banyak
+karakter aslinya, lebih jarang mengambil sampel karakter kecil sesuai anggaran waktu. Ini mencakup cross-fade dan inersia
+campuran, masker, klip aditif, ruang campuran, montase dan pemberitahuan, gerakan akar dengan pembengkokan, gerakan berpasangan,
+<code>AnimatorGraph</code> mesin negara, dan <code>Rig</code> (IK, bidik, batasan, seluruh badan). <code>AnimationMixer</code> tetap seperti itu
+adalah.</li>
+<li><strong>Kerumunan (host API 1.72):</strong> <code>InstancedSkinnedMesh.setLevels</code> menambahkan tingkat detail, dan <code>playAt</code> memutar klip
+sebuah instance tanpa skrip per frame.</li>
 <li><strong>Animasi:</strong> target morph (termasuk glTF), <code>AnimationGraph</code> (mesin negara berlapis, campur
 spasi, masker tulang, lapisan aditif), <code>SkeletonUtils.retarget</code> / <code>retargetClip</code> / <code>clone</code>,
 <code>compressClip</code>, <code>setUpdateIntervals</code>, dibagikan <code>AlembicCache</code> (<code>clone()</code>, <code>timeOffset</code>), Dan
@@ -269,12 +495,18 @@ spasi, masker tulang, lapisan aditif), <code>SkeletonUtils.retarget</code> / <co
 <li><strong>audio (<code>starhermit:audio</code>):</strong> Grafik Audio Web dengan <code>audio.stream(path)</code> untuk musik Ogg Opus/Vorbis,
 per klip dan per streaming <code>filters</code>, <code>WaveShaperNode</code>, <code>ConvolverNode</code>, <code>DynamicsCompressorNode</code>,
 <code>AnalyserNode</code>, pemisah saluran, dan penggabungan saluran.</li>
+<li><strong>Pencampuran (host API 1.72):</strong> <code>AudioBus</code> dengan rantai efek dan pengiriman, <code>SoundAttenuation</code> (bentuk rontok, udara
+penyerapan, Doppler, fokus), <code>AudioOcclusion</code> di balik tembok, <code>SoundConcurrency</code> kelompok, dan suara yang dipilih oleh
+kenyaringan dan prioritas.</li>
+<li><strong>Pidato (<code>starhermit:speech</code>, tuan rumah API 1.72):</strong> <code>speak(text)</code> membacakan teks bahasa Inggris dengan lantang di perangkat pemutar,
+dengan keterangan, posisi dan delapan suara. <code>prepare()</code> memuat filenya di layar pemuatan.</li>
 <li><strong>kanvas 2D (<code>starhermit:canvas</code>):</strong> Rahasia <code>CanvasRenderingContext2D</code> dengan CSS <code>filter</code>
 (<code>blur()</code>, <code>drop-shadow()</code>, filter warna), <code>imageSmoothingQuality</code>, properti font yang diperluas, dan
 warna gamut lebar (<code>lab()</code>, <code>lch()</code>, <code>oklab()</code>, <code>oklch()</code>, <code>color()</code>).</li>
 <li><strong>UI &amp; Pilihan (<code>starhermit:ui</code>, <code>starhermit:storage</code>):</strong> Widget mode langsung dengan seperti CSS
 gaya, sentuh momentum masuk <code>scrollArea</code>, kueri tata letak (<code>rectOf</code>, <code>hitTest</code>, <code>focusedId</code>),
-<code>openMenu({ tab })</code>, dan pengaturan yang diumumkan game di menu Opsi runtime (<code>engine.option.*</code>
+<code>openMenu({ tab })</code>, <code>ui.richText</code> untuk menjalankan gaya, gambar sebaris, dan widget dalam satu paragraf (host API
+1.72), dan pengaturan yang diumumkan game di menu Opsi runtime (<code>engine.option.*</code>
 dilokalisasi melalui <code>engine.strings</code>).</li>
 <li><strong>Kru drop-in dan AI Sekutu (<code>starhermit:platform</code>):</strong> Ikut serta dengan <code>engine.drop_in=allies</code> Dan
 <code>engine.agents=allies</code> (<code>engine.agents.max</code>) sehingga sekutu pemain dan kru AI lokal/host dapat bergabung
@@ -295,9 +527,22 @@ game, backend, GPU, dan ukuran jendela. Browser menindih gambar halaman dengan f
 banyak langkah tetap yang dikejar frame lambat (1–5), sehingga perangkat yang lemah menurunkan waktu alih-alih jatuh
 jauh di belakang; aslinya, sang kolektor mondar-mandir ke sana <code>budgets().heapTargetBytes</code> Kapan <code>heap_mib</code> bertanya
 lebih dari yang bisa diberikan perangkat.</li>
+<li><strong>Kernel mesin (host API 1.72):</strong> <code>engine.kernels=volume@2</code> menamai salah satu kernel WebAssembly milik mesin, dan
+<code>engineKernel("volume")</code> mengembalikannya, jadi game tidak mengirimkan salinannya. Runtime asli, buatan Google Play
+disertakan, jalankan yang dikompilasi dari peluncuran pertama.</li>
 <li><strong>Modul entri WebAssembly:</strong> Game dapat menjalankan modul WebAssembly yang dikompilasi AOT dengan kecepatan asli di
 ranah utama atau dalam multi-utas <code>starhermit:script</code> pekerja (lihat
 <a href="/id/docs/native-performance.html">Performa asli</a>).</li>
+</ul>
+<h2 id="developing-and-debugging">Mengembangkan dan men-debug</h2>
+<p>Ini bekerja dalam proses pengembangan (<code>--dev</code>) atau hanya memeriksa dan tidak pernah menjangkau pemain. Itu
+<a href="/id/docs/tutorials/starhermit-engine.html#development-tools">tutorial</a> memiliki perintah.</p>
+<ul>
+<li><strong><code>starhermit:dev</code>:</strong> mengetikkan perintah dan variabel konsol, serta alat dan nilai yang ditawarkan ke agen pengkodean.</li>
+<li><strong><code>starhermit:debug</code>:</strong> <code>debugDraw</code>, <code>PhysicsHelper</code>, dan pandangan fisika, navigasi dan kerangka yang membutuhkan
+tidak ada kode permainan.</li>
+<li><strong>Memuat ulang, debugger skrip, jejak, dan tautan agen:</strong> file yang disimpan dimuat ulang di game yang sedang berjalan, Chrome
+DevTools atau VS Code dapat dilampirkan, proses dapat direkam sebagai timeline, dan klien MCP dapat menjalankan game.</li>
 </ul>
 <h2 id="where-to-read-more">Di mana untuk membaca lebih lanjut</h2>
 <ul>

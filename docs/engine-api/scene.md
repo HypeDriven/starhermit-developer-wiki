@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:scene`
 
-Engine **1.72.0** (host API 1.71), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.73.0** (host API 1.72), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:scene";
@@ -1028,6 +1028,273 @@ export class Triangle { … }
 - `closestPointToPoint(point: Vector3, target: Vector3): Vector3;`
 - `equals(triangle: Triangle): boolean;`
 
+three.js r185's sampling addons (since API\_MINOR 72, `PROCGEN_MINOR`; older games have none of these names), under three's names and with three's numbers: ports of examples/jsm/math/ImprovedNoise.js, SimplexNoise.js, MeshSurfaceSampler.js, ConvexHull.js and geometries/ConvexGeometry.js that call the random source in three's order. For seeded noise over whole arrays, see `starhermit:procgen`.
+
+```text
+const rng = createRandom(7);
+const sampler = new MeshSurfaceSampler(ground).setWeightAttribute("density")
+  .setRandomGenerator(() => rng.float()).build();
+for (let i = 0; i < trees.count; i++) {
+  sampler.sample(position, normal);
+  trees.setMatrixAt(i, matrix.makeTranslation(position));
+}
+```
+
+### ImprovedNoise
+
+*class*
+
+Ken Perlin's improved noise (2002) in 3D, with his fixed permutation: about -1..1, 0 at whole numbers.
+
+```ts
+export class ImprovedNoise { … }
+```
+
+- `noise(x: number, y: number, z: number): number;`
+
+### SimplexNoise
+
+*class*
+
+Simplex noise in 2D, 3D and 4D, each in about -1..1, its permutation drawn from `r.random()` 256 times as it is made (Math by default; pass `{ random: () => rng.float() }` with a seeded generator for the same noise every run).
+
+```ts
+export class SimplexNoise { … }
+```
+
+- `constructor(r?: { random(): number });`
+- `noise(x: number, y: number): number;`
+- `noise3d(x: number, y: number, z: number): number;`
+- `noise4d(x: number, y: number, z: number, w: number): number;`
+
+### MeshSurfaceSampler
+
+*class*
+
+Random points on a mesh's surface (in its geometry's space), each triangle as likely as its area times the sum of its corners' weights (`setWeightAttribute`). `build()` makes the table of triangles natively where the geometry's attributes are plain arrays (the same numbers as three's loop), so call it again after the geometry changes.
+
+```ts
+export class MeshSurfaceSampler { … }
+```
+
+- `constructor(mesh: Mesh);`
+- `geometry: BufferGeometry;`
+
+- `randomFunction: () => number;`
+
+  Math.random unless set.
+
+- `distribution: Float32Array | null;`
+
+  The running total of the triangles' weights, after `build()`.
+
+- `setWeightAttribute(name: string | null): this;`
+
+  The attribute whose x weighs each corner (null: area alone).
+
+- `setRandomGenerator(randomFunction: () => number): this;`
+
+  Called three times a sample, as three does: for the triangle, then for its two barycentric coordinates.
+
+- `build(): this;`
+
+- `sample(targetPosition: Vector3, targetNormal?: Vector3, targetColor?: Color, targetUV?: Vector2): this;`
+
+  Writes a point and, where asked and the geometry has them, its normal (interpolated and normalized, else the face's), colour and uv.
+
+### ConvexHullFace
+
+*interface*
+
+A face of a ConvexHull: a triangle of half edges.
+
+```ts
+export interface ConvexHullFace { … }
+```
+
+- `readonly normal: Vector3;`
+- `readonly midpoint: Vector3;`
+- `readonly area: number;`
+- `readonly constant: number;`
+- `readonly edge: ConvexHullEdge;`
+- `distanceToPoint(point: Vector3): number;`
+
+### ConvexHullEdge
+
+*interface*
+
+An edge of a ConvexHull's face, pointing at `head()`.
+
+```ts
+export interface ConvexHullEdge { … }
+```
+
+- `readonly vertex: { readonly point: Vector3 };`
+- `readonly prev: ConvexHullEdge;`
+- `readonly next: ConvexHullEdge;`
+- `readonly twin: ConvexHullEdge;`
+- `readonly face: ConvexHullFace;`
+- `head(): { readonly point: Vector3 };`
+- `tail(): { readonly point: Vector3 } | null;`
+- `length(): number;`
+- `lengthSquared(): number;`
+
+### ConvexHull
+
+*class*
+
+The convex hull of points by Quickhull, as faces of half edges. Fewer than 4 points leave it as it was.
+
+```ts
+export class ConvexHull { … }
+```
+
+- `tolerance: number;`
+- `faces: ConvexHullFace[];`
+- `setFromPoints(points: readonly Vector3[]): this;`
+
+- `setFromObject(object: Object3D): this;`
+
+  The world positions of every geometry under `object`.
+
+- `containsPoint(point: Vector3): boolean;`
+- `intersectRay(ray: Ray, target: Vector3): Vector3 | null;`
+- `intersectsRay(ray: Ray): boolean;`
+- `makeEmpty(): this;`
+
+### ConvexGeometry
+
+*class*
+
+The convex hull of points as flat-shaded triangles (`position` and `normal`, no index).
+
+```ts
+export class ConvexGeometry extends BufferGeometry { … }
+```
+
+- `constructor(points?: readonly Vector3[]);`
+
+three.js r185's mesh edits and curve modifier (since API\_MINOR 72, `SPLINES_MINOR`; older games have none of these names): ports of examples/jsm/utils/BufferGeometryUtils.js, modifiers/EdgeSplitModifier.js, TessellateModifier.js and CurveModifier.js. The edits run natively and give three's numbers to the bit; an attribute or index of at most 2²⁴ numbers.
+
+### mergeVertices
+
+*function*
+
+```ts
+export function mergeVertices(geometry: BufferGeometry, tolerance?: number): BufferGeometry;
+```
+
+An indexed copy whose vertices alike in every attribute, to within `tolerance` (1e-4), are one (also `MESH_OPS_MINOR`). For smooth normals delete `normal` (and `uv`) first; starhermit:mesh-ops's `weld` merges by position alone.
+
+### toCreasedNormals
+
+*function*
+
+```ts
+export function toCreasedNormals(geometry: BufferGeometry, creaseAngle?: number): BufferGeometry;
+```
+
+Normals smoothed over edges that turn less than `creaseAngle` radians (π / 3) and sharp at the others, on a copy without an index; a geometry that has none is itself changed, as in three.
+
+### TessellateModifier
+
+*class*
+
+Cuts triangles at their longest edges until none is longer than `maxEdgeLength` (0.1), in at most `maxIterations` rounds (6): for vertex hooks and lights that need vertices.
+
+```ts
+export class TessellateModifier { … }
+```
+
+- `constructor(maxEdgeLength?: number, maxIterations?: number);`
+- `maxEdgeLength: number;`
+- `maxIterations: number;`
+
+- `modify(geometry: BufferGeometry): BufferGeometry;`
+
+  A new geometry without an index: position, normal, color and uv.
+
+### EdgeSplitModifier
+
+*class*
+
+Gives each side of an edge turning more than `cutOffAngle` radians vertices of its own, so a model without hard edges shades with them.
+
+```ts
+export class EdgeSplitModifier { … }
+```
+
+- `modify(geometry: BufferGeometry, cutOffAngle: number, tryKeepNormals?: boolean): BufferGeometry;`
+
+### Flow
+
+*class*
+
+Copies of an object's meshes bent along a curve by the vertex shader, so a train, snake or conveyor moves along it by one number a frame. Author the mesh along +X with enough vertices along it.
+
+```text
+const flow = new Flow(train);
+flow.updateCurve(0, track);
+scene.add(flow.object3D);
+onRender((dt) => flow.moveAlongCurve((speed * dt) / track.getLength()));
+```
+
+`uniforms` are three's: a vertex at x sits at `pathOffset + pathSegment * (x + spineOffset) / length` of the curve (`spineOffset` is 161 as in three: set 0 to have x = 0 at `pathOffset`). Along a SplineCurve3 the mesh stands as a SplineMesh does, its +Y the curve's up; along another curve it turns with three's Frenet frames. Its materials are copies with a vertex hook after their own (a ShaderMaterial is a TypeError), and it keeps motion vectors.
+
+It is drawn wherever it is (`frustumCulled` false). Raycasts, physics and ray-traced light see the mesh unbent, and a `tangent` attribute is not bent (as in three): use a SplineMesh for what stays. A curve holds 1,024 samples, 32 KiB of texture; 1 to 512 curves.
+
+```ts
+export class Flow { … }
+```
+
+- `constructor(mesh: Object3D, numberOfCurves?: number);`
+- `curveArray: (Curve<Vector3> | undefined)[];`
+- `curveLengthArray: (number | undefined)[];`
+- `object3D: Object3D;`
+- `splineTexture: DataTexture;`
+
+- ```ts
+  uniforms: {
+      spineTexture: { value: DataTexture };
+      pathOffset: { value: number };
+      pathSegment: { value: number };
+      spineOffset: { value: number };
+      spineLength: { value: number };
+      /** 0: whole meshes ride the curve unbent. */
+      flow: { value: number };
+      [name: string]: { value: unknown };
+    };
+  ```
+
+- `updateCurve(index: number, curve: Curve<Vector3>): void;`
+
+  Samples `curve` (again after it changed).
+
+- `moveAlongCurve(amount: number): void;`
+
+  Moves everything along by `amount` of the curve's length.
+
+- `dispose(): void;`
+
+  Frees the texture and the copied materials (an engine extension).
+
+### InstancedFlow
+
+*class*
+
+A Flow of `count` instances in one draw, each on one of `curveCount` curves at an offset of its own. Call `updateCurve` first, then `setCurve` or `moveIndividualAlongCurve` for each. Motion vectors leave out an instance's own moves.
+
+```ts
+export class InstancedFlow extends Flow { … }
+```
+
+- `constructor(count: number, curveCount: number, geometry: BufferGeometry, material: Material);`
+- `offsets: number[];`
+- `whichCurve: number[];`
+- `moveIndividualAlongCurve(index: number, offset: number): void;`
+- `setCurve(index: number, curveNo: number): void;`
+- `writeChanges(index: number): void;`
+
 ### Frustum
 
 *class*
@@ -1848,6 +2115,10 @@ export class Texture { … }
 
   Anisotropic filtering, 1–16 samples along the slope (three.js; default 1).
 
+- `channel: number;`
+
+  Since API\_MINOR 72 (`UV_CHANNELS_MINOR`; absent before): three.js r185's UV set every map showing the texture samples: 0 (the default) the geometry's `uv`, 1 to 3 its `uv1` to `uv3` (zeros on a geometry without that set, as three.js reads them). Any built-in map takes it (`map`, `emissiveMap`, `normalMap`, `bumpMap`, `roughnessMap`, `metalnessMap`, `aoMap`, a Phong material's `specularMap`, and a standard or physical material's `lightMap`, `alphaMap`, `displacementMap` and physical maps), the texture's transform applied to that set: a baked light or occlusion map on a second, non-overlapping set beside tiled maps on `uv`, or a `RenderTarget`'s texture painted in game on set 1. A material with a map on a set other than 0 draws through a program of the engine's (one each combination of sets it uses; maps on set 0 draw as before). Copied and cloned; read at each sync. Other values throw a TypeError there. Toon gradient maps and matcaps are not read by UV and ignore it.
+
 - `mapping: number;`
 
   As an environment (`scene.environment`, `envMap`, `PMREMGenerator`): `EquirectangularReflectionMapping` for latitude-longitude images; any 2D texture is taken as one.
@@ -1889,11 +2160,19 @@ export class Texture { … }
 
   Engine extension (since API\_MINOR 40, `COMPRESSED_TEXTURES_MINOR`; absent before): an alpha test (0 to 1; 0, the default, for none) whose coverage the texture's mips keep as they are made. A box filter thins a cut-out's strands (foliage, hair, fences, nets) until they vanish with distance; with the material's `alphaTest` here each mip level passes as much of each tile of the image as the full-size image does (Castaño 2010, per tile of a 4×4 grid, ties parted by a fixed pattern so it holds still), and colour is filled in under the holes so filtering at an edge never reaches a stray colour. For images loaded from the package (`TextureLoader`): set while one loads, or after (it then loads again, showing its image meanwhile). RangeError outside 0 to 1. A KTX2 texture keeps the mips it was packaged with (`engine.textures.cutouts`).
 
+- `streaming?: "auto" | "never";`
+
+  Engine extension (since API\_MINOR 72, `TEXTURE_STREAMING_MINOR`; absent before): "never" holds a streamed texture at its finest whatever is seen (a UI atlas, text, a texture a post program reads); "auto", the default, streams it. A clone that shows this texture's image (a KTX2 file's does) leaves it as it is: set it here. See `renderer.textureStreaming`.
+
+- `streamingRepeat?: number;`
+
+  Engine extension (since API\_MINOR 72; absent before): how often the image repeats over a mesh's texture coordinates where a ShaderMaterial or a hook samples it at coordinates of its own (0 to 65536; below 1 a part of the image over them). 0, the default: unknown, and while such a material is in view the texture streams to its finest. It multiplies a hooked material's own maps' repeat too.
+
 ### CompressedTexture
 
 *class*
 
-A KTX2 file's BC blocks (three.js's `CompressedTexture` as its `KTX2Loader` makes it; since API\_MINOR 40). Held as its blocks where `renderer.capabilities.compressedFormats` names its format, else unpacked to RGBA8 as it loaded (BC4 as (r, 0, 0, 1), BC5 as (r, g, 0, 1), as the GPU samples them); the image budget counts what is held. Its pixels never change.
+A KTX2 file's blocks (three.js's `CompressedTexture` as its `KTX2Loader` makes it; since API\_MINOR 40). Held as its blocks where `renderer.capabilities.compressedFormats` names its format, else unpacked to RGBA8 as it loaded (BC4 as (r, 0, 0, 1), BC5 as (r, g, 0, 1), as the GPU samples them; BC6H to RGBA16F); the image budget counts what is held. Its pixels never change.
 
 ```ts
 export class CompressedTexture extends Texture { … }
@@ -1903,7 +2182,7 @@ export class CompressedTexture extends Texture { … }
 
 - `readonly format: number;`
 
-  `RGBA_S3TC_DXT1_Format` (BC1), `RGBA_S3TC_DXT5_Format` (BC3), `RED_RGTC1_Format` (BC4), `RED_GREEN_RGTC2_Format` (BC5) or `RGBA_BPTC_Format` (BC7). A BC5 texture as a material's `normalMap` has its z rebuilt from x and y since API\_MINOR 43.
+  `RGBA_S3TC_DXT1_Format` (BC1), `RGBA_S3TC_DXT5_Format` (BC3), `RED_RGTC1_Format` (BC4), `RED_GREEN_RGTC2_Format` (BC5) or `RGBA_BPTC_Format` (BC7), and since API\_MINOR 72 those of `RGBA_ASTC_4x4_Format` on. A BC5 texture as a material's `normalMap` has its z rebuilt from x and y since API\_MINOR 43, as an `RG11_EAC_Format` one has.
 
 - `readonly isCompressedTexture: true;`
 
@@ -1985,11 +2264,81 @@ export const RED_GREEN_RGTC2_Format: 36285;
 export const RGBA_BPTC_Format: 36492;
 ```
 
+### RGBA\_ASTC\_4x4\_Format
+
+*const*
+
+```ts
+export const RGBA_ASTC_4x4_Format: 37808;
+```
+
+three.js's formats of ASTC, ETC2, EAC and BC6H textures (since API\_MINOR 72, `UNIVERSAL_TEXTURES_MINOR`; undefined before).
+
+### RGBA\_ASTC\_6x6\_Format
+
+*const*
+
+```ts
+export const RGBA_ASTC_6x6_Format: 37812;
+```
+
+### RGB\_ETC2\_Format
+
+*const*
+
+```ts
+export const RGB_ETC2_Format: 37492;
+```
+
+### RGBA\_ETC2\_EAC\_Format
+
+*const*
+
+```ts
+export const RGBA_ETC2_EAC_Format: 37496;
+```
+
+### R11\_EAC\_Format
+
+*const*
+
+```ts
+export const R11_EAC_Format: 37488;
+```
+
+### RG11\_EAC\_Format
+
+*const*
+
+```ts
+export const RG11_EAC_Format: 37490;
+```
+
+### RGB\_BPTC\_UNSIGNED\_Format
+
+*const*
+
+```ts
+export const RGB_BPTC_UNSIGNED_Format: 36495;
+```
+
+### RGB\_BPTC\_SIGNED\_Format
+
+*const*
+
+```ts
+export const RGB_BPTC_SIGNED_Format: 36494;
+```
+
 ### KTX2Loader
 
 *class*
 
 three.js's `KTX2Loader` addon (since API\_MINOR 40; the constructor throws a TypeError before) for KTX2 files of BC1, BC3, BC4, BC5 and BC7 blocks, sRGB or linear, of one level or a full mip chain, without supercompression. three.js's transcodes Basis Universal (ETC1S and UASTC) payloads; this engine does not, and refuses such a file with an `EncodingError` that says so (package BC payloads instead: `engine.textures.compress=bc` makes them from PNG and WebP images at package time). Zstandard and ZLIB supercompression are refused the same way. The texture is held as its blocks where the device samples the format (Vulkan with `textureCompressionBC`, Direct3D 12, Metal on GPUs that sample BC, OpenGL ES with the S3TC, RGTC and BPTC extensions, WebGPU with `texture-compression-bc`), else unpacked to RGBA8 as it loads, so a game never fails for want of a format. Its image is the file's first level within 4,096 texels (files up to 16,384 a side load from their smaller levels), its mips the file's levels; a level 0 whose sides are not whole 4×4 blocks unpacks. A file whose data format descriptor says sRGB gives an `SRGBColorSpace` texture, as three.js's does. Errors are those of `TextureLoader`. Since API\_MINOR 43 a KTX2 texture array (`layerCount` past 1) loads as a `CompressedArrayTexture`, as three.js's does (3D KTX2 files are refused, as three.js r185 has no compressed 3D texture), and so does a `.layers` file (engine extension: the KTX2 array `engine.textures.compress=bc` made of its layer images, or where there is none, before packaging or for an `engine.textures.exact` one, its images themselves held unpacked: `format` `RGBAFormat`, `isNative` false).
+
+Since API\_MINOR 72 (`UNIVERSAL_TEXTURES_MINOR`) it also loads Basis Universal's UASTC and ETC1S, transcoded natively as three.js r185's ranks the formats the device samples: UASTC to ASTC 4×4 (the same texels), BC7, ETC2, then BC1 or BC3; ETC1S to ETC2, BC7, then BC1 or BC3; on a device with none, unpacked. A UASTC file of red and green (`engine.textures.normals`) becomes BC5 or EAC RG11, whose z a `normalMap` has rebuilt. It loads ASTC 4×4 and 6×6 (LDR), ETC2 RGB and RGBA, EAC R11 and RG11 and BC6H files as they are, and levels supercompressed with Zstandard or ZLIB. ASTC HDR, signed EAC, ETC2 with 1-bit alpha, cube and 3D files, BC6H texture arrays and Basis Universal video are refused, saying so. Transcoding is done in pieces, each weighed by what a block of the device's format costs, within the time each frame gives the package's decodes (a quarter of the time since the last frame, 4 ms at least), which every load shares, a glTF model's images included: loads take a share of frames rather than stopping the game. A file that would hold more than 64 MiB as it is read (its blocks as stored and as transcoded) is refused before any of it is read: `KTX2Loader` rejects, and a glTF model's load rejects with a RangeError, as for images that cannot fit.
+
+An engine extension of the same minor: a path ending in `.hdr` or `.exr` loads the BC6H file `engine.textures.hdr` made of it, or, where there is none, the file itself as `HDRLoader` or `EXRLoader` does (a DataTexture).
 
 ```ts
 export class KTX2Loader { … }
@@ -2417,6 +2766,69 @@ export type SubsurfaceMethod = "auto" | "screen" | "preintegrated";
 ```
 
 `MeshPhysicalMaterial.subsurfaceMethod`'s values (since API\_MINOR 48).
+
+## Host API 1.72's scene minors (undefined before 72)
+
+### CUSTOM\_DEPTH\_MINOR
+
+*const*
+
+```ts
+export const CUSTOM_DEPTH_MINOR: number;
+```
+
+`Object3D.customDepth` and `customStencil`, `renderer.customDepth` and `renderer.customStencil`.
+
+### LIGHT\_CONTROLS\_MINOR
+
+*const*
+
+```ts
+export const LIGHT_CONTROLS_MINOR: number;
+```
+
+Point and spot lights' `maxDrawDistance`, `fadeRange`, `inverseExposureBlend` and `power`, `Light.setTemperature`, `LightUnits` and `renderer.lightCutoff`; clustered lights ranked past 64.
+
+### LightUnits
+
+*const*
+
+```ts
+export const LightUnits: {
+    /** An isotropic light's candela from its lumens: lumens / 4π (a
+     * `PointLight`'s `power` the other way). */
+    candelaFromLumens(lumens: number): number;
+    lumensFromCandela(candela: number): number;
+    /** Candela, or a luminance in cd/m² (nits), from EV100: 2^(ev − 3). */
+    candelaFromEv100(ev100: number): number;
+    ev100FromCandela(candela: number): number;
+    /** Lux from EV100: 2.5 × 2^ev. */
+    luxFromEv100(ev100: number): number;
+    ev100FromLux(lux: number): number;
+  };
+```
+
+Since API\_MINOR 72 (`LIGHT_CONTROLS_MINOR`; undefined before): conversions between Unreal's physical light units and three.js's, whose point and spot intensities are candela and directional ones lux. EV100 follows the usual meter calibration: 1 cd/m² is EV100 3 (K = 12.5), and EV100 0 is 2.5 lux (C = 250).
+
+### SCENE\_CAPTURES\_MINOR
+
+*const*
+
+```ts
+export const SCENE_CAPTURES_MINOR: number;
+```
+
+`WebGLCubeRenderTarget`, `CubeCamera`, `Reflector` and `GroundedSkybox`.
+
+### PROBE\_GRID\_MINOR
+
+*const*
+
+```ts
+export const PROBE_GRID_MINOR: number;
+```
+
+`LightProbeGrid` and `LightProbeGenerator`.
 
 ## Host API 1.51's materials (engine extensions; absent before 51)
 
@@ -3729,7 +4141,7 @@ export interface RendererCapabilities { … }
 
 - `readonly compressedFormats?: readonly string[];`
 
-  Engine extension since API\_MINOR 40 (`COMPRESSED_TEXTURES_MINOR`; absent before): the block-compressed formats this device holds as their blocks, of `"BC1"`, `"BC3"`, `"BC4"`, `"BC5"` and `"BC7"`; textures of other formats are unpacked to RGBA8 as they load. Empty until the runtime knows the device (the first frame or two).
+  Engine extension since API\_MINOR 40 (`COMPRESSED_TEXTURES_MINOR`; absent before): the block-compressed formats this device holds as their blocks, of `"BC1"`, `"BC3"`, `"BC4"`, `"BC5"` and `"BC7"`, and since API\_MINOR 72 `"ASTC_4x4"`, `"ASTC_6x6"`, `"ETC2_RGB"`, `"ETC2_RGBA"`, `"EAC_R11"`, `"EAC_RG11"`, `"BC6H"` and `"BC6H_SIGNED"`; textures of other formats are unpacked to RGBA8 (BC6H to RGBA16F) as they load. Empty until the runtime knows the device (the first frame or two).
 
 - `readonly sceneColor?: boolean;`
 
@@ -3984,6 +4396,230 @@ export class WebGL3DRenderTarget extends RenderTarget { … }
 - `readonly depth: number;`
 - `setSize(width: number, height: number, depth?: number): void;`
 
+### WebGLCubeRenderTarget
+
+*class*
+
+Since API\_MINOR 72 (`SCENE_CAPTURES_MINOR`; absent before): three.js r185's `WebGLCubeRenderTarget`, six square faces of `size` texels (+X, −X, +Y, −Y, +Z, −Z: the `activeCubeFace` of `renderer.setRenderTarget(target, face)`), which `CubeCamera.update` draws. The engine keeps the faces as the layers of a `WebGLArrayRenderTarget` (its class here), so `size` is a whole number from 1 to 682 (RangeError), the format RGBA (TypeError otherwise), and the target counts six faces and their depth against the image budget and as one of the game's render targets. Its `texture` is a `CubeTexture` (`isRenderTargetTexture`):
+
+- in a `ShaderMaterial`'s WGSL a `texture_2d_array<f32>` of the six faces, on the GPU as soon as they are drawn;
+- as a lit material's `envMap`, `scene.environment` or `scene.background`, an environment: once something asks for it, and after each `CubeCamera.update` from then on, the faces are read back and prefiltered as `PMREMGenerator.fromCubemap` prefilters a cube, on the environment worker; the light follows a few frames after the faces were drawn (the last finished environment lights meanwhile, nothing before the first). A capture holds up to two of the game's 8 environments while one is being made. Use `HalfFloatType` for light above white; an `UnsignedByteType` target holds the window's tone mapped output, read as sRGB, and so does a half-float or float one where the device does not render half floats (it holds RGBA8 there: light above white is clipped). A background shows the prefiltered image (128-texel faces).
+
+```ts
+export class WebGLCubeRenderTarget extends WebGLArrayRenderTarget { … }
+```
+
+- `constructor(size?: number, options?: RenderTargetOptions);`
+- `readonly isWebGLCubeRenderTarget: true;`
+- `readonly texture: CubeTexture;`
+
+- `fromEquirectangularTexture(renderer: Renderer, texture: Texture): this;`
+
+  Draws a latitude-longitude texture onto the six faces (three.js): the target takes the texture's `type` (`FloatType`, `HalfFloatType`, else `UnsignedByteType`), `colorSpace`, `generateMipmaps`, `minFilter` and `magFilter`, made again (cleared) where the type or mipmaps differ; the texture is drawn without its mipmaps (its level 0 read; its `minFilter` is not changed).
+
+- `setSize(width: number, height: number): void;`
+
+  Resizes the faces (square: RangeError otherwise), cleared; a read of the faces under way is let go, and the next `CubeCamera.update` reads the new ones.
+
+- `clear(renderer: Renderer, color?: boolean, depth?: boolean, stencil?: boolean): void;`
+
+  Clears the six faces to the renderer's clear color.
+
+### CubeCamera
+
+*class*
+
+Since API\_MINOR 72 (`SCENE_CAPTURES_MINOR`; absent before): three.js r185's `CubeCamera`, six `PerspectiveCamera` children (fields of view −90°, aspect 1, `near` and `far`, pointed as three.js points them for its WebGL coordinate system) at its place. `update(renderer, scene)` draws `scene` through them into `renderTarget`'s faces: six render-target passes of this frame, as `renderer.render` into a target draws them (the cameras' layers the CubeCamera's; no shadows or post effects), each through a 90° camera turned half a turn about its axis, which draws the image a −90° camera does; their objects count six times against the 65,536 a frame's render-target passes draw together (a RangeError past them). The target's environment follows (see `WebGLCubeRenderTarget`). Call it once for a still environment, or every few frames for a moving one: each update the environment is wanted for reads the faces back (6 × `size`² texels) and prefilters them off the game's thread.
+
+```ts
+export class CubeCamera extends Object3D { … }
+```
+
+- `constructor(near: number, far: number, renderTarget: WebGLCubeRenderTarget);`
+- `readonly isCubeCamera: true;`
+- `renderTarget: WebGLCubeRenderTarget;`
+- `coordinateSystem: number | null;`
+
+- `activeMipmapLevel: number;`
+
+  Kept for ports: faces are drawn at their full size.
+
+- `updateCoordinateSystem(): void;`
+- `update(renderer: Renderer, scene: Object3D): void;`
+
+### ReflectorOptions
+
+*interface*
+
+`Reflector`'s options (since API\_MINOR 72).
+
+```ts
+export interface ReflectorOptions { … }
+```
+
+- `color?: number | string | Color;`
+
+  The tint the mirror image is overlaid on (default 0x7f7f7f).
+
+- `textureWidth?: number;`
+
+  The mirror image's size (default 512 × 512).
+
+- `textureHeight?: number;`
+
+- `clipBias?: number;`
+
+  Moves the mirror's near plane off the surface (default 0).
+
+- `multisample?: number;`
+
+  Ignored: render targets are not multisampled.
+
+- `shader?: { name?: string; uniforms?: Record<string, ShaderUniform>; vertexShader?: string; fragmentShader?: string };`
+
+  A program in the built-in one's place: WGSL parts as a `ShaderMaterial` takes them, its uniforms cloned for each mirror (as three's `UniformsUtils.clone`); `tDiffuse` (the mirror image), `color` and `textureMatrix` (the mesh's local position to the image's 0..1 projective coordinates, v up, as three's) are set. Without a `vertexShader` the built-in one's: `f.v0` is the local position (w 1).
+
+- `roughness?: number;`
+
+  Engine extension: blur, 0 (default, sharp) to 1 (RangeError past).
+
+- `fadeStart?: number;`
+
+  Engine extension: fade, in world units (0 and 0 by default: none).
+
+- `fadeEnd?: number;`
+
+### Reflector
+
+*class*
+
+Since API\_MINOR 72 (`SCENE_CAPTURES_MINOR`; absent before): three.js r185's `Reflector` (`three/addons/objects/Reflector.js`), a mesh showing the scene mirrored in its plane (its local +Z the normal), as three's `ReflectorShader` draws it: the mirror image projected through `textureMatrix` and overlaid on `color`, tone mapped. Each frame it is in the window camera's view (its geometry's bounding sphere), in the scene and shown, and faces the camera (or `forceUpdate` is set), it draws the scene into its half-float target just before the frame's sync: one render-target pass through `getReflectionCamera(camera)`, the window camera mirrored, its near plane the mirror's (three's oblique projection for perspective and orthographic cameras, `clipBias` off it), the mirror hidden from it; render-target passes have no shadows or post effects. Other Reflectors in its view are drawn with their image of the frame before, as in three.js. Where the game has used up the frame's render-target passes, their objects or its GPU operations, the pass is left out that frame with one warning (the image keeps the last one). A target the game disposed is made again (a new one, which `getRenderTarget` then gives) when the mirror is next drawn, as three.js makes it again. Where the device does not render half floats the target holds the window's encoded, tone mapped output, which the built-in program decodes; its material's `toneMapped` is then false (set once the device is known, so the game may change it, as it may elsewhere). A mirror the game removes from the scene, or from a tree out of it, and drops is collected (with its target) as other objects are. The target is marked `asyncPipelines`.
+
+Engine extensions: `roughness` (0 to 1) reads the mirror image's mip chain at `roughness × log2(its larger side)` (a target with mipmaps is made once it is above 0); `fadeStart` and `fadeEnd` (world units, with `fadeEnd` above 0) fade out reflected points by their distance from the plane, read from the target's depth, `smoothstep(fadeStart, fadeEnd, distance)`: the mirror's alpha follows, so it is transparent then and lays over a surface showing its own light. The sky behind reflected geometry counts as infinitely far. Not in three.js.
+
+```ts
+export class Reflector extends Mesh { … }
+```
+
+- `constructor(geometry?: BufferGeometry, options?: ReflectorOptions);`
+- `readonly isReflector: true;`
+- `forceUpdate: boolean;`
+
+- `getReflectionCamera(camera: Camera): Camera;`
+
+  The mirrored camera for `camera` (three.js r185's): a clone of it made on first use (without its children), placed each frame.
+
+- `roughness: number;`
+- `fadeStart: number;`
+- `fadeEnd: number;`
+- `getRenderTarget(): WebGLRenderTarget;`
+
+- `dispose(): void;`
+
+  Releases its target and material.
+
+### GroundedSkybox
+
+*class*
+
+Since API\_MINOR 72 (`SCENE_CAPTURES_MINOR`; absent before): three.js r185's `GroundedSkybox` (`three/addons/objects/GroundedSkybox.js`): a sphere of `radius` seen from inside (2 × `resolution` by `resolution` segments), its lower half flattened into a ground `height` below its centre, smoothly joined, showing a latitude-longitude `map` through a `MeshBasicMaterial` that writes no depth. Place it at the camera's eye height (`skybox.position.y = height - 0.01`). An Error unless `height`, `radius` and `resolution` are positive.
+
+```ts
+export class GroundedSkybox extends Mesh { … }
+```
+
+- `constructor(map: Texture | null, height: number, radius: number, resolution?: number);`
+
+### LightProbeGridBakeOptions
+
+*interface*
+
+`LightProbeGrid.bake`'s and `bakeAsync`'s options.
+
+```ts
+export interface LightProbeGridBakeOptions { … }
+```
+
+- `cubemapSize?: number;`
+
+  Each probe's cube faces' side in texels (1 to 64; 8).
+
+- `near?: number;`
+
+  The cube cameras' near and far planes (0.1 and 100).
+
+- `far?: number;`
+
+- `bounces?: number;`
+
+  Passes after the first, each lit by the one before (0 to 8; 0).
+
+- `probesPerFrame?: number;`
+
+  `bakeAsync`'s probes a frame (1 to 36; 8).
+
+### LightProbeGrid
+
+*class*
+
+Since API\_MINOR 72 (`PROBE_GRID_MINOR`; absent before): three.js r185's `LightProbeGrid` (`three/addons/lighting/LightProbeGrid.js`): baked diffuse global illumination for a box of `width × height × depth` about its `position`, `resolution` probes along each axis (whole numbers, 1 to 64; by default `max(2, round(side) + 1)`). Lead with `bakeAsync`: a bake captures each probe's cube (six render-target passes, `CubeCamera`'s, without shadows) and projects it into L2 spherical harmonics (three.js's weights), seven passes a probe, then packs every probe into `texture` (one pass), `bounces + 1` times: the first capture is lit without the grid, each next one by the bake before it. The built-in lit materials (standard, physical, Lambert, Phong, toon) inside the box, and about it (held at its faces), take the irradiance filtered from the eight probes about them, moved half a probe spacing along their normal (three.js r185's `getLightProbeGridIrradiance`), as ambient light: through the diffuse colour, before ambient occlusion. A pass takes one grid: the first baked one shown in its camera's layers its walk meets (three.js picks one an object by its place; the same with a lone grid). Custom materials, hooks, particles and volumes do not sample it yet. `texture` is a half-float 2D atlas of `resolution.x × resolution.z` by `7 × resolution.y` texels (sub-volume `t` the rows from `t × resolution.y` down from the top, slice `z` the columns from `z × resolution.x`, three of the nine coefficients' channels and the next one's in each, as three.js packs its 3D atlas), not three's padded 3D texture. Frames without a baked grid cost nothing more; with one, the lit stages read 14 atlas texels a pixel.
+
+```ts
+export class LightProbeGrid extends Object3D { … }
+```
+
+- `constructor(width?: number, height?: number, depth?: number, widthProbes?: number, heightProbes?: number, depthProbes?: number);`
+- `readonly isLightProbeGrid: true;`
+- `width: number;`
+- `height: number;`
+- `depth: number;`
+- `readonly resolution: Vector3;`
+
+- `readonly boundingBox: Box3;`
+
+  The box the materials read the grid in: `updateBoundingBox` (and `bake`) sets it from `position` and the sides.
+
+- `texture: Texture | null;`
+
+  The atlas, once a bake made it (null before and after `dispose`). The grid lights nothing until its first bake has finished.
+
+- `intensity: number;`
+
+  Engine extensions: the irradiance is scaled by `intensity` times `tint` (linear; 0 to 65,504 together), applied as they change, without a bake. Setting `intensity` outside 0 to 65,504 throws a RangeError at once; a `tint` channel or `intensity × tint` product outside 0 to 65,504 throws a RangeError at the next scene sync.
+
+- `readonly tint: Color;`
+
+- `getProbePosition(ix: number, iy: number, iz: number, target: Vector3): Vector3;`
+
+  Probe `(ix, iy, iz)`'s place, into `target` (three.js's).
+
+- `updateBoundingBox(): void;`
+
+- `bake(renderer: Renderer, scene: Object3D, options?: LightProbeGridBakeOptions): void;`
+
+  Bakes now, in this frame's passes (see the class). A RangeError where it would draw more than the 256 render-target passes (`(bounces + 1) × (7 × probes + 1)`) or the 65,536 objects a frame's render-target passes draw together (use `bakeAsync`), for a resolution or option out of its bounds, and a TypeError for a `scene` that is no Object3D. Shows the grid after (three.js's).
+
+- `bakeAsync(renderer: Renderer, scene: Object3D, options?: LightProbeGridBakeOptions): Promise<void>;`
+
+  Engine extension: bakes as `bake` does over the frames to come, up to `probesPerFrame` probes a frame (fewer where a frame's 65,536-object render-target limit fills; their passes drawn just before the frame's own), packing at the end of each bounce; the grid keeps its last bake meanwhile. Resolves once the atlas holds the new bake, or (with a warning, leaving `texture` unchanged) on a device that renders no half-float targets; rejects with an Error where another bake or `dispose` of the grid replaces it, or with a RangeError where one probe alone copies more than 65,536 objects. Options out of bounds throw as `bake`'s do.
+
+- `dispose(): void;`
+
+  Frees the atlas; the grid lights nothing until baked again.
+
+### LightProbeGenerator
+
+*class*
+
+Since API\_MINOR 72 (`PROBE_GRID_MINOR`; absent before): three.js r185's `LightProbeGenerator` (`three/addons/lights/LightProbeGenerator.js`): a `LightProbe` projected from a cube's six faces (Sloan's weights, linear light). `fromCubeTexture` reads faces that are `DataTexture`s of RGBA bytes (a TypeError for others: the engine has no canvas to draw images into); `fromCubeRenderTarget` reads a `WebGLCubeRenderTarget`'s faces back (`readRenderTargetPixelsAsync`, six reads over about twelve frames).
+
+```ts
+export class LightProbeGenerator { … }
+```
+
+- `static fromCubeTexture(cubeTexture: CubeTexture): LightProbe;`
+- `static fromCubeRenderTarget(renderer: Renderer, cubeRenderTarget: WebGLCubeRenderTarget): Promise<LightProbe>;`
+
 ### TextureLoader
 
 *class*
@@ -4027,11 +4663,27 @@ export interface GLTF { … }
 
   What the file has that was not applied, each once (extensions, texture transforms, maps on a second UV set, extra attributes, animations and skins, morph targets, images that did not decode), as the console warning names them.
 
+- `splines: { name: string; curve: SplineCurve3; object: Object3D }[];`
+
+  The splines in the file's nodes (`extras.starhermitSplines`, which `tools/blender-splines.py` writes from Blender's curves; since API\_MINOR 72, `SPLINES_MINOR`; undefined before), each with the object whose space its points are in. The name is the spline's or the node's.
+
+- `cameras?: Camera[];`
+
+  The file's cameras as three.js r185's GLTFLoader makes them (since API\_MINOR 72, `GLTF_THREE_MINOR`; undefined before): a PerspectiveCamera (`yfov` in degrees, `aspectRatio` or 1, `znear` or 1, `zfar` or 2e6) or an OrthographicCamera (`-xmag, xmag, ymag, -ymag`) for each, the same objects as the nodes that hold them (a camera on more than one node: each node a clone, named `<name>_instance_N`).
+
+- `asset?: { version: string; generator?: string; copyright?: string; minVersion?: string; extras?: unknown; [key: string]: unknown };`
+
+  The file's `asset` object as written (since API\_MINOR 72).
+
+- `userData?: Record<string, unknown>;`
+
+  The document's own `extensions` this loader does not know (`gltfExtensions`), then its `extras` (since API\_MINOR 72).
+
 ### GLTFLoader
 
 *class*
 
-three.js's GLTFLoader for package `.glb` and `.gltf` files, read off the game's thread (since API\_MINOR 5). Each node becomes an `Object3D` with the node's name and transform: a `Mesh` for a mesh of one primitive, otherwise a `Group` holding a `Mesh` per primitive (the mesh's name on each). Materials are `MeshStandardMaterial` or `MeshBasicMaterial` for `KHR_materials_unlit` (base color only), with glTF 2.0's core material as three.js's GLTFLoader maps it: base color factor and `map`; metalness and roughness factors and the metallic-roughness texture as both `roughnessMap` and `metalnessMap`; `normalMap` with `normalScale` (scale, scale) (three.js negates y for glTF's unflipped UVs; the engine's are flipped, so it does not); `aoMap` with `aoMapIntensity` from the occlusion strength; `emissive`, `emissiveMap` and `emissiveIntensity` from `emissiveFactor` and `KHR_materials_emissive_strength`; alpha mode and cutoff; double-sided. Maps use UV set 0 only (the engine has no second UV set): one on `texCoord` 1 is left out. A primitive with `COLOR_0` gets its own copy with `vertexColors` (a four-component `color` attribute). Geometries carry `position`, `normal`, `uv` (in three.js's bottom-left convention) and 32-bit indices; a mesh used by several nodes shares its geometries. Draco-compressed primitives (`KHR_draco_mesh_compression`, as Blender and gltf-transform export them) and quantized attributes (`KHR_mesh_quantization`: 8- and 16-bit positions, normals and texture coordinates) are decoded in-house on the same thread; decoded Draco data counts toward the 128 MiB of binary data a document may hold. External buffers and images are package files beside the document (`uri` relative to it). Textures are made as three.js's GLTFLoader makes them: the glTF sampler's `magFilter`, `minFilter`, `wrapS` and `wrapT` (WebGL's codes as three.js's filter and wrapping constants; without a sampler, or for a filter it leaves unset, repeat wrapping, `LinearFilter` and `LinearMipmapLinearFilter`, with mipmaps for a mipmap minification filter), `SRGBColorSpace` for base color, and the texture's or image's name. glTF's top-left UVs are converted instead of setting three.js's `flipY = false` (the engine's textures have no `flipY`; the result looks the same). External and embedded PNG and WebP images (at most 16 MiB encoded) decode off the game's thread as textures, not canvases, so the canvas bounds do not apply: an image past 4,096 pixels on a side, or past what the game's image budget has left (`engine.limits.image_mib`; a 4096 × 4096 image with mipmaps takes 85 MiB of the default 56), is halved until it fits, as three.js and browsers resize a texture past the GPU's largest, with a console warning naming the image and the limit; one past the decoders' bounds (16,384 pixels on a side, 16,777,216 in all) or with no image budget left rejects the load with a RangeError naming the image and the limit. JPEG images (baseline and progressive) decode the same way since API\_MINOR 43 (`JPEG_IMAGES_MINOR`), their Exif orientation applied as `createImageBitmap` applies it, pixels as libjpeg-turbo decodes them; below 43 they are not decoded (the engine decodes PNG and WebP only); one, or an image that fails to decode or is missing, leaves its maps out. `EXT_texture_webp`, required or optional, is read as three.js reads it: the texture's WebP image first, its core `source` when that fails (named in the warning). `KHR_lights_punctual` (since API\_MINOR 22) makes lights as three.js r185's GLTFLoader does: a `DirectionalLight`, `PointLight` or `SpotLight` of the light's linear color at each node placing it (the node itself, named by the node when it has a name and else by the light or `light_N`; a node with a mesh too is a `Group` of the mesh and the light), `range` as `distance` (0 without), `decay` 2, a spot's `angle` its outer cone and `penumbra` 1 − inner / outer, and a directional or spot light aiming down the node's −Z at a `target` it holds at (0, 0, −1). Its `intensity` is the file's from API\_MINOR 23 (three.js r155+'s light units), and the file's over π at API\_MINOR 22, whose legacy units are π times those (spec rendering-and-quality.html#light-units): either way the model lights as three.js r185 lights it. A game declaring an older minor loads the model without its lights (named in the warning), whether the file uses or requires the extension (a required one failed to load before 1.20). Not applied: JPEG (before API\_MINOR 43) and other image formats (`KHR_texture_basisu`), `KHR_texture_transform` (before 1.44), UV sets past 0, other material extensions (clearcoat, transmission, sheen, … before 1.44), cameras, animations, skins and morph targets (since host API 1.40 morph targets load as three.js r185's GLTFLoader loads them: each primitive's POSITION and NORMAL targets, sparse or not, as relative `morphAttributes`, the mesh's `weights` and `extras.targetNames` as its influences and dictionary, a node's `weights` over them, and `weights` channels as `NAME.morphTargetInfluences` tracks). The rest of the model loads, and one console warning per model names all that was not applied (also in `ignored`), never silently. A file and its buffers are at most 64 MiB, and the document within the reader's limits (1,048,576 vertices and 3,145,728 indices per primitive, 4,096 primitives, 16,384 nodes, 256 images, 128 MiB of decoded buffers). From host API 1.44 (`PHYSICAL_MATERIAL_MINOR`) GLTFLoader is three.js r185's for physical materials: a material with KHR\_materials\_clearcoat, \_dispersion, \_iridescence, \_sheen, \_transmission, \_volume, \_ior, \_specular or \_anisotropy (and not unlit) is a `MeshPhysicalMaterial` with r185's settings for each (clearcoatFactor, clearcoatRoughnessFactor and their maps, clearcoatNormalMap with `clearcoatNormalScale` (scale, scale); dispersion (default 0); iridescence, iridescenceIOR, the thickness range (default \[100, 400\]) and maps; sheen 1 with sheenColor (default black), sheenRoughness (default 0) and maps; transmission and its map; thickness (default 0), thicknessMap, attenuationDistance (default Infinity) and attenuationColor; ior (default 1.5, 0 read as 1000); specularIntensity (default 1), specularColor and the specularIntensityMap and specularColorMap; anisotropy, anisotropyRotation and anisotropyMap), sheenColorMap and specularColorMap in `SRGBColorSpace` and the rest linear, as r185 sets them; such extensions may be required. A map's `KHR_texture_transform` gives it a texture of its own (r185's clone; each texture, transform and colour space loaded once more) with the transform's offset, rotation and scale as `offset`, `rotation` and `repeat`, and moves its `texCoord`. UVs are glTF's as written, every texture's `flipY` false; a primitive's `TANGENT` is its geometry's `tangent` (the physical program's vertex tangent, skinned as r185 skins it); and each primitive's material is r185's assignFinalMaterial's: without `TANGENT` a clone whose `normalScale.y` (and a physical one's `clearcoatNormalScale.y`) is negated, with `COLOR_0` one with `vertexColors`, one clone for each material and need; a material with a normal map on a primitive with `TANGENT` draws through the engine's physical program, which reads the vertex tangent (the built-in material derives its frame from the UVs). Below 1.44 these extensions, transforms and tangents are noted as not applied, and refused when required, as before. Remote files (the document and its external buffers) are fetched first (since API\_MINOR 7, see `files`). Rejects with a TypeError for a bad path, `NotFoundError` for a missing file, `SyntaxError` for a document it cannot read (or a required extension it lacks), and a RangeError with 128 loads already waiting.
+three.js's GLTFLoader for package `.glb` and `.gltf` files, read off the game's thread (since API\_MINOR 5). Each node becomes an `Object3D` with the node's name and transform: a `Mesh` for a mesh of one primitive, otherwise a `Group` holding a `Mesh` per primitive (the mesh's name on each). Materials are `MeshStandardMaterial` or `MeshBasicMaterial` for `KHR_materials_unlit` (base color only), with glTF 2.0's core material as three.js's GLTFLoader maps it: base color factor and `map`; metalness and roughness factors and the metallic-roughness texture as both `roughnessMap` and `metalnessMap`; `normalMap` with `normalScale` (scale, scale) (three.js negates y for glTF's unflipped UVs; the engine's are flipped, so it does not); `aoMap` with `aoMapIntensity` from the occlusion strength; `emissive`, `emissiveMap` and `emissiveIntensity` from `emissiveFactor` and `KHR_materials_emissive_strength`; alpha mode and cutoff; double-sided. Maps use UV set 0 only (the engine has no second UV set): one on `texCoord` 1 is left out; since API\_MINOR 72 (`UV_CHANNELS_MINOR`) `TEXCOORD_1` to `TEXCOORD_3` are the geometry's `uv1` to `uv3` and each map is on its `texCoord` (or its `KHR_texture_transform`'s) as three.js r185's: the texture's `channel`, the texture itself where the file reads it on that set alone, else a clone on it; a map on a set past 3 is left out. A primitive with `COLOR_0` gets its own copy with `vertexColors` (a four-component `color` attribute). Geometries carry `position`, `normal`, `uv` (in three.js's bottom-left convention) and 32-bit indices; a mesh used by several nodes shares its geometries. Draco-compressed primitives (`KHR_draco_mesh_compression`, as Blender and gltf-transform export them) and quantized attributes (`KHR_mesh_quantization`: 8- and 16-bit positions, normals and texture coordinates) are decoded in-house on the same thread; decoded Draco data counts toward the 128 MiB of binary data a document may hold. External buffers and images are package files beside the document (`uri` relative to it). Textures are made as three.js's GLTFLoader makes them: the glTF sampler's `magFilter`, `minFilter`, `wrapS` and `wrapT` (WebGL's codes as three.js's filter and wrapping constants; without a sampler, or for a filter it leaves unset, repeat wrapping, `LinearFilter` and `LinearMipmapLinearFilter`, with mipmaps for a mipmap minification filter), `SRGBColorSpace` for base color, and the texture's or image's name. glTF's top-left UVs are converted instead of setting three.js's `flipY = false` (the engine's textures have no `flipY`; the result looks the same). External and embedded PNG and WebP images (at most 16 MiB encoded) decode off the game's thread as textures, not canvases, so the canvas bounds do not apply: an image past 4,096 pixels on a side, or past what the game's image budget has left (`engine.limits.image_mib`; a 4096 × 4096 image with mipmaps takes 85 MiB of the default 56), is halved until it fits, as three.js and browsers resize a texture past the GPU's largest, with a console warning naming the image and the limit; one past the decoders' bounds (16,384 pixels on a side, 16,777,216 in all) or with no image budget left rejects the load with a RangeError naming the image and the limit. JPEG images (baseline and progressive) decode the same way since API\_MINOR 43 (`JPEG_IMAGES_MINOR`), their Exif orientation applied as `createImageBitmap` applies it, pixels as libjpeg-turbo decodes them; below 43 they are not decoded (the engine decodes PNG and WebP only); one, or an image that fails to decode or is missing, leaves its maps out. `EXT_texture_webp`, required or optional, is read as three.js reads it: the texture's WebP image first, its core `source` when that fails (named in the warning). `KHR_lights_punctual` (since API\_MINOR 22) makes lights as three.js r185's GLTFLoader does: a `DirectionalLight`, `PointLight` or `SpotLight` of the light's linear color at each node placing it (the node itself, named by the node when it has a name and else by the light or `light_N`; a node with a mesh too is a `Group` of the mesh and the light), `range` as `distance` (0 without), `decay` 2, a spot's `angle` its outer cone and `penumbra` 1 − inner / outer, and a directional or spot light aiming down the node's −Z at a `target` it holds at (0, 0, −1). Its `intensity` is the file's from API\_MINOR 23 (three.js r155+'s light units), and the file's over π at API\_MINOR 22, whose legacy units are π times those (spec rendering-and-quality.html#light-units): either way the model lights as three.js r185 lights it. A game declaring an older minor loads the model without its lights (named in the warning), whether the file uses or requires the extension (a required one failed to load before 1.20). Not applied: JPEG (before API\_MINOR 43) and other image formats (`KHR_texture_basisu`), `KHR_texture_transform` (before 1.44), UV sets past 0, other material extensions (clearcoat, transmission, sheen, … before 1.44), cameras, animations, skins and morph targets (since host API 1.40 morph targets load as three.js r185's GLTFLoader loads them: each primitive's POSITION and NORMAL targets, sparse or not, as relative `morphAttributes`, the mesh's `weights` and `extras.targetNames` as its influences and dictionary, a node's `weights` over them, and `weights` channels as `NAME.morphTargetInfluences` tracks). The rest of the model loads, and one console warning per model names all that was not applied (also in `ignored`), never silently. A file and its buffers are at most 64 MiB, and the document within the reader's limits (1,048,576 vertices and 3,145,728 indices per primitive, 4,096 primitives, 16,384 nodes, 256 images, 128 MiB of decoded buffers). From host API 1.72 (`GLTF_THREE_MINOR`) GLTFLoader builds what three.js r185's builds of the rest of a file: each object's `extras` (an object) assigned to its userData (scenes, nodes, meshes on their objects, primitives on their geometries, materials, textures from their images with the image's `mimeType`, lights, cameras, animations; a `__proto__` key is left out, not set as the prototype) and extensions it does not know in `userData.gltfExtensions`; three.js's names (`createUniqueName` in its order, `<name>_instance_N` for a mesh, camera or light on more than one node; a texture without one named by its image's file); a node's translation, rotation and scale as written; a node that is a camera a PerspectiveCamera or OrthographicCamera, one that holds nothing an `Object3D`, a joint a `Bone`; POINTS, LINES, LINE\_STRIP and LINE\_LOOP primitives as `Points`, `LineSegments`, `Line` and `LineLoop` with a `PointsMaterial` (`sizeAttenuation` false) or `LineBasicMaterial` made from the material, their vertices as written (a POINTS primitive drawing more than 65,536 points, its indices or else its vertices, fails the load with a points budget error: a scene draws at most 65,536 points in all); `EXT_mesh_gpu_instancing` nodes as `InstancedMesh`es of their TRANSLATION, ROTATION and SCALE; and `EXT_meshopt_compression` and `KHR_meshopt_compression` views decoded in-house, bit for bit as meshoptimizer's decoder (its filters included). The result has `cameras`, `asset` and `userData`; `parse` and `parseAsync` read a document the game holds. A game declaring an older minor loads the same tree as before and refuses points and lines, as before. From host API 1.44 (`PHYSICAL_MATERIAL_MINOR`) GLTFLoader is three.js r185's for physical materials: a material with KHR\_materials\_clearcoat, \_dispersion, \_iridescence, \_sheen, \_transmission, \_volume, \_ior, \_specular or \_anisotropy (and not unlit) is a `MeshPhysicalMaterial` with r185's settings for each (clearcoatFactor, clearcoatRoughnessFactor and their maps, clearcoatNormalMap with `clearcoatNormalScale` (scale, scale); dispersion (default 0); iridescence, iridescenceIOR, the thickness range (default \[100, 400\]) and maps; sheen 1 with sheenColor (default black), sheenRoughness (default 0) and maps; transmission and its map; thickness (default 0), thicknessMap, attenuationDistance (default Infinity) and attenuationColor; ior (default 1.5, 0 read as 1000); specularIntensity (default 1), specularColor and the specularIntensityMap and specularColorMap; anisotropy, anisotropyRotation and anisotropyMap), sheenColorMap and specularColorMap in `SRGBColorSpace` and the rest linear, as r185 sets them; such extensions may be required. A map's `KHR_texture_transform` gives it a texture of its own (r185's clone; each texture, transform and colour space loaded once more) with the transform's offset, rotation and scale as `offset`, `rotation` and `repeat`, and moves its `texCoord`. UVs are glTF's as written, every texture's `flipY` false; a primitive's `TANGENT` is its geometry's `tangent` (the physical program's vertex tangent, skinned as r185 skins it); and each primitive's material is r185's assignFinalMaterial's: without `TANGENT` a clone whose `normalScale.y` (and a physical one's `clearcoatNormalScale.y`) is negated, with `COLOR_0` one with `vertexColors`, one clone for each material and need; a material with a normal map on a primitive with `TANGENT` draws through the engine's physical program, which reads the vertex tangent (the built-in material derives its frame from the UVs). Below 1.44 these extensions, transforms and tangents are noted as not applied, and refused when required, as before. Remote files (the document and its external buffers) are fetched first (since API\_MINOR 7, see `files`). Rejects with a TypeError for a bad path, `NotFoundError` for a missing file, `SyntaxError` for a document it cannot read (or a required extension it lacks), and a RangeError with 128 loads already waiting.
 
 ```ts
 export class GLTFLoader { … }
@@ -4045,10 +4697,41 @@ export class GLTFLoader { … }
 
 - `setKTX2Loader(loader: KTX2Loader | null): this;`
 
-  three.js r185's: the KTX2Loader for `KHR_texture_basisu` images (since host API 1.43; undefined before). The engine reads KTX2 images itself, so the loader given changes nothing and none is needed: from host API 1.43 GLTFLoader loads KTX2 images of BC1, BC3, BC4, BC5 and BC7 blocks without supercompression (a texture's `KHR_texture_basisu` image first, then its WebP and core images where one fails, as Basis Universal ETC1S and UASTC images do), held as blocks where the device samples the format and unpacked to RGBA8 where not, counting what they hold (mips included) against the image budget; it loads the copy `starhermit package` made of a `.glb` or `.gltf` with `engine.textures.compress=bc` (`<file>.glb.ktx2.glb` or `<file>.gltf.ktx2.gltf`, e.g. `car.glb.ktx2.glb`, its embedded images compressed) in its place, and the KTX2 file packaged beside an external PNG or WebP image (`<image>.ktx2`) in the image's.
+  three.js r185's: the KTX2Loader for `KHR_texture_basisu` images (since host API 1.43; undefined before). The engine reads KTX2 images itself, so the loader given changes nothing and none is needed: from host API 1.43 GLTFLoader loads KTX2 images of BC1, BC3, BC4, BC5 and BC7 blocks without supercompression (a texture's `KHR_texture_basisu` image first, then its WebP and core images where one fails, as Basis Universal ETC1S and UASTC images do), held as blocks where the device samples the format and unpacked to RGBA8 where not, counting what they hold (mips included) against the image budget; it loads the copy `starhermit package` made of a `.glb` or `.gltf` with `engine.textures.compress=bc` (`<file>.glb.ktx2.glb` or `<file>.gltf.ktx2.gltf`, e.g. `car.glb.ktx2.glb`, its embedded images compressed) in its place, and the KTX2 file packaged beside an external PNG or WebP image (`<image>.ktx2`) in the image's. From host API 1.72 the KTX2 images may be any `KTX2Loader` loads but arrays, Basis Universal's among them.
+
+- `setResidency(residency: "script" | "gpu"): this;`
+
+  Where the loaded geometries' values stay (since API\_MINOR 72, `MODEL_LEASES_MINOR`; undefined before). `"script"` (the default): in typed arrays, as three.js has them. `"gpu"`: with the engine alone. They go from the file to the GPU without ever being script arrays, so they take none of the script heap, and each geometry is a `HeldGeometry`. Primitives with skins or morph targets load into arrays either way. The mesh budget then counts a geometry as it loads, not as it is first drawn (a RangeError rejects the load when it has no room).
+
+- `lods?: boolean | { errorPx?: number; screenHeight?: number; camera?: PerspectiveCamera; hysteresis?: number };`
+
+  Levels of detail a file stores (ENGINE EXTENSION since API\_MINOR 72, `MESH_BUILD_MINOR`; undefined before), default true. A mesh built with `lods` by `engine.meshes.build` (or `cargo starhermit`'s `mesh` and `lods` processing: its `extras.starhermitLods`) loads as a three.js `LOD` where the mesh would be, with its name, transform and userData: level 0 the mesh (or Group of primitives), the rest its levels, named after it (`hero_lod0`, `hero_lod1`, ...), bound to the same skeleton and sharing one `morphTargetInfluences` array, so one animation track or one assignment moves them all (`clone()` and `SkeletonUtils.clone` keep that). Each shows from the distance where its measured error (the geometry's `userData.lodError`) spans `errorPx` pixels (default 1) on a `screenHeight`-pixel (1080) viewport through the camera's fov (50), at the scale the model loads at: scale `lod.levels[i].distance` with a model scaled later. A mesh placed by `EXT_mesh_gpu_instancing` takes them by `setLevels`. An impostor stored last (`userData.impostor` on its geometry) is cards with a material of their own. A node with `MSFT_lod` is a LOD of it and the nodes it names, switching where its bounds fall below `MSFT_screencoverage` of the viewport's height (without: 0.2, halved each level; one coverage more than levels hides it below the last). `false` gives the tree three.js r185 builds, the levels not loaded.
 
 - `loadAsync(path: string): Promise<GLTF>;`
+
+  From API\_MINOR 72 a `.glb` with the copy `engine.meshes.build` made beside it (`<file>.mesh.glb`; the source need not be in the package) loads that copy, its KTX2 copy first; one that does not load gives way to the next, and to the file. A collision shape stored with a mesh is its geometries' `userData.collision`: `{ hull }`, a Float32Array of points for a convex hull, or `{ geometry }`, a simplified BufferGeometry.
+
 - `load(path: string, onLoad?: (gltf: GLTF) => void, onProgress?: unknown, onError?: (error: Error) => void): void;`
+
+- `parse?(data: ArrayBuffer | ArrayBufferView | string | object, path: string, onLoad: (gltf: GLTF) => void, onError?: (error: Error) => void): void;`
+
+  three.js r185's `parse(data, path, onLoad, onError)` (since API\_MINOR 72, `GLTF_THREE_MINOR`; undefined before): a document the game holds, `.glb` bytes (an ArrayBuffer or a view of one) or `.gltf` JSON (a string, or the object it parses to), read off the game's thread as `loadAsync` reads a file, at most 64 MiB (a RangeError). Its external buffers and images are package files relative to `path` (a URI that leaves the package fails the parse); `data:` URIs as anywhere. Malformed bytes call `onError` with a SyntaxError; data of another type with a TypeError. Such a document has no file to read again, so the engine keeps the PNG, JPEG and WebP images embedded in it while textures made of them are neither disposed nor collected: GLTFExporter writes them. Each image's encoded size counts once against the game's heap (`heap_mib`), however many textures use it; one the heap has no room for is not kept (its texture is made all the same), and GLTFExporter leaves it out with a warning. KTX2 images are not kept.
+
+- `parseAsync?(data: ArrayBuffer | ArrayBufferView | string | object, path: string): Promise<GLTF>;`
+
+  `parse` as a promise (since API\_MINOR 72).
+
+### HeldGeometry
+
+*interface*
+
+A geometry whose values the engine holds (`GLTFLoader.setResidency("gpu")` makes them; since API\_MINOR 72). It is drawn, instanced, raycast and culled as any other, makes `starhermit:physics` triangle meshes and hulls, and has its bounds and its attributes' `count` and `itemSize`. Reading or changing values (`array`, `getX`, `setAttribute`, `applyMatrix4`, `mergeGeometries`, ...) throws a TypeError. `clone()` gives an ordinary BufferGeometry with copies of them in arrays (each v of `uv` to within 3e-8; exact for one with `uv1` to `uv3`, which TEXCOORD\_1 to 3 give it since API\_MINOR 72, `UV_CHANNELS_MINOR`, held with the rest). `dispose()` lets its mesh go for good: there is nothing to upload it from again, so what still uses it draws nothing.
+
+```ts
+export interface HeldGeometry extends BufferGeometry { … }
+```
+
+- `readonly isHeldGeometry: true;`
 
 ## Model residency and thumbnails (since API\_MINOR 60)
 
@@ -4100,12 +4783,124 @@ export const assets: {
     /** Forgets the model: its status is "missing" again and callbacks
      * waiting on it are dropped. Slots placed keep their clones (the
      * geometries and materials stay shared with them; dispose them when
-     * nothing draws them). */
+     * nothing draws them). A model leases hold stays while one does, and
+     * one they let go stays in the keep budget: this ends `prefetch`'s own
+     * hold on it (since API_MINOR 72). */
     release(url: string): void;
+    /** A lease of the model at `url` (since API_MINOR 72,
+     * `MODEL_LEASES_MINOR`; undefined before): for worlds that load and
+     * unload as the player moves. One load and one copy serve every lease
+     * of a path, and `status`, `model`, `bounds`, `onReady` and `ModelSlot`
+     * see the model too. Loads start the highest `priority` first
+     * (`concurrent` at a time) and are worked on in slices of each frame
+     * (`configure`). A load whose last lease goes is cancelled. A ready
+     * model no lease holds is kept while the keep budget has room, the one
+     * let go longest ago leaving first; then its geometries and textures
+     * are disposed, also under clones still in the scene, so take those out
+     * before releasing. `prefetch` holds a model too, until `release`.
+     * A load waits while the game's mesh or image budget has no room,
+     * kept models going for it first, and fails with a RangeError only when
+     * it could never fit. Throws a TypeError for a bad path or option. */
+    acquire(url: string, options?: AcquireOptions): AssetLease;
+    /** What leased loads may take (since API_MINOR 72); what is left out
+     * stays as it is. Returns the settings. A RangeError outside their
+     * ranges, with none changed. */
+    configure(options?: AssetSettings): Required<AssetSettings>;
+    /** The leased models now (since API_MINOR 72): loads waiting for a
+     * place, loads and clones under way, models with a lease, and models
+     * kept without one with what they hold. */
+    stats(): { queued: number; loading: number; leased: number; kept: number; keptMiB: number };
   };
 ```
 
 Since API\_MINOR 60 (`MODEL_RESIDENCY_MINOR`; undefined before): a cache of glTF models by path, one load each however many ask. Files are fetched as `files.fetch` fetches them (remote files downloaded or taken from the device's cache), then read by `GLTFLoader`; the resident model is kept as a template: clone it to place it (`ModelSlot` does, through `SkeletonUtils.clone` when it has skinned meshes). For instanced draws (one `InstancedMesh` per primitive, no Object3D per entity) a game draws its instances with `placeholderGeometry(url)` until `onReady`, then builds its batches from `model(url)`, sharing the matrices.
+
+### AcquireOptions
+
+*interface*
+
+```ts
+export interface AcquireOptions { … }
+```
+
+- `priority?: number;`
+
+  A finite number (default 0); higher loads sooner.
+
+- `signal?: { readonly aborted: boolean } | null;`
+
+  The lease is released in the frame after `aborted` is true: an AbortSignal where there is one, or any object of the game's.
+
+### AssetSettings
+
+*interface*
+
+```ts
+export interface AssetSettings { … }
+```
+
+- `msPerFrame?: number;`
+
+  Milliseconds of the game's thread a frame gives them, about: 0.1 to 1000 (default 1.5). One step (a primitive, a material, a node) always runs, however long.
+
+- `uploadMiB?: number;`
+
+  MiB of geometry and images a frame uploads for them: 0.0625 to 96 (default 8), and at most six of them; one mesh or image larger than that goes alone.
+
+- `concurrent?: number;`
+
+  Loads under way at once: 1 to 32 (default 4). Clones that `instantiate` makes do not count.
+
+- `keepMiB?: number;`
+
+  MiB of models kept without a lease: 0 to 65536 (default 64).
+
+- `residency?: "script" | "gpu";`
+
+  `GLTFLoader.setResidency` for models leased from now on (default `"script"`).
+
+### AssetLease
+
+*class*
+
+A hold on a model (`assets.acquire`; since API\_MINOR 72).
+
+```ts
+export class AssetLease { … }
+```
+
+- `private constructor();`
+- `readonly url: string;`
+- `readonly priority: number;`
+- `readonly status: "queued" | "loading" | "ready" | "failed" | "released";`
+
+- `readonly progress: number;`
+
+  0 to 1 over the fetch, the read, the images and the objects.
+
+- `readonly error: Error | null;`
+
+  Why it failed, else null. Acquiring the path again tries again.
+
+- `readonly model: Object3D | null;`
+
+  The model once ready, shared by every lease (clone it, or `instantiate`); null before, and once released.
+
+- `readonly ready: Promise<Object3D>;`
+
+  The model once ready. Rejects with the load's error, or with an `AbortError` when released first (unheard, that is no error).
+
+- `setPriority(priority: number): this;`
+
+  Changes where the load, and its clones, stand among the others.
+
+- `instantiate(parent?: Object3D): Promise<Object3D>;`
+
+  A clone of the model once it is ready, made a node at a time within the frames' share (a skinned model in one piece). With `parent` it is added there at once and fills over those frames, so the scene takes its new objects in slices too. Rejects with the load's error, or an `AbortError` when the lease is released first (a clone under way is taken out again).
+
+- `release(): void;`
+
+  Ends the lease (again: nothing). The clones stay the game's.
 
 ### ModelSlotOptions
 
@@ -4536,7 +5331,8 @@ A geometry's attribute: an array of its own or a share of an interleaved one (si
 *type*
 
 ```ts
-export type AttributeName = "position" | "normal" | "uv" | "color" | "custom" | "tangent" | "skinIndex" | "skinWeight";
+export type AttributeName = "position" | "normal" | "uv" | "color" | "custom" | "tangent" | "skinIndex" | "skinWeight"
+  | "uv1" | "uv2" | "uv3";
 ```
 
 ### BufferGeometry
@@ -4555,7 +5351,7 @@ export class BufferGeometry { … }
 
 - `setAttribute(name: AttributeName, attribute: GeometryAttribute): this;`
 
-  `position` (3), `normal` (3), `uv` (2), `color` (3 or 4, linear; any finite values: shading clamps color to 0–65504 and alpha to 0–1, custom materials read them as they are) and `custom` (1 to 4 numbers a vertex, zeros after them; read only by custom materials as `Vertex.custom`, since API\_MINOR 6); `tangent` (4, what `computeTangents` makes; since API\_MINOR 20) is kept and not drawn; `skinIndex` and `skinWeight` (4 a vertex: a SkinnedMesh's joints and weights; since API\_MINOR 25); other names throw a TypeError. Since API\_MINOR 33 an InterleavedBufferAttribute too.
+  `position` (3), `normal` (3), `uv` (2), `color` (3 or 4, linear; any finite values: shading clamps color to 0–65504 and alpha to 0–1, custom materials read them as they are) and `custom` (1 to 4 numbers a vertex, zeros after them; read only by custom materials as `Vertex.custom`, since API\_MINOR 6); `tangent` (4, what `computeTangents` makes; since API\_MINOR 20) is kept and not drawn; `skinIndex` and `skinWeight` (4 a vertex: a SkinnedMesh's joints and weights; since API\_MINOR 25); `uv1`, `uv2` and `uv3` (2 a vertex, three.js's further UV sets; since API\_MINOR 72, `UV_CHANNELS_MINOR`), which maps on textures whose `channel` names them sample and hooks read as `Vertex.uv1` to `uv3`: stored only on meshes that have them, as `Float32` (or `Unorm16` where every set of the attribute is a normalized `Uint16Array`; uv2 and uv3 are one attribute), after the others; not drawn on lines; other names throw a TypeError. Since API\_MINOR 33 an InterleavedBufferAttribute too.
 
 - `getAttribute(name: AttributeName): GeometryAttribute | undefined;`
 
@@ -4609,6 +5405,10 @@ export class BufferGeometry { … }
 - `boundingSphere: Sphere | { center: Vector3; radius: number } | null;`
 
   Culls the geometry's meshes when set (since API\_MINOR 7), in place of a sphere around its vertices: set or inflate it when a custom material's vertex hook moves vertices past them (skinning, wind). Null (the default) culls by the vertices. One with NaN or infinite values, or an empty one (a negative radius), culls nothing, as three.js draws such meshes (earlier engines threw). Changing it changes how the meshes cull, without uploading the geometry again (since 1.33's fix, every minor; before, it uploaded it again from its values, a TypeError once `onUpload` had released them). A geometry without attributes (see `drawRange`) culls by it alone: without it, it is never culled.
+
+- `occluder?: "auto" | BufferGeometry | null;`
+
+  ENGINE EXTENSION (since API\_MINOR 72, `OCCLUSION_MINOR`): what the geometry's meshes hide others with under `renderer.occlusionCulling`. `"auto"` (the default): the geometry's own triangles where it has at most 512 (drawn whole, `drawRange` unset), else nothing. null: nothing (a geometry whose triangles do not hide what is behind them, a cut-out drawn by a hook say). A BufferGeometry (positions, x, y, z, indexed or not; at most 4096 triangles, a RangeError past that): its triangles, in the geometry's space, which must lie on or inside what it draws (a box inside a building), or objects it does not hide may be left out; positions not finite or indices naming none are a RangeError where it is set. Read where it is set (only the positions its triangles use: a proxy may index a few of a large buffer's) and given to the geometry's mesh then and to each mesh made for it later; values changed afterwards (with `needsUpdate`, or a new attribute) are read when it is set again, a RangeError there if no longer valid, and when a mesh is made for the geometry, which then gets no occluder and a warning if they are not; an existing mesh keeps what it was given. Its triangles count against the mesh budget, and one refused there (the budget full) leaves the mesh no occluder and logs a warning. Choosing one keeps nothing alive: a geometry the game drops is collected with its mesh, as with `"auto"`. Only the front faces of opaque materials that write colour and depth and test depth occlude (not back-sided ones), on objects that are not `noAO`, and never points, lines, skinned meshes, shader-hooked ones or alpha tested ones. Before API\_MINOR 72 the field is not read.
 
 - `translate(x: number, y: number, z: number): this;`
 - `rotateX(angle: number): this;`
@@ -4670,7 +5470,7 @@ export class BufferGeometry { … }
 
 A geometry the engine holds in pages (StarHermit's; since API\_MINOR 33, a TypeError before; three.js has none): each page's interleaved vertices, and with an index capacity its own indices numbering them (0 its first vertex), go to the GPU when `addPage` takes them, a mesh of their own read once from the page (no copy kept in the game's heap, none made there), and the geometry draws its pages in order as one, up to the capacity it declares. A page is one upload of at most 1,048,576 vertices and 3,145,728 indices (and the frame's 96 MiB upload bound; pages made past it wait for the next frames, drawn once sent), so a model of any size within the mesh budget streams in over as many frames as its pages, and `setPage` replaces one page alone (a bounded update). With `transfer` the engine takes the page's ArrayBuffers (the vertices', and the indices' if they have one of their own): detached once read, their memory let go at once, as a worker message's transfer list does; they must be ArrayBuffers of their own (TypeError before anything is read).
 
-Its attributes are InterleavedBufferAttributes of `buffer` (stride floats a vertex, holding no values), set before the first page; `position` (3 floats) is required. `drawRange` and `groups` count the pages' elements (indices, or vertices without them) one page after another; a material array draws them, as a BufferGeometry's. Each page counts as a mesh against the mesh budget and its bytes as any geometry's (the same as separate Float32 attributes); at most 256 pages (RangeError), and a mesh draws at most 256 parts (a group spanning pages takes one a page). Rays hit its pages; frustum culling takes each page's own bounds. Its values are the engine's: `copy`, `clone`, `applyMatrix4` (and `translate` & co.), `computeVertexNormals` and `toNonIndexed` throw a TypeError; it draws on a Mesh (not as points, lines, an instanced or a skinned mesh, nor as a wireframe: TypeError).
+Its attributes are InterleavedBufferAttributes of `buffer` (stride floats a vertex, holding no values), set before the first page; `position` (3 floats) is required. Since API\_MINOR 72 (`UV_CHANNELS_MINOR`) they may include `uv1` to `uv3` (2 floats each), stored in each page as a geometry's. `drawRange` and `groups` count the pages' elements (indices, or vertices without them) one page after another; a material array draws them, as a BufferGeometry's. Each page counts as a mesh against the mesh budget and its bytes as any geometry's (the same as separate Float32 attributes); at most 256 pages (RangeError), and a mesh draws at most 256 parts (a group spanning pages takes one a page). Rays hit its pages; frustum culling takes each page's own bounds. Its values are the engine's: `copy`, `clone`, `applyMatrix4` (and `translate` & co.), `computeVertexNormals` and `toNonIndexed` throw a TypeError; it draws on a Mesh (not as points, lines, an instanced or a skinned mesh, nor as a wireframe: TypeError).
 
 ```ts
 export class StreamingGeometry extends BufferGeometry { … }
@@ -4716,6 +5516,16 @@ export function mergeGeometries(geometries: readonly BufferGeometry[], useGroups
 ```
 
 One geometry from several (three.js's `BufferGeometryUtils. mergeGeometries`): they must share their attributes (all indexed or none); null when they do not. Bounded as any geometry (RangeError). `useGroups` (since API\_MINOR 17) adds a group for each geometry, its place in the list its material index.
+
+### projectUv
+
+*function*
+
+```ts
+export function projectUv(geometry: BufferGeometry, mode: "planar" | "box" | "cylinder", matrix?: Matrix4, channel?: number): BufferGeometry;
+```
+
+ENGINE EXTENSION (since API\_MINOR 72, `UV_CHANNELS_MINOR`): writes UV set `channel`'s attribute (0 `uv`, 1 to 3 `uv1` to `uv3`; default 0) projected from the positions in the projector's space (`matrix` places a unit square, cube or cylinder about its origin; default the identity). `"planar"`: x and y plus 0.5. `"box"`: each vertex's two axes across the one its normal points along most in the projector's space (z and y on x, x and z on y, x and y on z; without normals, the one its position leans along most), plus 0.5. `"cylinder"`: around y, u the angle from +z toward +x over a turn plus 0.5, v y plus 0.5. Returns the geometry. For a second set to bake or paint into beside tiled `uv`, or UVs for a mesh made without them.
 
 three.js's built-in shapes with its parameters, defaults and vertex layout; their `position`, `normal` and `uv` attributes and index are readable (and writable) like any geometry's. Segment counts are at most 1,024 (RangeError). Since API\_MINOR 17 boxes, cylinders and cones have three.js's groups (a box's faces +x, -x, +y, -y, +z, -z as materials 0 to 5; a cylinder's side 0, top 1 and bottom 2), so material arrays work.
 
@@ -5047,6 +5857,323 @@ export class CatmullRomCurve3 extends Curve<Vector3> { … }
 - `closed: boolean;`
 - `curveType: CatmullRomCurveType;`
 - `tension: number;`
+
+### SplinePointLike
+
+*type*
+
+```ts
+export type SplinePointLike =
+  | Vector3
+  | readonly [number, number, number]
+  | {
+      position: Vector3 | readonly [number, number, number];
+      /** Both tangents at once. */
+      tangent?: Vector3 | readonly [number, number, number] | null;
+      arrive?: Vector3 | readonly [number, number, number] | null;
+      leave?: Vector3 | readonly [number, number, number] | null;
+      roll?: number;
+      scale?: number | Vector2 | readonly [number, number];
+      type?: "curve" | "linear" | "constant";
+    };
+```
+
+A point of a SplineCurve3 as its constructor takes it: a place alone, or with these.
+
+### SplinePoint
+
+*class*
+
+A SplineCurve3's point. Change its fields, then call the curve's `updateArcLengths()`.
+
+```ts
+export class SplinePoint { … }
+```
+
+- `constructor(point: SplinePointLike);`
+- `position: Vector3;`
+
+- `arrive: Vector3 | null;`
+
+  The Hermite tangents the curve comes to the point and leaves it with: a Bezier handle's offset from the point times 3. Null (the default): worked out from the points around, as a centripetal CatmullRomCurve3's.
+
+- `leave: Vector3 | null;`
+
+- `roll: number;`
+
+  Radians the frame turns about the curve, its top toward the right (a road's bank, a coaster's roll); eased between points.
+
+- `scale: Vector2;`
+
+  The scale across (x) and up (y) of what is laid along the curve.
+
+- `type: "curve" | "linear" | "constant";`
+
+  How the curve goes on from here: "curve", "linear" (straight, with a corner at its ends) or "constant" (stays, then jumps: a gap).
+
+- `clone(): SplinePoint;`
+
+### SplineFrame
+
+*class*
+
+A place on a SplineCurve3 and the way it faces.
+
+```ts
+export class SplineFrame { … }
+```
+
+- `t: number;`
+
+  As `getPoint` takes it, and metres along the curve.
+
+- `distance: number;`
+- `position: Vector3;`
+
+- `tangent: Vector3;`
+
+  Unit vectors along the curve, up from it and to its right.
+
+- `up: Vector3;`
+- `right: Vector3;`
+- `roll: number;`
+- `scale: Vector2;`
+
+- `readonly quaternion: Quaternion;`
+
+  Turns an object's +Z along the curve and its +Y up.
+
+### SplineCurve3
+
+*class*
+
+A smooth line through 3D points with a roll and a scale at each (since API\_MINOR 72, `SPLINES_MINOR`; an engine extension): roads, rails, pipes, camera paths. It is a three.js Curve, so whatever takes one takes it; `starhermit:splines` lays meshes and profiles along it.
+
+```text
+const rail = new SplineCurve3([[0, 0, 0], { position: [20, 4, 5], roll: 0.3 }, [40, 0, 0]]);
+const f = rail.getFrameAtDistance(travelled);
+cart.position.copy(f.position);
+cart.quaternion.copy(f.quaternion);
+```
+
+Through points alone it goes as `new CatmullRomCurve3(points, closed)`. Its `up` starts upright and from there turns no more than the curve does, so a loop or a vertical stretch never flips (a closed curve spreads what is left over its length and meets itself); `options.up` keeps it toward a direction instead. Lengths, `getPointAt` and frames come from a table made natively when first asked for: after changing a point call `updateArcLengths()`. At most 16,384 points; making it costs about 220 fuel a point and a frame 76.
+
+```ts
+export class SplineCurve3 extends Curve<Vector3> { … }
+```
+
+- `constructor(points?: ArrayLike<SplinePointLike>, options?: boolean | { closed?: boolean; up?: Vector3 | readonly [number, number, number] | null });`
+- `readonly isSplineCurve3: true;`
+- `points: SplinePoint[];`
+- `closed: boolean;`
+- `up: Vector3 | null;`
+
+- `static fromCurve(curve: Curve<Vector2> | Curve<Vector3>, options?: { closed?: boolean; up?: Vector3 | null; segments?: number }): SplineCurve3;`
+
+  A spline that goes as `curve`: exactly for centripetal CatmullRomCurve3s, lines, Beziers and CurvePaths of those, and through `segments` cubic pieces (12) for other curves. `closed` closes a CatmullRomCurve3 as its own `closed` would, and any other curve with a straight line from its end back to its start unless the two meet; left out, the spline is closed where they meet.
+
+- `getDistance(t: number): number;`
+
+  Metres along at `t`.
+
+- `getFrameAtDistance(distance: number, target?: SplineFrame): SplineFrame;`
+
+  The frame at metres along (round a closed curve), or at `u` of the length.
+
+- `getFrameAt(u: number, target?: SplineFrame): SplineFrame;`
+
+- `getFrames(count: number, start?: number, end?: number): SplineFrame[];`
+
+  `count` frames evenly from `start` to `end` (the whole curve), in one native call.
+
+- `closestPoint(p: Vector3, target?: Vector3): { point: Vector3; t: number; u: number; distance: number; along: number };`
+
+  The nearest point of the curve to `p`: its place by `t`, by `u` (a fraction of the length) and by metres `along`, and how far it is.
+
+- `split(t: number): [SplineCurve3, SplineCurve3];`
+
+  The curve before and after `t` (between 0 and 1) as two that go as it went; a closed curve opens at its first point.
+
+## Model loaders and exporters (since API\_MINOR 72, FILE\_FORMATS\_MINOR)
+
+### OBJLoader
+
+*class*
+
+three.js r185's `OBJLoader` (since API\_MINOR 72, `FILE_FORMATS_MINOR`): Wavefront OBJ text as a Group of Meshes, LineSegments and Points (`o` and `g` objects, `usemtl` groups as `geometry.groups` with an array of materials, `s` smoothing as `flatShading`, vertex colours, `mtllib` names in `materialLibraries`). Parsed natively, as three's parses (fuel about one a 16 bytes); at most 4,194,304 vertices. `setMaterials` takes an object whose `create(name)` makes a material, else MeshPhongMaterial, LineBasicMaterial and PointsMaterial.
+
+```ts
+export class OBJLoader { … }
+```
+
+- `constructor(manager?: unknown);`
+- `materials: { create(name: string): Material | undefined } | null;`
+- `setMaterials(materials: { create(name: string): Material | undefined } | null): this;`
+- `setPath(path: string): this;`
+- `parse(text: string): Group & { materialLibraries: string[] };`
+- `load(url: string, onLoad?: (group: Group) => void, onProgress?: unknown, onError?: (error: unknown) => void): void;`
+- `loadAsync(url: string): Promise<Group>;`
+
+### STLLoader
+
+*class*
+
+three.js r185's `STLLoader` (since API\_MINOR 72): binary or ASCII STL as a non-indexed BufferGeometry of positions and normals; a binary file's Magics colours as `color` with `hasColors` and `alpha`, an ASCII file's solids as groups with `userData.groupNames`.
+
+```ts
+export class STLLoader { … }
+```
+
+- `constructor(manager?: unknown);`
+- `setPath(path: string): this;`
+- `parse(data: ArrayBuffer | ArrayBufferView | string): BufferGeometry;`
+- `load(url: string, onLoad?: (geometry: BufferGeometry) => void, onProgress?: unknown, onError?: (error: unknown) => void): void;`
+- `loadAsync(url: string): Promise<BufferGeometry>;`
+
+### PLYLoader
+
+*class*
+
+three.js r185's `PLYLoader` (since API\_MINOR 72): ASCII and binary PLY (either byte order) as an indexed BufferGeometry (polygons as fans), with normals, uvs, colours (sRGB to linear), faces' uvs and colours (then not indexed) and the properties `setCustomPropertyNameMapping` names. Attributes take their PLY type's array, except `int` and `double` properties, which become Float32 ones.
+
+```ts
+export class PLYLoader { … }
+```
+
+- `constructor(manager?: unknown);`
+- `propertyNameMapping: Record<string, string>;`
+- `customPropertyMapping: Record<string, string[]>;`
+- `setPropertyNameMapping(mapping: Record<string, string>): this;`
+- `setCustomPropertyNameMapping(mapping: Record<string, string[]>): this;`
+- `setPath(path: string): this;`
+- `parse(data: ArrayBuffer | ArrayBufferView): BufferGeometry;`
+- `load(url: string, onLoad?: (geometry: BufferGeometry) => void, onProgress?: unknown, onError?: (error: unknown) => void): void;`
+- `loadAsync(url: string): Promise<BufferGeometry>;`
+
+### GLTFExporterOptions
+
+*interface*
+
+GLTFExporter's options, as three.js r185's: `binary` (a `.glb` ArrayBuffer, else the JSON object of a self-contained `.gltf`), `trs` (translation, rotation and scale rather than matrices), `onlyVisible` (default true), `maxTextureSize` (data textures cropped to it, as three's canvas crops them), `includeCustomExtensions` (userData's `gltfExtensions`). `animations` is read but not yet written (a warning says so).
+
+```ts
+export interface GLTFExporterOptions { … }
+```
+
+- `binary?: boolean;`
+- `trs?: boolean;`
+- `onlyVisible?: boolean;`
+- `maxTextureSize?: number;`
+- `animations?: AnimationClip[];`
+- `includeCustomExtensions?: boolean;`
+
+### GLTFExporter
+
+*class*
+
+three.js r185's `GLTFExporter` (since API\_MINOR 72): a scene, an object or a list of them as glTF 2.0. Nodes, meshes, lines and points (groups as primitives), morph targets (POSITION and NORMAL), metallic-roughness materials and their textures (data textures as PNG; image textures from their files: a TextureLoader's, and a GLTFLoader model's, beside it or embedded, PNG, JPEG or WebP as they are, or turned over as a PNG where `flipY` is true, as three's canvas draws them), samplers, cameras, KHR\_lights\_punctual, KHR\_materials\_unlit, KHR\_materials\_emissive\_strength, KHR\_texture\_transform, EXT\_mesh\_gpu\_instancing and `userData` as extras. Each accessor has a view of its own with its min and max. Not yet: animations, skins and the other material extensions (each warned). What only the GPU holds is left out with a warning saying which and why: attributes and data textures released after upload, render targets', videos' and canvases' pixels, compressed (KTX2) textures, textures disposed. Of a model file only an embedded image's own bytes are read again (a `.gltf`'s whole text), and a model given to `GLTFLoader.parse` exports the images the engine keeps of it (see there). An image that cannot be read is left out with a warning.
+
+```text
+const glb = await new GLTFExporter().parseAsync(scene, { binary: true });
+await files.saveAs("scene.glb", glb as ArrayBuffer);
+```
+
+```ts
+export class GLTFExporter { … }
+```
+
+- `constructor();`
+- `register(callback: (writer: unknown) => unknown): this;`
+- `unregister(callback: (writer: unknown) => unknown): this;`
+- `parse(input: Object3D | Object3D[], onDone: (result: ArrayBuffer | Record<string, unknown>) => void, onError?: (error: unknown) => void, options?: GLTFExporterOptions): void;`
+- `parseAsync(input: Object3D | Object3D[], options?: GLTFExporterOptions): Promise<ArrayBuffer | Record<string, unknown>>;`
+
+### OBJExporter
+
+*class*
+
+three.js r185's `OBJExporter` (since API\_MINOR 72): meshes, lines and points in world space as OBJ text (`o`, `usemtl`, `v`, `vt`, `vn`, `f`, `l`, `p`; points' colours in sRGB).
+
+```ts
+export class OBJExporter { … }
+```
+
+- `parse(object: Object3D): string;`
+
+### STLExporter
+
+*class*
+
+three.js r185's `STLExporter` (since API\_MINOR 72): meshes in world space (skinned ones as posed) as ASCII STL text, or `binary` STL.
+
+```ts
+export class STLExporter { … }
+```
+
+- `parse(scene: Object3D, options?: { binary?: false }): string;`
+- `parse(scene: Object3D, options: { binary: true }): DataView;`
+
+### PLYExporter
+
+*class*
+
+three.js r185's `PLYExporter` (since API\_MINOR 72): meshes and points in world space as ASCII PLY text or a `binary` ArrayBuffer (`littleEndian`, else big-endian), with normals, uvs, colours (sRGB) and the attributes `customPropertyMapping` names, less `excludeAttributes`; `onDone` gets the result after the call returns. Null when the indices are not whole triangles.
+
+```ts
+export class PLYExporter { … }
+```
+
+- `parse(object: Object3D, onDone?: ((result: string | ArrayBuffer | null) => void) | null, options?: { binary?: boolean; excludeAttributes?: string[]; littleEndian?: boolean; customPropertyMapping?: Record<string, string[]> }): string | ArrayBuffer | null;`
+
+### NO\_COMPRESSION
+
+*const*
+
+```ts
+export const NO_COMPRESSION: number;
+```
+
+EXRExporter's compression names (since API\_MINOR 72), as three's. The file is always ZIP-compressed here.
+
+### ZIPS\_COMPRESSION
+
+*const*
+
+```ts
+export const ZIPS_COMPRESSION: number;
+```
+
+### ZIP\_COMPRESSION
+
+*const*
+
+```ts
+export const ZIP_COMPRESSION: number;
+```
+
+### EXRExporter
+
+*class*
+
+three.js r185's `EXRExporter` (since API\_MINOR 72), of DataTextures: RGBA float (Float32Array) or half-float (Uint16Array) texels as an OpenEXR file, rows flipped as three's flips them. Channels are always 32-bit floats and ZIP-compressed (three's default is half floats): `options` is read but not followed. Renderers' targets are not read (an Error says what it takes).
+
+```ts
+export class EXRExporter { … }
+```
+
+- `parse(texture: DataTexture, options?: { type?: number; compression?: number }): Promise<Uint8Array>;`
+
+### KTX2Exporter
+
+*class*
+
+three.js r185's `KTX2Exporter` (since API\_MINOR 72), of DataTextures and Data3DTextures: RGBA, RG or red texels of 8 bits (sRGB or linear), half floats or floats as an uncompressed KTX2 file with its data format descriptor. Renderers' targets are not read.
+
+```ts
+export class KTX2Exporter { … }
+```
+
+- `parse(texture: DataTexture | Data3DTexture): Promise<Uint8Array>;`
 
 ### CurvePath
 
@@ -5560,7 +6687,7 @@ export abstract class Material { … }
 
 - `colorWrite: boolean;`
 
-  Since API\_MINOR 35 (`COLOR_WRITE_MINOR`; absent before): three.js r185's `colorWrite` (default true). False draws no color: the material's draws still test and write depth as `depthTest` and `depthWrite` say (a depth-only occluder or mask, a depth prime); shadow maps and `renderer.sceneDepth` take it as before. Every backend masks the color target's writes in the draw's pipeline.
+  Since API\_MINOR 35 (`COLOR_WRITE_MINOR`; absent before): three.js r185's `colorWrite` (default true). False draws no color (since API\_MINOR 72, `SHADOW_ONLY_MINOR`, with `depthWrite` false too a Mesh draws in the shadow maps alone): the material's draws still test and write depth as `depthTest` and `depthWrite` say (a depth-only occluder or mask, a depth prime); shadow maps and `renderer.sceneDepth` take it as before. Every backend masks the color target's writes in the draw's pipeline.
 
 - `forceSinglePass: boolean;`
 
@@ -5569,6 +6696,10 @@ export abstract class Material { … }
 - `receiveDecals: boolean;`
 
   Since API\_MINOR 43 (`DECALS_MINOR`; absent before), ENGINE EXTENSION: whether `DecalProjector`s land on this material's surfaces (default true). False (units over a scorched ground) marks its opaque surfaces in the scene-depth prepass (blue 1 in `renderer.sceneDepth`, 0 elsewhere), which decals read to leave them alone.
+
+- `temporalOpacity: number;`
+
+  Since API\_MINOR 72 (`TEMPORAL_OPACITY_MINOR`; absent before), ENGINE EXTENSION after Unreal's Output Depth and Velocity: a transparent material's opacity from which its pixels write their own motion vectors and depth (0..1, default 0 none). Temporal anti-aliasing and the vendor upscalers reproject such pixels (glass, a fading model, a hologram) by their own motion and keep their history, so they stay sharp in motion; fainter pixels feed the reactive mask as before (their history drops faster), and so do all of them at 0. The depth goes to the motion vectors' depth, which the resolve reads, not to `renderer.sceneDepth`. It costs one more draw of the object in frames with motion vectors (`antialias: "taa"`, motion blur, `sceneVelocity`); opaque materials ignore it. A custom material with a surface hook or a fragment (a ShaderMaterial, any `fn surface`, even one leaving `base_color.a` alone) takes it only when its code declares `vertex_previous` or names `Surface.reactive`, so that its own code cuts out the motion copy; without either its pixels feed the reactive mask as at 0. A RangeError outside 0..1.
 
 - `distortion: boolean;`
 
@@ -5631,7 +6762,8 @@ struct Vertex { position: vec3f, normal: vec3f, uv: vec2f,
   v0: vec4f, v1: vec4f, v2: vec4f, v3: vec4f,
   instance_color: vec4f, vertex_color: vec4f,
   instance1: vec4f, instance2: vec4f, instance3: vec4f,
-  skin_index: vec4u, skin_weight: vec4f, bind_position: vec3f }
+  skin_index: vec4u, skin_weight: vec4f, bind_position: vec3f,
+  uv1: vec2f, uv2: vec2f, uv3: vec2f }
   position and normal in object space (skinned already on a
   skinned mesh); color the instance color times
   the vertex color (when the material has vertexColors; white
@@ -5650,7 +6782,13 @@ struct Vertex { position: vec3f, normal: vec3f, uv: vec2f,
   member is the game's error) the geometry's position before
   skinning and morph targets on a SkinnedMesh or an
   InstancedSkinnedMesh (`position` itself elsewhere): a hook may
-  mix the rest pose in, or key effects to it; clip zero, or
+  mix the rest pose in, or key effects to it; uv1 to uv3 (since
+  API_MINOR 72, UV_CHANNELS_MINOR, in a program whose code reads
+  one of them as a member, v.uv1 (a local or a comment of that name
+  is not a read), or whose material has a map on one; before, or
+  elsewhere, the members are the game's error) the geometry's further
+  UV sets as uv is given (v counting down from the top; three.js's
+  zeros on a geometry without the set); clip zero, or
   set by the hook (w not 0) to place the vertex in clip space itself
   (depth -1..1 as view_projection() gives; the shadow pass ignores
   it); v0..v3 four varyings for the fragment stage.
@@ -5664,7 +6802,15 @@ struct Surface { base_color: vec4f, emissive: vec3f, metalness: f32,
   subsurface: f32 last, 1 before the hook: a multiplier (0..1) on a
   MeshPhysicalMaterial's subsurface weight at the pixel; 0 leaves it
   out of subsurface scattering, the screen pass's gather included.
-  Materials without subsurface ignore it.)
+  Materials without subsurface ignore it. Since API_MINOR 72,
+  SURFACE_REACTIVE_MINOR, it also has reactive: f32 last, 0 before
+  the hook: where the hook writes it (0..1) the pixel goes into the
+  reactive mask, which temporal anti-aliasing and the upscalers
+  read to drop its history: hair cards, sparks, a screen's flicker.
+  A material naming it draws its own motion vectors, as one
+  declaring vertex_previous does, with vertex(v).position standing
+  in for vertex_previous where it declares none. Only frames with
+  motion vectors run it.)
   base_color linear after the map, color, opacity and vertex colors;
   emissive linear after its intensity and map; normal in world space
   after the normal map; occlusion 0..1 (1 none). The rest describe the
@@ -5838,7 +6984,30 @@ fn vertex_previous(v: Vertex) -> vec3f  (the game's, optional)
                                    not read the shadow maps.
 ```
 
-The lights, since API\_MINOR 43 (`HOOK_ACCESS_MINOR`; older games' programs neither have nor reserve these names):
+Large worlds, since API\_MINOR 72 (`LARGE_WORLD_MINOR`; older games' programs neither have nor reserve these names). Positions in hooks (world, camera\_position(), model\_matrix(), view\_projection() and the points the functions below take) are in the world, as 32-bit floats: 4 mm apart 50 km from its origin, a metre apart 10,000 km out. The same relative to an origin near the camera keeps its precision everywhere, so take differences of these instead:
+
+```text
+struct Fragment, Surface and Light  have world_relative: vec3f (a
+                                   surface hook moves its point by
+                                   either)
+fn relative_camera_position() -> vec3f
+fn relative_model_matrix() -> mat4x4f
+fn relative_view_projection() -> mat4x4f
+                                   a relative position to clip: a
+                                   vertex placed by it and
+                                   relative_model_matrix() does not
+                                   jitter
+fn relative_view_depth(world_relative: vec3f) -> f32
+fn relative_pass_eye() -> vec4f
+fn world_origin() -> vec3f         what they are relative to: a
+                                   multiple of 16 on each axis near
+                                   the camera (zero while it is within
+                                   1,024 of the world's origin); it
+                                   steps as the camera travels, so a
+                                   pattern fixed to the world adds it
+```
+
+A hook that only takes differences needs no other change with the define `shRelativeWorld: true`: every position above is then relative (and world\_origin() still gives the origin). The lights, since API\_MINOR 43 (`HOOK_ACCESS_MINOR`; older games' programs neither have nor reserve these names):
 
 ```text
 struct PunctualLight { direction: vec3f, radiance: vec3f }
@@ -5904,6 +7073,10 @@ fn punctual_light_count() -> u32   the other lights' slots the pass
                                    lighting, which culls the
                                    clustered lights per screen tile,
                                    such a loop visits every light
+                                   (from API_MINOR 72,
+                                   punctual_light_reaches skips the
+                                   lights the engine's culling leaves
+                                   out: "The engine's lighting")
 fn punctual_light(i: u32, world: vec3f) -> PunctualLight
                                    light i at a world point: the
                                    direction toward it and its
@@ -5999,6 +7172,223 @@ fn fragment(f: Fragment) -> vec4f  linear color and alpha, then fog
 ```
 
 Programs with identical sources, defines and uniform types share one; a game holds at most 256 (RangeError). Points and sprites take no hooks.
+
+The engine's WGSL library (since API\_MINOR 72, `WGSL_LIBRARY_MINOR`): functions any program's code may call, hooks, ShaderMaterials and post programs alike. Only the functions a program names (and what they use) are compiled into it, so it costs nothing unused; a game's own declaration of a name is the one its code calls (the library's is left out; a struct of the name of one the library's functions return, such as `Triplanar`, stands beside theirs), as is the engine's where it has one of the name (a post program's `luminance`). Before 72 the names are unknown, as any misspelled name, and a game's programs keep their text. The functions are the same on every backend; noise hashes integers (never sin), so a pattern is the same bits on every GPU. Names ending in `_` are its helpers: a game's function of a helper's name is refused as declared by the engine in a program that calls a function needing that helper (`perlin3` needs `pcg3d_`), so leave such names to the library. Noise (p in cells; -1..1 unless said):
+
+```text
+random3(p: vec3f) -> vec3f          three 0..1 values a cell (pcg3d)
+perlin3(p: vec3f) -> f32            gradient noise (improved Perlin)
+perlin3_tiled(p, period: vec3f) -> f32  repeating every `period` cells
+simplex3(p: vec3f) -> f32           simplex noise
+simplex3_gradient(p) -> vec4f       value and its x, y, z derivatives
+curl3(p: vec3f) -> vec3f            divergence-free flow
+voronoi3(p: vec3f) -> vec3f         Worley: nearest and second
+                                    distance, the nearest cell's 0..1 id
+fbm_perlin3(p, octaves: u32, lacunarity: f32, gain: f32) -> f32
+fbm_simplex3(p, octaves, lacunarity, gain) -> f32  fractal sums (1–8
+                                    octaves; -1..1, normalized)
+```
+
+Blend modes (W3C compositing; base and blend linear 0..1 vec3f, as Photoshop's): blend\_screen, blend\_overlay, blend\_hard\_light, blend\_soft\_light, blend\_darken, blend\_lighten, blend\_difference, blend\_exclusion, blend\_color\_dodge, blend\_color\_burn, blend\_linear\_dodge, blend\_linear\_burn, blend\_linear\_light, blend\_vivid\_light, blend\_pin\_light, blend\_hard\_mix
+
+```text
+(base: vec3f, blend: vec3f) -> vec3f
+```
+
+Color:
+
+```text
+luminance(c) -> f32 (Rec. 709)      desaturate(c, amount) -> vec3f
+hue_shift(c, radians) -> vec3f      cheap_contrast(c, contrast)
+s_curve(c, power)                   levels(c, black, gray, white)
+color_blend3(dark, mid, light, t)   smooth_threshold(x, threshold, width)
+rgb_to_hsv(c), hsv_to_rgb(c)        (h 0..1)
+blackbody(kelvin: f32) -> vec3f     linear Rec. 709 color of a black
+                                    body (Planck through the CIE
+                                    observer), luminance 1; black
+                                    below 500 K: times an intensity
+```
+
+Gradients and masks:
+
+```text
+linear_gradient(uv, angle) -> f32   radial_gradient(uv, center, radius)
+diamond_gradient(uv, center, size)  band(x, center, width, softness)
+repeated_bands(x, period, width, softness, offset)
+value_step(x, steps)                posterized to `steps` levels
+aa_mask(value, threshold) -> f32    an edge antialiased over a pixel
+                                    (fwidth: uniform control flow)
+depth_fade(gap, distance) -> f32    0..1 as a gap grows to `distance`
+```
+
+Texture coordinates:
+
+```text
+rotate_uv(uv, center, angle)        polar_uv(uv, center) (angle 0..1,
+                                    radius)
+cylindrical_uv(position)            cylindrical_uv_capped(position,
+                                    normal, cap)
+crop_uv(uv, rect: vec4f)            crop_mask(uv, rect) (rect x, y,
+                                    w, h)
+mirror_position(position, axes)     flipbook_uv(uv, grid, frame)
+struct FlowUv { uv_a, uv_b: vec2f, weight: f32 }
+flow_uv(uv, flow: vec2f, time) -> FlowUv   two-phase flow: sample at
+                                    uv_a and uv_b, mix by weight
+```
+
+Projection and blends by direction:
+
+```text
+axis_weights(direction, sharpness) -> vec3f   weights of the x, y, z
+                                    planes (sum 1)
+world_aligned_blend(normal, direction, threshold, sharpness) -> f32
+                                    0..1 facing `direction` (snow, moss)
+struct Triplanar { uv_x, uv_y, uv_z: vec2f, weights, signs: vec3f }
+triplanar(position, normal, scale, sharpness) -> Triplanar
+triplanar_mix(t, x: vec4f, y: vec4f, z: vec4f) -> vec4f
+triplanar_normal(t, normal, x, y, z: vec3f) -> vec3f   three unpacked
+                                    tangent normals reoriented onto
+                                    the surface (whiteout) and mixed
+(Textures cannot be passed to functions: sample each plane's uv
+yourself, as `starhermit:materials`' triplanarHooks does.)
+height_blend(height, transition, contrast) -> f32
+height_lerp(a: vec4f, b: vec4f, height, transition, contrast) -> vec4f
+                                    a to b where the height pokes
+                                    through as `transition` 0..1 rises
+```
+
+Normals:
+
+```text
+unpack_normal(texel: vec3f, scale) -> vec3f   a normal map's texel
+                                    (0..1) as a -1..1 tangent normal
+blend_normals_rnm(base, detail), blend_normals_udn(base, detail)
+                                    detail normals (tangent space)
+tangent_frame(normal, position, uv) -> mat3x3f
+perturb_normal(normal, position, uv, tangent_normal) -> vec3f
+normal_from_height(normal, position, height, scale) -> vec3f
+                                    (the last three take screen
+                                    derivatives: fragment code, in
+                                    uniform control flow)
+fresnel(normal, view, exponent, base) -> f32   Schlick's falloff
+```
+
+The view (mesh programs: hooks and ShaderMaterials, not post programs): the camera's, its projection as the lit pass draws (a temporal jitter included), in every pass, as view\_projection() and camera\_position() are: a shadow pass draws what the camera sees (a billboard turned to the camera casts that shape); pass\_eye() is the light there. Their positions are the hooks' (in a large world, `LARGE_WORLD_MINOR`, in the world, or relative to world\_origin() with `shRelativeWorld`, which stay exact far out); the view's own matrices are made relative to the origin.
+
+```text
+view_matrix(), inverse_view_matrix(), projection_matrix(),
+inverse_projection_matrix(), inverse_view_projection() -> mat4x4f
+view_normal_matrix() -> mat3x3f     world normals to view space
+world_to_view(world), view_to_world(view) -> vec3f
+world_to_screen(world) -> vec3f     uv from the top left and view depth
+screen_to_world(uv, depth) -> vec3f the point at a view depth
+view_direction(world) -> vec3f      toward the eye
+camera_forward() -> vec3f           camera_relative(world) -> vec3f
+                                    (world less the camera's position)
+is_orthographic() -> bool           view_fov() -> f32 (radians, 0
+                                    orthographic)
+view_near(), view_far() -> f32      exposure() -> f32 (the renderer's
+                                    toneMappingExposure)
+object_position() -> vec3f, world_normal_matrix() -> mat3x3f
+                                    vertex hook only, as model_matrix()
+soft_opacity(opacity, world, normal, gap, fade, near) -> f32
+                                    translucency fading at its edges,
+                                    where it meets what is behind it
+                                    and near the eye
+texture_mip_bias() -> f32           the window's texture mip bias
+                                    (`renderer.textureMipBias`; 0 in
+                                    shadow passes and targets), for
+                                    textureSampleBias (since 72,
+                                    TEXTURE_MIP_BIAS_MINOR)
+```
+
+The material (a built-in material's surface hook; a ShaderMaterial has no map):
+
+```text
+base_color_at(uv, tint: vec4f) -> vec4f   the surface's `base_color`
+                                    at other texture coordinates, its
+                                    vertex color `tint` (`s.color`): a
+                                    sheet's next frame, parallax
+                                    (uniform control flow)
+```
+
+The engine's lighting (since API\_MINOR 72, `SHADER_LIGHTING_MINOR`; unknown names before): mesh programs' fragment code (a ShaderMaterial's `fragment`, hooks' `surface` and `light`) may light as the engine does, beside main\_light\_direction/color, main\_light\_shadow, punctual\_light(i, world) and punctual\_light\_shadow(i, world) above. Only a program naming them compiles them in.
+
+```text
+engine_brdf(n, v, l, base: vec3f, metalness, roughness: f32) -> vec3f
+                                    the standard material's direct
+                                    light (three.js r185's GGX and
+                                    Lambert, n·l included): times a
+                                    light's color
+                                    (main_light_color(), a
+                                    punctual_light's radiance) and
+                                    its shadow, it is what a
+                                    MeshStandardMaterial of that
+                                    base, metalness and roughness
+                                    reflects (n, v toward the eye, l
+                                    toward the light; normalized for
+                                    you; roughness from 0.0525, 0..1)
+environment_light(direction: vec3f, roughness: f32) -> vec3f
+                                    the scene's environment (or the
+                                    material's envMap) as the
+                                    material's lighting reads it: its
+                                    rotation, intensity and the blur
+                                    of `roughness` (1: the diffuse
+                                    light, base × it what a Phong
+                                    takes from scene.environment);
+                                    black without one. At the
+                                    levels that light scenes by
+                                    their environment's mean as
+                                    ambient light instead
+                                    (`ENVIRONMENT_AMBIENT_MINOR`:
+                                    quantum and atomic under Auto or
+                                    the player's choice) it is that
+                                    mean times the intensity in
+                                    every direction, the light the
+                                    built-in materials beside it
+                                    take. A
+                                    ShaderMaterial calling it binds
+                                    the environment in its twelfth
+                                    texture's slot, so it takes at
+                                    most 11 textures of its own (a
+                                    SyntaxError past them). Not in
+                                    vertex hooks or a vertex stage.
+receive_shadow() -> bool            whether the drawn mesh receives
+                                    shadows (its `receiveShadow`).
+                                    main_light_shadow and
+                                    punctual_light_shadow give the
+                                    shadow whatever it says; three.js
+                                    r185's materials take it only
+                                    where this is true
+punctual_lights_near(world: vec3f) -> vec4u
+                                    the clustered point and spot
+                                    lights the engine's culling names
+                                    for the point's screen tile and
+                                    depth (every one off the view),
+                                    for punctual_light_reaches
+punctual_light_reaches(near: vec4u, i: u32) -> bool
+                                    whether light i may reach a point
+                                    whose punctual_lights_near is
+                                    `near`: always for the light
+                                    slots' lights, where the engine's
+                                    own lighting visits it for a
+                                    clustered one, never past the
+                                    count. A punctual_light_count()
+                                    loop skipping the rest of a
+                                    light where it is false visits
+                                    the lights the engine visits:
+                                      let near = punctual_lights_near(f.world);
+                                      for (var i = 0u; i < 80u; i++) {
+                                        if (i >= count) { break; }
+                                        if (!punctual_light_reaches(near, i)) { continue; }
+                                        ...
+                                      }
+                                    (a branch on a per-pixel value:
+                                    keep derivatives and textureSample
+                                    out of the loop and after it)
+```
+
+Shadow maps stay the 4 a fragment stage always binds: a ShaderMaterial calling every one of these is still within the 16 textures.
 
 ### ShaderUniform
 
@@ -6256,7 +7646,7 @@ export class MeshStandardMaterial extends Material { … }
 
 - `lightMap: Texture | null;`
 
-  Since API\_MINOR 44: a light map (default null) whose rgb times `lightMapIntensity` (default 1) is indirect diffuse irradiance, as three.js r185's lights\_fragment\_maps adds it (its UVs, `uv`, and its own transform; sRGB-decoded when its colorSpace says so). Kept and not drawn before 44.
+  Since API\_MINOR 44: a light map (default null) whose rgb times `lightMapIntensity` (default 1) is indirect diffuse irradiance, as three.js r185's lights\_fragment\_maps adds it (its UVs, `uv`, and its own transform; since API\_MINOR 72 the set its texture's `channel` names, as every map's; sRGB-decoded when its colorSpace says so). Kept and not drawn before 44.
 
 - `lightMapIntensity: number;`
 
@@ -7033,6 +8423,14 @@ export class Object3D { … }
 
   Since API\_MINOR 18 a mesh with a transparent (blended) material casts too, its depth whole as an opaque one's, whatever its opacity (three.js); games declaring older minors' cast none.
 
+- `castFarShadow?: boolean;`
+
+  ENGINE EXTENSION (since API\_MINOR 72, `FAR_SHADOW_MINOR`; default false): whether the object, which must also have `castShadow`, casts into a light's far cascades (`LightShadow.cascades.far`). It may be changed at any time; `copy` and `clone` take it. Before API\_MINOR 72 it does nothing.
+
+- `occlusionTest?: boolean;`
+
+  three.js r185's (since API\_MINOR 72, `OCCLUSION_MINOR`; default false): whether `renderer.isOccluded(object)` answers for the object. Every culled object is occlusion culled whether or not it asks.
+
 - `receiveShadow: boolean;`
 
 - `frustumCulled: boolean;`
@@ -7041,13 +8439,21 @@ export class Object3D { … }
 
 - `noAO: boolean;`
 
-  Leaves the object and its descendants out of `renderer.ao` (default false; since API\_MINOR 4): they cast no ambient occlusion, and where they are drawn the occlusion of what lies behind them applies (sky domes, light cones, nets). Sprites and points never take part. Since API\_MINOR 45 (`VELOCITY_PASS_MINOR`) neither do blended (transparent) objects nor ones whose material writes no depth: the occlusion prepass that `renderer.ao`, `ssr` and `ssgi` read draws a mesh's whole triangles (a game fragment's `discard` aside), so before 45 a transparent quad darkened, and reflected, its whole square there (set `noAO` on it to leave it out).
+  Leaves the object and its descendants out of `renderer.ao` (default false; since API\_MINOR 4): they cast no ambient occlusion, and where they are drawn the occlusion of what lies behind them applies (sky domes, light cones, nets). Sprites and points never take part. Since API\_MINOR 45 (`VELOCITY_PASS_MINOR`) neither do blended (transparent) objects nor ones whose material writes no depth: the occlusion prepass that `renderer.ao`, `ssr` and `ssgi` read draws a mesh's whole triangles (a game fragment's `discard` aside), so before 45 a transparent quad darkened, and reflected, its whole square there (set `noAO` on it to leave it out). Since API\_MINOR 72 a `noAO` object hides nothing from `renderer.occlusionCulling`.
+
+- `devOnly: boolean;`
+
+  \*Engine extension\*\* (host API 1.72, `DEBUG_DRAW_MINOR`; three.js has none): the object and what is under it are for development. In a run without `--dev` (a player's, or a check's) it is never drawn: its `visible` reads false and keeps what the game sets for when `devOnly` is false again; rays still meet it. A copy or clone is dev-only too. Default false.
 
 - `movable: boolean | null;`
 
   \*Engine extension\*\* (host API 1.42, `engine.minor=42`; UE's Mobility, ThreeRT's `Object3D.movable`; three.js has none): whether the object, and what is under it, moves. `null` (the default) leaves the renderer to its own heuristics, as before 1.42. `false` marks it static: the renderer keeps it in shadow maps' cached layers from its first frame (`shadow.cascades.cached` takes it at once instead of after 30 still frames; a directional or spot light's map drawn every frame keeps its static casters while its view holds, once they draw at least 8 million indices, below which drawing them is cheaper than the copy), custom materials' vertex code included, which a static object promises gives the same output every frame. `true` marks it movable: never cached, so a mover that pauses does not make the cache draw again when it stops and starts. A movable object makes everything under it movable; a static one under an unset parent is static. Pixels are the same either way: a static object that moves (placing a new object is not a move) is promoted to movable at its first move, with what is under it, the cached shadows drawn again once, and a console line names it (by its `name` when `movable` was set, else its `id`; one line a frame, counting any others promoted with it). Edits (geometry, material) and removal redraw the cache once. Anything other than `true`, `false`, `null` or `undefined` throws a TypeError. `copy` and `clone` take it. Older games' objects have no such property.
 
   Since API\_MINOR 49 (`STATIC_SYNC_MINOR`) a still object is taken at its word: the scene's sync reads its position, rotation, scale and own matrix (`matrixAutoUpdate = false`) once it is added to a parent and then only once the game says it moved, by setting `matrixWorldNeedsUpdate = true` or calling `updateMatrix()`, `updateMatrixWorld()` or `updateWorldMatrix()` on it or on an object above it, or by setting `movable` again; a move without a word is not drawn (nor promoted). Its visibility, shadows, layers, render order, geometry and material are read every frame as before, and a movable object under it moves as ever. A large still scene's sync then reads a few fields an object instead of all of them.
+
+- `worldOriginFixed: boolean;`
+
+  Since API\_MINOR 72 (`WORLD_ORIGIN_MINOR`; absent before): a root of the scene that stays where it is when `shiftWorldOrigin` moves the world's origin (a sky dome, something kept about the camera by the game). Read on the scene's direct children, the renderer's camera and lights' targets outside the scene; `copy` and `clone` take it. False by default.
 
 - `motionVectors: "object" | "camera" | null;`
 
@@ -7056,6 +8462,14 @@ export class Object3D { … }
 - `motionScale: number | null;`
 
   Since API\_MINOR 47 (`MOTION_SCALE_MINOR`; an engine extension; absent before): the share of its own motion its motion vectors take, 0..1 (its placement and skin the frame before taken that share of the way back from where they are now: 0.33 blurs a third as long), or null (the default) for its parent's, as `motionVectors` inherits; the scene's objects take 1. "camera" stands for 0 whatever this is. An `InstancedMesh` instance's own share (`setMotionScaleAt`) multiplies it. Outside 0..1 is a RangeError, a non-number a TypeError. `copy` and `clone` take it.
+
+- `customDepth: boolean;`
+
+  Since API\_MINOR 72 (`CUSTOM_DEPTH_MINOR`; an engine extension, Unreal's Render CustomDepth Pass; absent before): whether this mesh (its instances and skin included) is drawn again into `renderer.customDepth` and `renderer.customStencil` (default false). Its own flag: what is under it is not marked with it. Only meshes are drawn there (points, sprites, lines and wireframes are not). Anything but a boolean is a TypeError. `copy` and `clone` take it.
+
+- `customStencil: number;`
+
+  Since API\_MINOR 72 (`CUSTOM_DEPTH_MINOR`; Unreal's CustomDepth Stencil Value; absent before): the value this mesh writes into `renderer.customStencil`'s red where it is the nearest marked surface, a whole number 0..255 (default 0; outside it a RangeError). `copy` and `clone` take it.
 
 - `readonly parent: Object3D | null;`
 - `readonly children: readonly Object3D[];`
@@ -7151,6 +8565,12 @@ Since API\_MINOR 18.
 - `updateMatrix(): void;`
 - `updateWorldMatrix(updateParents?: boolean, updateChildren?: boolean): void;`
 
+- `get virtualTexture(): import("starhermit:virtualtexture").VirtualTextureMark | null;`
+
+  Draws the object into a `RuntimeVirtualTexture` (starhermit:virtualtexture, which must be imported; since API\_MINOR 72); null when it is not.
+
+- `set virtualTexture(mark: import("starhermit:virtualtexture").VirtualTextureMark | null | undefined);`
+
 ### Layers
 
 *class*
@@ -7189,6 +8609,32 @@ export class Group extends Object3D { … }
 ```
 
 - `constructor();`
+
+### BundleGroup
+
+*class*
+
+three.js r185's `BundleGroup` (since API\_MINOR 72, `RETAINED_SCENE_MINOR`): a Group whose children rarely change. three's WebGPU renderer records its opaque draws once and plays them back until `version` moves; its WebGL backend, and this engine, draw it as a Group. The engine needs no mark for it: each view keeps its objects' bounds and their place in the draw order from one frame to the next, checked against each object as it is that frame, whatever group it is in (so no change is missed, and a still scene costs less to prepare). `static` is not `movable = false`, which reads a still object's transform only when the game says it moved: a bundle's objects move as three's do.
+
+```ts
+export class BundleGroup extends Group { … }
+```
+
+- `constructor();`
+- `isBundleGroup: boolean;`
+- `type: string;`
+
+- `static: boolean;`
+
+  three.js's: whether its children rarely change (default true); it changes nothing drawn.
+
+- `version: number;`
+
+  three.js's: how many times `needsUpdate` was set true.
+
+- `set needsUpdate(value: boolean);`
+
+  Set true, adds one to `version`.
 
 ### LODLevel
 
@@ -8400,6 +9846,105 @@ export class AnimationMixer extends EventDispatcher { … }
 
   The engine's extension (since host API 1.40): update intervals by distance. Its root's distance from the camera (the renderer's, or `camera`) picks the farthest level at or within it, and `update` gathers time until that level's `interval` has passed, then updates by all of it at once. Null: every update again.
 
+### BatchedMesh
+
+*class*
+
+three.js r185's `BatchedMesh` (since API\_MINOR 72, `BATCHED_MESH_MINOR`; absent before): geometries packed into one geometry of `maxVertexCount` vertices and `maxIndexCount` indices (`addGeometry`, with the same attributes and all indexed or none), each of up to `maxInstanceCount` instances drawing one of them (`addInstance`) with its own matrix, colour (`setColorAt`: a Color, or a Vector4 for alpha too) and visibility. Each frame the renderer culls the instances by their geometry's bounding sphere (`perObjectFrustumCulled`), for the view and each shadow map, and sorts the kept ones by depth along the view (`sortObjects`: nearest first when opaque, farthest first when transparent), then draws them with one material set-up: a draw for each run of instances of one geometry. The mesh as a whole is culled and sorted by `boundingSphere`, computed when it is first drawn and kept, as three.js does (call `computeBoundingSphere()` after moving instances far; an empty one, or one with NaN or infinite values such as an infinite radius, culls nothing, as does a geometry's). A NaN or infinite value in a geometry is not refused with the whole packed geometry: a triangle naming a vertex with such a position draws nothing (as a GPU drops three.js's), its other values are 0, and the other geometries draw, also after it is deleted (its values stay in the buffer). Its capacity counts toward the game's instances as an InstancedMesh's does, and it holds at most 65,536 geometries (`addGeometry` throws a RangeError past them). The instances of a frame's pass that are not kept on the GPU (the objects, sprites and points in view, then batched meshes' kept instances) are at most 65,536 together: a batched mesh past them draws its nearest kept instances and leaves the rest out for that frame. `setCustomSort` keeps the function but the engine's sort is native and does not call it. Errors are three.js's (`Error("THREE.BatchedMesh: ...")`); a raycast's hit names its instance as `batchId`.
+
+```ts
+export class BatchedMesh extends Mesh<Material> { … }
+```
+
+- `constructor(maxInstanceCount: number, maxVertexCount: number, maxIndexCount?: number, material?: Material);`
+- `readonly isBatchedMesh: true;`
+- `perObjectFrustumCulled: boolean;`
+- `sortObjects: boolean;`
+- `boundingBox: Box3 | null;`
+- `boundingSphere: Sphere | null;`
+- `customSort: ((list: { start: number; count: number; z: number; index: number }[], camera: Camera) => void) | null;`
+- `readonly maxInstanceCount: number;`
+- `readonly instanceCount: number;`
+- `readonly unusedVertexCount: number;`
+- `readonly unusedIndexCount: number;`
+- `addGeometry(geometry: BufferGeometry, reservedVertexCount?: number, reservedIndexCount?: number): number;`
+- `setGeometryAt(geometryId: number, geometry: BufferGeometry): number;`
+- `deleteGeometry(geometryId: number): this;`
+- `addInstance(geometryId: number): number;`
+- `deleteInstance(instanceId: number): this;`
+
+- `optimize(): this;`
+
+  Packs the geometries' reserved space together (three.js).
+
+- `getBoundingBoxAt(geometryId: number, target: Box3): Box3 | null;`
+- `getBoundingSphereAt(geometryId: number, target: Sphere): Sphere | null;`
+
+- ```ts
+  getGeometryRangeAt(
+      geometryId: number,
+      target?: object,
+    ): {
+      vertexStart: number;
+      vertexCount: number;
+      reservedVertexCount: number;
+      indexStart: number;
+      indexCount: number;
+      reservedIndexCount: number;
+      start: number;
+      count: number;
+    };
+  ```
+
+- `setMatrixAt(instanceId: number, matrix: Matrix4): this;`
+- `getMatrixAt(instanceId: number, matrix: Matrix4): Matrix4;`
+- `setColorAt(instanceId: number, color: Color | Vector4): this;`
+- `getColorAt<T extends Color | Vector4>(instanceId: number, color: T): T;`
+- `setVisibleAt(instanceId: number, visible: boolean): this;`
+- `getVisibleAt(instanceId: number): boolean;`
+- `setGeometryIdAt(instanceId: number, geometryId: number): this;`
+- `getGeometryIdAt(instanceId: number): number;`
+- `setInstanceCount(maxInstanceCount: number): void;`
+- `setGeometrySize(maxVertexCount: number, maxIndexCount: number): void;`
+- `setCustomSort(sort: ((list: { start: number; count: number; z: number; index: number }[], camera: Camera) => void) | null): this;`
+- `computeBoundingBox(): void;`
+- `computeBoundingSphere(): void;`
+- `validateInstanceId(instanceId: number): void;`
+- `validateGeometryId(geometryId: number): void;`
+
+- `dispose(): void;`
+
+  three.js's; here it also frees the instance capacity at once, as InstancedMesh's does.
+
+### instantiateRepeats
+
+*function*
+
+```ts
+export function instantiateRepeats(root: Object3D, options?: { min?: number }): InstancedMesh[];
+```
+
+ENGINE EXTENSION (since API\_MINOR 72, `BATCHED_MESH_MINOR`): plain meshes under `root` (not `root` itself) sharing a geometry, a material and their drawing flags (castShadow, receiveShadow, renderOrder, layers, frustumCulled), at least `min` of them (default 4, at least 2), each made one InstancedMesh added to `root`, its instances the meshes' placements relative to `root`; the meshes are removed from their parents. Only visible meshes under visible parents, without children, with one material and no morph targets are taken. Returns the InstancedMeshes made. A RangeError for a `min` below 2.
+
+### patternMatrices
+
+*function*
+
+```ts
+export function patternMatrices(options: {
+    kind: "line" | "grid" | "circle";
+    count: number;
+    spacing?: number | { x: number; y: number; z: number };
+    columns?: number;
+    radius?: number;
+    jitter?: number | { x: number; y: number; z: number };
+    yaw?: number;
+    seed?: number;
+  }): Float32Array;
+```
+
+ENGINE EXTENSION (since API\_MINOR 72, `BATCHED_MESH_MINOR`): `count` instance matrices (column-major, 16 numbers each: an InstancedMesh's `instanceMatrix.array.set(...)`, or `Matrix4.fromArray(m, i * 16)`) from the origin in a `"line"` (each `spacing` on from the one before: a number steps along x), a `"grid"` (rows of `columns` along x, the rows along z, `spacing` apart; `columns` defaults to √count rounded up) or a `"circle"` (of `radius` about the origin in the xz plane, from +x towards +z; by default the one whose neighbours are `spacing` apart). Each is moved by up to `jitter` along each axis (a number: along x and z) and turned about +y by up to `yaw` radians, the same for the same `seed` (a whole number, default 0) on every platform.
+
 ### InstancedMesh
 
 *class*
@@ -8488,9 +10033,29 @@ export class InstancedMesh extends Mesh<Material> { … }
 
   ENGINE EXTENSION, not three.js (since API\_MINOR 26; three.js's InstancedMesh and BatchedMesh have no levels of detail): its farther levels, nearest first. Level 0 is its own geometry and material.
 
-- `setLevels(levels: readonly InstanceLevel[]): this;`
+- `setLevels(levels: readonly InstanceLevel[], options?: InstanceLevelOptions): this;`
 
   ENGINE EXTENSION, not three.js (since API\_MINOR 26): per-instance levels of detail. Every frame the runtime gives each instance the level of its world distance from the camera it draws (the last level whose `distance` it reaches; the camera's `zoom` is not applied) and draws each level as an instanced batch of its own, its instances bucketed natively; shadow maps draw the level the camera sees. The buckets are made again only when an instance changes level or the instances change, so a still camera costs a distance per instance. A level with `geometry: null` draws nothing (a draw distance beyond which instances are culled), `material` defaults to the mesh's own, and `hysteresis` keeps an instance at a level until that fraction of its distance nearer (three.js `LOD`'s rule). At most 7 levels at finite, non-decreasing distances (else a RangeError); `[]` removes them. Levels draw their whole geometry (the draw range is level 0's); culled, an instance's order within a level is the engine's. Clones and copies share the levels.
+
+  Since API\_MINOR 72 (`LOD_FADE_MINOR`) `options.fade` (0 to 1, a fraction of each level's distance) cross-fades levels: through a band that wide centred on a level's distance an instance draws at both levels, each through a screen-door dither whose pixels are the other's complement (together one level's coverage at every step), the farther level's share growing across the band; its shadow is the level covering more. Hysteresis holds for levels without a band. A band beside a level with `geometry: null` fades it in or out only with `options.fadeOut` (otherwise it is culled at once). Only the instances in a band draw with the dither (the rest keep their early depth). Levels whose materials blend, have a program of their own (ShaderMaterial, `hooks`, MeshPhysicalMaterial), refract or distort, skinned meshes and a LodBudget's choices change at once at the level's distance. Older games' options are not read.
+
+### InstanceLevelOptions
+
+*interface*
+
+`InstancedMesh.setLevels`' options (since API\_MINOR 72, `LOD_FADE_MINOR`).
+
+```ts
+export interface InstanceLevelOptions { … }
+```
+
+- `fade?: number;`
+
+  The cross-fade band's width: 0 (the default, levels change at once) to 1, a fraction of each level's distance, centred on it.
+
+- `fadeOut?: boolean;`
+
+  Whether a band beside a level drawing nothing fades the instances out (and in): false by default, they are culled at once.
 
 ### InstanceLevel
 
@@ -8506,6 +10071,10 @@ export interface InstanceLevel { … }
 - `readonly material?: Material;`
 - `readonly distance: number;`
 - `readonly hysteresis?: number;`
+
+- `readonly fade?: number;`
+
+  Since API\_MINOR 72: the band through which it cross-fades with the level before, as `setLevels` set it (`levels` reads it back).
 
 ## Instanced skinning (since API\_MINOR 43)
 
@@ -8629,7 +10198,7 @@ ENGINE EXTENSION (since API\_MINOR 43, INSTANCED\_SKINNING\_MINOR): samples each
 
 *class*
 
-ENGINE EXTENSION (since API\_MINOR 43, SKIN\_ATTRIBUTES\_MINOR and INSTANCED\_SKINNING\_MINOR): an InstancedMesh with a skin. Its geometry's `skinIndex` and `skinWeight` reach custom materials' vertex hooks as `Vertex.skin_index` and `Vertex.skin_weight`. With `bakedAnimations` each instance is skinned where `setAnimationAt` put it, in every pass, built-in materials and hooks alike (a hook's `Vertex.position` and `normal` arrive skinned, as on a SkinnedMesh); without them the vertices are not moved. Its place in the animations is the instance's custom slot 3 (`instanceCustom` becomes 16 numbers an instance, `customSlots` 4; slots 0 to 2 stay the game's, and `setCustomAt(i, v, 3)` is a RangeError; hooks read slot 3 as `Vertex.instance3`: x the frame of the first clip, y the second's, z the second's weight, w 1; since API\_MINOR 44 w is 2 + the instance's index, its bone overrides' row). It culls by the animations' sphere. It has no levels of detail (`setLevels` with anything but `[]` is a TypeError). Its sync runs in script (InstancedMesh's native sync is for InstancedMesh's own). DIFFERENCES from a SkinnedMesh posed by a mixer: between baked frames the two around are blended linearly (a mixer slerps each bone: at 30 fps the poses differ by well under a pixel for most rigs), and a crossfade blends the two clips' final matrices linearly (a mixer blends each bone's transform, then walks the rig). Motion vectors take each instance's place the frame before from its kept instances, so a crowd's limbs leave no trail under temporal anti-aliasing.
+ENGINE EXTENSION (since API\_MINOR 43, SKIN\_ATTRIBUTES\_MINOR and INSTANCED\_SKINNING\_MINOR): an InstancedMesh with a skin. Its geometry's `skinIndex` and `skinWeight` reach custom materials' vertex hooks as `Vertex.skin_index` and `Vertex.skin_weight`. With `bakedAnimations` each instance is skinned where `setAnimationAt` put it, in every pass, built-in materials and hooks alike (a hook's `Vertex.position` and `normal` arrive skinned, as on a SkinnedMesh); without them the vertices are not moved. Its place in the animations is the instance's custom slot 3 (`instanceCustom` becomes 16 numbers an instance, `customSlots` 4; slots 0 to 2 stay the game's, and `setCustomAt(i, v, 3)` is a RangeError; hooks read slot 3 as `Vertex.instance3`: x the frame of the first clip, y the second's, z the second's weight, w 1; since API\_MINOR 44 w is 2 + the instance's index, its bone overrides' row). It culls by the animations' sphere. Before API\_MINOR 72 it has no levels of detail (`setLevels` with anything but `[]` is a TypeError); since then see "Crowds" below. Its sync runs in script (InstancedMesh's native sync is for InstancedMesh's own). DIFFERENCES from a SkinnedMesh posed by a mixer: between baked frames the two around are blended linearly (a mixer slerps each bone: at 30 fps the poses differ by well under a pixel for most rigs), and a crossfade blends the two clips' final matrices linearly (a mixer blends each bone's transform, then walks the rig). Motion vectors take each instance's place the frame before from its kept instances, so a crowd's limbs leave no trail under temporal anti-aliasing.
 
 ```ts
 export class InstancedSkinnedMesh extends InstancedMesh { … }
@@ -8730,6 +10299,61 @@ ENGINE EXTENSION: a per-instance translation of a root joint beside the rotation
 
   One instance's root offset; null for none.
 
+#### Crowds (since API\_MINOR 72, CROWDS\_MINOR)
+
+ENGINE EXTENSION: levels of detail over the crowd's one baked table, and clips played on the game's clock.
+
+```text
+const lod = generateLods(robot, { levels: [{ ratio: 0.4, maxInfluences: 2 }, { ratio: 0.1, maxInfluences: 1 }] });
+const [mid, far] = lod.levels.slice(1).map((level) => (level.object as SkinnedMesh).geometry);
+crowd.setLevels([
+  { geometry: mid, distance: 15 },
+  { geometry: far, distance: 40 },
+  { geometry: impostorCard, material: cardMaterial, distance: 90 },
+  { geometry: null, distance: 250 },
+]);
+for (let i = 0; i < crowd.count; i++) crowd.playAt(i, "walk", { start: Math.random(), rate: 0.9 + Math.random() * 0.2 });
+// later, one soldier: crowd.playAt(17, "shoot", { fade: 0.2, loop: LoopOnce });
+```
+
+LEVELS: `setLevels` takes InstancedMesh's levels (at most 7, by distance, hysteresis, `null` geometry a cut-off). Each level's geometry is skinned by its own `skinIndex` and `skinWeight` over the mesh's `bakedAnimations`, in every pass: a level `generateLods` made keeps the skin, and its `maxInfluences` and `removeBones` cut the vertex stage's work there (an influence of weight 0 reads nothing). A level whose geometry has no skin draws unskinned (an impostor card, `generateLods`' `impostor`). Bone overrides and root offsets follow an instance to every skinned level; the culling sphere is the animations' for every skinned level. A `LodBudget` may choose the levels as for an InstancedMesh. Levels draw as InstancedMesh's: a batch a level, its instances bucketed natively.
+
+CLOCK: `playAt` gives an instance a clip that the runtime plays on `frame().time`: each frame, before the scene is drawn, it writes the instance's custom slot 3 as `setAnimationAt(index, clip, start + (frame().time - t0) × rate)` would (t0 the time `playAt` was called), to the same numbers. So a crowd that keeps its clips costs the script nothing a frame and sends the runtime nothing; the instances' GPU buffer is still written each frame for those that move. `loop` LoopOnce holds the clip's ends and LoopPingPong goes forth and back. A `fade` crossfades from the clip the instance played on the clock (as setAnimationAt's second clip; none from a place setAnimationAt gave it) and drops the old clip when done. `setAnimationAt` and `stopAt` take an instance off the clock where it stands, and new `bakedAnimations` take every instance off; each then holds that place in `instanceCustom` too, so sending the array whole later keeps it. While an instance plays, slot 3 read back in script (`getCustomAt` is refused for it, `instanceCustom.array`) is what was last written there in script, not the clock's. Copies and clones start with nothing playing, their instances where the source's clock put them; a crowd copied onto stops its own clips. COST: a clip's state an instance (up to the highest index that plays; a crowd that stops playing lets them go, and the playAt that makes them again is charged a fuel unit each) and a little arithmetic an instance a frame for those that play; 5,000 instances playing built a frame in 0.36 ms on hd-1 against 16.3 ms set by setAnimationAt (README).
+
+- `playAt(index: number, clip: number | string | AnimationClip, options?: CrowdPlayOptions): this;`
+
+  Since API\_MINOR 72: instance `index` plays `clip` (an index, name or AnimationClip of the animations) on the game's clock until `setAnimationAt`, `stopAt` or another `playAt`. A TypeError without animations; a RangeError for an instance or clip not there, a start, rate or fade that is not a finite number (fade below 0) or another loop.
+
+- `stopAt(index: number): this;`
+
+  Since API\_MINOR 72: instance `index` leaves the clock, keeping its place.
+
+### CrowdPlayOptions
+
+*interface*
+
+`InstancedSkinnedMesh.playAt`'s options (since API\_MINOR 72).
+
+```ts
+export interface CrowdPlayOptions { … }
+```
+
+- `start?: number;`
+
+  The clip's time (seconds) now; default 0.
+
+- `rate?: number;`
+
+  How fast its time runs against the game's, negative backwards; default 1.
+
+- `loop?: number;`
+
+  LoopRepeat (default), LoopOnce or LoopPingPong.
+
+- `fade?: number;`
+
+  Seconds to crossfade from the clip the instance played on the clock; default 0.
+
 ## Levels of detail generation (since API\_MINOR 40)
 
 ### SimplifyModifier
@@ -8743,7 +10367,77 @@ export class SimplifyModifier { … }
 ```
 
 - `constructor();`
-- `modify(geometry: BufferGeometry, count: number): BufferGeometry;`
+
+- `modify(geometry: BufferGeometry, count: number, options?: SimplifyOptions): BufferGeometry;`
+
+  `options` (since API\_MINOR 72, `MESH_BUILD_MINOR`; older games' are not read): given, even empty, the result keeps groups, morph targets, skin and every attribute generateLods' levels keep, with its measured error in `userData.lodError`.
+
+### SimplifyOptions
+
+*interface*
+
+`SimplifyModifier.modify`'s options (since API\_MINOR 72).
+
+```ts
+export interface SimplifyOptions { … }
+```
+
+- `error?: number;`
+
+  As few triangles as stay within this distance of the geometry, in place of `count`.
+
+- `maxInfluences?: number;`
+- `removeBones?: readonly string[];`
+- `priority?: LodPriority;`
+
+- `skeleton?: Skeleton;`
+
+  The skeleton whose bones `removeBones` and `priority` name.
+
+### LodLevelOptions
+
+*interface*
+
+How one level is made (since API\_MINOR 72): one of `ratio`, `triangles`, `vertices` and `error`, else generateLods' `ratio`.
+
+```ts
+export interface LodLevelOptions { … }
+```
+
+- `ratio?: number;`
+
+  Its triangles as a fraction of the level's before.
+
+- `triangles?: number;`
+
+  At most so many triangles, or vertices (fewer than the mesh can go down to give what it can).
+
+- `vertices?: number;`
+
+- `error?: number;`
+
+  As few triangles as stay within this distance of the mesh, measured both ways, in the geometry's units. With `thin`, the loose pieces left move no farther than this as they are enlarged, but the pieces dropped are not measured: a dropped leaf may be farther from what is left. `maxInfluences` and `removeBones` add their own error to it.
+
+- `maxInfluences?: number;`
+
+  The most joints a vertex keeps, 1 to 4 (default 4); the weights are shared out again. A vertex whose weights change completely counts as an error of 2.5% of the mesh's size, as everywhere in these levels: an allowance for usual poses, not a bound in extreme ones.
+
+- `removeBones?: readonly string[];`
+
+  Bones that move nothing here, by name (a trailing `*` takes any ending), and those below them: their weights go to the nearest bone kept above.
+
+### LodPriority
+
+*interface*
+
+Where detail matters more (since API\_MINOR 72): how many times an error counts (0.001 to 1000) where bones of these names move the mesh, and on the groups of materials of these names, or of these `materialIndex`es (a trailing `*` takes any ending). Of several that match, the most exact says, whatever their order: a full name before a pattern, a longer pattern before a shorter one, a material's name before its index.
+
+```ts
+export interface LodPriority { … }
+```
+
+- `bones?: Readonly<Record<string, number>>;`
+- `materials?: Readonly<Record<string, number>>;`
 
 ### GenerateLodsOptions
 
@@ -8755,9 +10449,20 @@ ENGINE EXTENSION: `generateLods`'s options.
 export interface GenerateLodsOptions { … }
 ```
 
-- `levels?: number;`
+- `levels?: number | readonly LodLevelOptions[];`
 
-  Levels made beyond the mesh's own: 1 to 16 (default 3; an InstancedMesh takes at most 7). Fewer come back where another level would not drop a twentieth of the triangles.
+  Levels made beyond the mesh's own: 1 to 16 (default 3; an InstancedMesh takes at most 7). Fewer come back where another level would not drop a twentieth of the triangles. Since API\_MINOR 72 (`MESH_BUILD_MINOR`) also 1 to 16 levels each with its own measure: `[{ error: 0.01 }, { triangles: 500, maxInfluences: 2 }]`.
+
+- `maxInfluences?: number;`
+
+  Since API\_MINOR 72, as the next three (older games' are not read): every level's `maxInfluences` and `removeBones`, where it has none of its own. Bones are a SkinnedMesh's (a TypeError without).
+
+- `removeBones?: readonly string[];`
+- `priority?: LodPriority;`
+
+- `minLod?: number;`
+
+  The level to start at (default 0, the mesh itself): finer ones are left out of the LOD, for a small device. Not for an InstancedMesh.
 
 - `ratio?: number;`
 
@@ -8799,13 +10504,81 @@ export interface GenerateLodsOptions { … }
 export function generateLods(mesh: InstancedMesh, options?: GenerateLodsOptions): InstancedMesh;
 ```
 
-ENGINE EXTENSION (since API\_MINOR 40; before it a TypeError): levels of detail from a mesh's simplified geometries, made by quadric half-edge collapse as `SimplifyModifier` makes them, every surviving vertex keeping all its own attributes (UV seams, normals, colors, tangents and skin weights exactly) and open borders kept. Each level has about `ratio` of the triangles of the one before and its error in world units (the farthest any source vertex lies from it, how far a texture slid or changed weights could move a vertex, how far thinning moved one; more than the level before's, a level no farther off replacing it so no two switch at one distance) in its geometry's `userData.lodError`. A level shows from the camera distance where that error spans `errorPx` pixels on a `screenHeight`-pixel viewport: `error × screenHeight / (2 tan(fov / 2) × errorPx)`.
+ENGINE EXTENSION (since API\_MINOR 40; before it a TypeError): levels of detail from a mesh's simplified geometries, made by quadric half-edge collapse as `SimplifyModifier` makes them, every surviving vertex keeping all its own attributes (UV seams, normals, colors, tangents and skin weights exactly; since API\_MINOR 72, `UV_CHANNELS_MINOR`, `uv1` to `uv3` too, their seams as `uv`'s) and open borders kept. Each level has about `ratio` of the triangles of the one before and its error in world units (the farthest any source vertex lies from it, how far a texture slid or changed weights could move a vertex, how far thinning moved one; more than the level before's, a level no farther off replacing it so no two switch at one distance) in its geometry's `userData.lodError`. A level shows from the camera distance where that error spans `errorPx` pixels on a `screenHeight`-pixel viewport: `error × screenHeight / (2 tan(fov / 2) × errorPx)`.
 
-For a Mesh: a three.js `LOD` taking the mesh's name and transform, level 0 a mesh of its own geometry and each further level one of a simplified geometry, all sharing its material and shadow flags (a SkinnedMesh's levels are SkinnedMeshes bound to its skeleton); the mesh itself is left as it was. For a BufferGeometry: the same with a new MeshStandardMaterial. For an InstancedMesh: `setLevels` with the simplified geometries and their distances, and the mesh back. A geometry with more than one group is a TypeError (one group, as built-in shapes have, carries over as a group of the whole level). The work is native, charged to the call's fuel in proportion to what it did; a geometry has at most 1,048,576 vertices and triangles (RangeError).
+For a Mesh: a three.js `LOD` taking the mesh's name and transform, level 0 a mesh of its own geometry and each further level one of a simplified geometry, all sharing its material and shadow flags (a SkinnedMesh's levels are SkinnedMeshes bound to its skeleton); the mesh itself is left as it was. For a BufferGeometry: the same with a new MeshStandardMaterial. For an InstancedMesh: `setLevels` with the simplified geometries and their distances, and the mesh back. One group, as built-in shapes have, carries over as a group of the whole level. Since API\_MINOR 72 (`MESH_BUILD_MINOR`) so do several (borders between them stay closed, and groups over the same triangles, the passes of one surface, share them in every level) and morph targets, relative or not: the levels share one `morphTargetInfluences` array, and a level's error is measured with each target fully on too. Before, and for an InstancedMesh, more than one group is a TypeError. The work is native, charged to the call's fuel in proportion to what it did; a geometry has at most 1,048,576 vertices and triangles (RangeError).
 
 ```ts
 export function generateLods(target: Mesh | BufferGeometry, options?: GenerateLodsOptions): LOD;
 ```
+
+## Cluster levels of detail (since API\_MINOR 72, `CLUSTER_LOD_MINOR`)
+
+### ClusterGeometryOptions
+
+*interface*
+
+`buildClusterGeometry`'s options.
+
+```ts
+export interface ClusterGeometryOptions { … }
+```
+
+- `hookMargin?: number;`
+
+  World units every cluster's bounds grow by, for vertices a skin or a vertex hook moves that far (default 0).
+
+- `fallbackError?: number;`
+
+  World units the `fallback` geometry is off at most (default 0: the source's own detail).
+
+- `clusterTriangles?: number;`
+
+  Triangles a cluster holds at most (1 to 128; default 128).
+
+- `groupClusters?: number;`
+
+  Clusters a group aims for (2 to 64; default 16).
+
+- `tolerance?: number;`
+
+  Vertices closer than this merge first (default 0: equal ones).
+
+### ClusterGeometry
+
+*class*
+
+ENGINE EXTENSION (since API\_MINOR 72, `CLUSTER_LOD_MINOR`): a geometry made a hierarchy of clusters by `buildClusterGeometry`. Its attributes are the source's position, normal, uv, uv1 to uv3, color, tangent, skinIndex and skinWeight for its own vertices; its index holds every level's clusters, coarsest first, and its `drawRange` is the source's detail (the last level's elements), as every level drawn at once would overlap. A Mesh or SkinnedMesh drawing it at that range (or every element) draws, for each view, the crack-free cut the view needs, chosen on the CPU every frame (`renderer.clusterLod`): clusters wholly outside a view are left out of it, unless the mesh's `frustumCulled` is false. What is not cut draws the draw range: an InstancedMesh, BatchedMesh, lines, a mesh whose hierarchy the mesh budget refused (with a warning), and objects past the parts a pass has room for (16,384 draws together). Raycasts hit the draw range too: the source's triangles, not the cut drawn. Another draw range draws as given. With ray-traced shadows its meshes cast into the shadow maps (their cuts) rather than the traced scene. `clone` gives one sharing the hierarchy; constructing one is a TypeError.
+
+```ts
+export class ClusterGeometry extends BufferGeometry { … }
+```
+
+- `private constructor();`
+- `readonly isClusterGeometry: true;`
+- `readonly clusterCount: number;`
+- `readonly groupCount: number;`
+- `readonly levels: number;`
+
+- `readonly sourceTriangles: number;`
+
+  The source's triangles (after merging vertices).
+
+- `readonly fallback: BufferGeometry;`
+
+  The fixed cut at `fallbackError` world units, sharing this geometry's attributes: one mesh for a physics trimesh, or anything else wanting one.
+
+- `clone(): ClusterGeometry;`
+
+### buildClusterGeometry
+
+*function*
+
+```ts
+export function buildClusterGeometry(geometry: BufferGeometry, options?: ClusterGeometryOptions): Promise<ClusterGeometry>;
+```
+
+ENGINE EXTENSION (since API\_MINOR 72, `CLUSTER_LOD_MINOR`): a promise of `geometry` made a hierarchy of clusters (at most 128 triangles each, grouped and simplified level by level by the engine's simplifier, the same bits on every platform). It rejects with a TypeError for a geometry without positions and a RangeError for one past 1,048,576 vertices or triangles. The work is native and done in the call (the promise is resolved when it returns), charged to its fuel in proportion to what it did.
 
 ## The levels of detail's triangle budget (since API\_MINOR 45)
 
@@ -8912,7 +10685,7 @@ export class LodBudget { … }
 
 *class*
 
-Points (three.js `Points`): a square per vertex of the geometry's `position` in its draw range, colored by its `color` attribute when the material has `vertexColors`. Each point counts as a mesh instance (a scene draws at most 65,536 points in 1,024 Points objects); points cast no shadows.
+Points (three.js `Points`): a square per vertex of the geometry's `position` in its draw range, colored by its `color` attribute when the material has `vertexColors`; from host API 1.72 (`GLTF_THREE_MINOR`) a geometry with an index draws its index's vertices in its order, the draw range counting indices (three.js r185's). Each point counts as a mesh instance (a scene draws at most 65,536 points in 1,024 Points objects); points cast no shadows.
 
 ```ts
 export class Points extends Object3D { … }
@@ -8921,6 +10694,16 @@ export class Points extends Object3D { … }
 - `constructor(geometry?: BufferGeometry, material?: PointsMaterial);`
 - `geometry: BufferGeometry;`
 - `material: PointsMaterial;`
+
+- `morphTargetInfluences?: number[];`
+
+  Morph targets (host API 1.72, `GLTF_THREE_MINOR`; three.js r185's): each target's influence and its index by name, as GLTFLoader gives a morphed points primitive (its mesh's `weights` and `extras.targetNames`). Points draw unmorphed.
+
+- `morphTargetDictionary?: Record<string, number>;`
+
+- `updateMorphTargets(): void;`
+
+  Makes `morphTargetInfluences` and `morphTargetDictionary` for the geometry's morph attributes (host API 1.72).
 
 ### ParticleVector
 
@@ -8932,6 +10715,127 @@ export type ParticleVector = { x: number; y: number; z: number } | readonly [num
 
 Three numbers: a Vector3 (or anything with x, y and z) or \[x, y, z\].
 
+### ParticleLifeState
+
+*type*
+
+```ts
+export type ParticleLifeState = "active" | "inactive" | "complete";
+```
+
+Since API\_MINOR 72 (`EFFECT_LIFECYCLE_MINOR`): where an emitter's or effect's life cycle is. "active": in a loop or the delay before one; "inactive": spawning no more (its loops ended or `stop`), its particles living on; "complete": nothing lives and it will spawn no more.
+
+### ParticleBurstKey
+
+*interface*
+
+Since API\_MINOR 72: a burst key of a loop: `count` particles (or a whole number from \[min, max\]) at `time` seconds into each loop (default 0), again each `every` seconds of it (0, the default: once; else 0.01 or more), each time with `probability` (0 to 1, default 1). Chances and counts are a hash of the emitter's seed, the loop, the key and the repeat, so a restart repeats them.
+
+```ts
+export interface ParticleBurstKey { … }
+```
+
+- `time?: number;`
+- `count: number | readonly [number, number];`
+- `every?: number;`
+- `probability?: number;`
+
+### ParticleLifecycleOptions
+
+*interface*
+
+Since API\_MINOR 72 (`EFFECT_LIFECYCLE_MINOR`): when an emitter or effect spawns, as options when made or `set` and as its members. An emitter none of them touch is as before and costs nothing more; one that does keeps a timeline, stepped each frame (a few script instructions, and one native call a frame while stepped by it).
+
+```ts
+export interface ParticleLifecycleOptions { … }
+```
+
+- `duration?: number;`
+
+  A loop's seconds (0.001 to 1e6; default Infinity: one loop that never ends). Its rate spawns within a loop only.
+
+- `loops?: number;`
+
+  Loops before it goes inactive (whole, 1 or more, or Infinity; default 1).
+
+- `delay?: number;`
+
+  Seconds before each loop (0 to 3600, default 0).
+
+- `startRandom?: number;`
+
+  Up to this many seconds more before the first loop (0 to 3600, default 0), by the emitter's seed.
+
+- `inactive?: "complete" | "kill" | "continue";`
+
+  What follows its last loop or a `stop`: "complete" (default; its particles live on, then it completes), "kill" (they go at once and it completes) or "continue" (they live on and it stays inactive: never complete, `play` starts it again).
+
+- `bursts?: readonly ParticleBurstKey[];`
+
+  Burst keys of each loop, as many as needed.
+
+- `playbackRate?: number;`
+
+  Its time's speed (0 to 16, default 1; 0 holds it), on top of the emitter's or effect's own clock (`timeScale`, `unscaled`), which its life cycle keeps as its particles do. A CPU emitter at a rate other than 1 is stepped by its timeline.
+
+- `fixedStep?: number | null;`
+
+  Steps of exactly this many seconds (0.001 to 0.25; null, the default: the frame's delta), as many as the frame's time holds (the rest carried to the next), so one age gives one picture at any frame rate, and `seek` runs exactly the steps playing does. Drawn as the last step left them (no interpolation). Bursts wait for the next step; on the GPU tiers those past its capacity waiting from earlier frames are let go (they would spawn nothing), as on the CPU. A CPU emitter's steps (with a playback rate other than 1 too) hand their events (`on`) to the emitters spawning on them, which spawn them at their own next step.
+
+- `autoDispose?: boolean;`
+
+  Disposed and taken out of its parent once complete.
+
+- `onFinished?: ((target: any) => void) | null;`
+
+  Called once each time it completes (a CPU emitter's after the frame's emitters step, so what it changes in the scene is synced before they next do; not if an earlier callback that frame played it again).
+
+### ParticleLifecycle
+
+*interface*
+
+The members `ParticleLifecycleOptions` give an emitter or effect (since API\_MINOR 72).
+
+```ts
+export interface ParticleLifecycle { … }
+```
+
+- `duration: number;`
+- `loops: number;`
+- `delay: number;`
+- `startRandom: number;`
+- `inactive: "complete" | "kill" | "continue";`
+- `bursts: ParticleBurstKey[];`
+- `playbackRate: number;`
+- `fixedStep: number | null;`
+- `autoDispose: boolean;`
+- `onFinished: ((target: any) => void) | null;`
+- `readonly state: ParticleLifeState;`
+
+- `readonly age: number;`
+
+  Seconds played since made, `play` or `restart` (times its playback rate).
+
+- `readonly loop: number;`
+
+  The loop it is in (from 0).
+
+- `play(): this;`
+
+  Starts again from age 0 where inactive or complete (its particles left live go on); nothing where active.
+
+- `stop(options?: { clear?: boolean }): this;`
+
+  Spawns no more: inactive, then as `inactive` says; `{ clear: true }` lets its particles go and completes it at once.
+
+- `restart(): this;`
+
+  Its particles gone, its random numbers and clock from the start, playing from age 0.
+
+- `seek(seconds: number): this;`
+
+  As played from a restart to `seconds` (0 to 600), now. With a `fixedStep` a CPU emitter holds exactly the particles playing there does (from where it is now: one that moved while playing differs); without, steps of a 60th of a second. A GPU emitter runs at most 64 passes for it (equal ones, close to playing). Charged as `prewarm`. Its events (`on`) are not handed on: the emitters spawning on them spawn nothing for a seek.
+
 ### ParticleEmitterOptions
 
 *interface*
@@ -8939,7 +10843,7 @@ Three numbers: a Vector3 (or anything with x, y and z) or \[x, y, z\].
 A `ParticleEmitter`'s settings (since API\_MINOR 37). Vectors are in the emitter's space: its axes and scale.
 
 ```ts
-export interface ParticleEmitterOptions { … }
+export interface ParticleEmitterOptions extends ParticleLifecycleOptions { … }
 ```
 
 - `capacity?: number;`
@@ -8948,7 +10852,7 @@ export interface ParticleEmitterOptions { … }
 
 - `material?: Material;`
 
-  Point sprites: a `PointsMaterial` (default: a new one). Instanced: any mesh material (default: a new `MeshBasicMaterial`).
+  Point sprites: a `PointsMaterial` (default: a new one). Instanced: any mesh material (default: a new `MeshBasicMaterial`). Since API\_MINOR 72 (`SPRITE_LOOKS_MINOR`) a mesh material on the instances whose program (any of its hooks, or a ShaderMaterial's shaders: one module) names `instance1` or `instance2` reads each particle's own numbers in `Vertex.instance1`: its velocity in the world (xyz, units a second) and age in seconds (w); and `instance2`: its life in seconds, a random number of its own (0 to 1, the same each frame, from the seed and its spawn number), its spawn number (exact to 2^24) and its size factor (the size ramp and spreads, before the instance's scale). `instance` keeps a turning sprite's turn. Writing them costs a unit of fuel each 16 particles a step. Older games' slots 1 to 3 hold zeros.
 
 - `geometry?: BufferGeometry | null;`
 
@@ -8958,9 +10862,9 @@ export interface ParticleEmitterOptions { … }
 
   The random stream's seed, an integer 0 to 2^32 − 1 (default 1).
 
-- `rate?: number;`
+- `rate?: number | ParticleValue;`
 
-  Particles a second, spread evenly through each frame (default 0: only bursts).
+  Particles a second, spread evenly through each frame (default 0: only bursts). Since API\_MINOR 72 (`PARTICLE_MODULES_MINOR`) also a curve over the emitter's age, `{ curve: [[seconds, rate], ...] }` (`by` "emitterAge", the default here; see `ParticleValue`).
 
 - `life?: number | readonly [number, number];`
 
@@ -8970,9 +10874,9 @@ export interface ParticleEmitterOptions { … }
 
   "world" (default): particles spawn where the emitter is and stay in the world as it moves on. "local": they move with it.
 
-- `shape?: "point" | "box" | "sphere" | "shell" | "ring" | "disc";`
+- `shape?: "point" | "box" | "sphere" | "shell" | "ring" | "disc" | "cone" | "cylinder" | "torus" | "hemisphere" | "grid" | ParticleMeshShape | ParticleCurveShape;`
 
-  Where particles start round the emitter's origin (or a burst's point): "point" (default), "box" (anywhere within ±`extent` on each axis), "sphere" (anywhere within radius `extent`) or "shell" (on that sphere). Since API\_MINOR 40 also "ring" (on a circle of radius `extent` in the emitter's XZ plane) and "disc" (anywhere within it).
+  Where particles start round the emitter's origin (or a burst's point): "point" (default), "box" (anywhere within ±`extent` on each axis), "sphere" (anywhere within radius `extent`) or "shell" (on that sphere). Since API\_MINOR 40 also "ring" (on a circle of radius `extent` in the emitter's XZ plane) and "disc" (anywhere within it). Since API\_MINOR 72 (`PARTICLE_MODULES_MINOR`) also "cone" (its tip at the origin, opening along +Y: base radius `extent.x`, height `extent.y`), "cylinder" (radius `extent.x`, `extent.y` above and below the origin), "torus" (in the XZ plane: the tube's centre `extent.x` from the origin, the tube `extent.y` across, at most `extent.x`), "hemisphere" (the upper half of "sphere") and "grid" (`grid` points on each axis evenly filling the box of `extent`, taken in turn by the spawns, x fastest). Each fills its volume evenly; with `surface` they spawn on its surface instead (a cone's or cylinder's side). Since API\_MINOR 72 (`PARTICLE_SOURCES_MINOR`) also a mesh (`ParticleMeshShape`) or a curve (`ParticleCurveShape`).
 
 - `extent?: number | ParticleVector;`
 
@@ -9000,25 +10904,25 @@ export interface ParticleEmitterOptions { … }
 
   Acceleration in units a second squared (default 0).
 
-- `drag?: number;`
+- `drag?: number | readonly [number, number] | ParticleValue;`
 
-  Each frame's velocity is divided by 1 + drag × delta (default 0).
+  Each frame's velocity is divided by 1 + drag × delta (default 0). Since API\_MINOR 72 also \[min, max\] (each particle its own) or a curve (`ParticleValue`), 0 to 10,000.
 
-- `size?: number | readonly number[];`
+- `size?: number | readonly number[] | ParticleValue;`
 
-  A size factor, or 1 to 8 of them evenly spaced over each life (default 1). Points: times the material's `size` (pixels, or with `sizeAttenuation` world units as three.js's PointsMaterial). Instances: the instance's scale.
+  A size factor, or 1 to 8 of them evenly spaced over each life (default 1). Points: times the material's `size` (pixels, or with `sizeAttenuation` world units as three.js's PointsMaterial). Instances: the instance's scale. Since API\_MINOR 72 also a range or curve (`ParticleValue`: `{ range: [min, max] }`, `{ curve, by }`), in place of the ramp: by "speed" stretches sparks as they fly.
 
-- `color?: ColorInput;`
+- `color?: ColorInput | ParticleValue<ColorInput>;`
 
-  The particles' color (default white; linear values above 1 bloom): multiplies the material's color.
+  The particles' color (default white; linear values above 1 bloom): multiplies the material's color. Since API\_MINOR 72 also a range of two colors or a curve of colors (`ParticleValue`), in place of `colors`: by "speed" colors embers by how fast they fly.
 
 - `colors?: readonly ColorInput[];`
 
   1 to 8 colors evenly spaced over each life, in place of `color`.
 
-- `opacity?: number | readonly number[];`
+- `opacity?: number | readonly number[] | ParticleValue;`
 
-  0 to 1, or 1 to 8 values evenly spaced over each life (default 1): multiplies the material's opacity (a `transparent` material shows it).
+  0 to 1, or 1 to 8 values evenly spaced over each life (default 1): multiplies the material's opacity (a `transparent` material shows it). Since API\_MINOR 72 also a range or curve (`ParticleValue`).
 
 - `twinkle?: ParticleTwinkle | null;`
 
@@ -9066,9 +10970,9 @@ Since API\_MINOR 40 (PARTICLE\_FORCES\_MINOR; unknown options before). Forces an
 
   A wobble drawn about each particle's path (it does not move the particle): an amplitude, or \{ amplitude (a number or per axis; x and y follow a sine, z its cosine, so equal x and z sway in a circle), frequency (cycles a second, or \[min, max\], each particle its own; default 1) \}. Each particle has its own phase, hashed as twinkle's.
 
-- `velocityMode?: "cone" | "planar" | "radial";`
+- `velocityMode?: "cone" | "planar" | "radial" | "point" | "vortex";`
 
-  How `speed` is pointed: "cone" (default: within `spread` of `direction`), "planar" (anywhere in the plane across `direction`: a ring of spray) or "radial" (out from the origin through the spawn point, `direction` at the origin).
+  How `speed` is pointed: "cone" (default: within `spread` of `direction`), "planar" (anywhere in the plane across `direction`: a ring of spray) or "radial" (out from the origin through the spawn point, `direction` at the origin). Since API\_MINOR 72 also "point" (out from `velocityPoint` through the spawn point) and "vortex" (round `direction` through the origin, counterclockwise seen from its tip; none for a spawn on it).
 
 - `sizeSpread?: number;`
 
@@ -9095,12 +10999,420 @@ Since API\_MINOR 40 (PARTICLE\_FORCES\_MINOR; unknown options before). Forces an
   Since API\_MINOR 40 (`PARTICLE_ROTATION_MINOR`; an unknown option before): each particle's angle as it spawns, in radians (default 0; −10^6 to 10^6), plus up to ± `rotationSpread` of its own (default 0; π: any angle). With `spin` it turns at `spin` radians a second (the same range; default 0), plus up to ± `spinSpread` of its own (default 0), so confetti flutters each at its own pace: its angle at age a is its start plus its spin × a (no drag, no ramp). Each particle's share of the spreads (and its axis) is hashed from its spawn number and the seed, never drawn from the random stream, so nothing else about the particles changes and live ones turn too. Point sprites (and `lit`, `soft` or `billboard` quads) turn in the view about their centres, counterclockwise on the screen for a positive angle (as three.js's `SpriteMaterial.rotation`), their `map` with them; instances turn about `rotationAxis`.
 
 - `rotationSpread?: number;`
-- `spin?: number;`
+
+- `spin?: number | readonly [number, number] | ParticleValue;`
+
+  Since API\_MINOR 72 also \[min, max\] (each particle its own) or a curve (`ParticleValue`: by "life" a spin that changes as it ages), radians a second; `spinSpread` is added. A spin that varies (or slows with `angularDrag`) is kept step by step, not worked out from the age.
+
 - `spinSpread?: number;`
 
 - `rotationAxis?: ParticleVector | null;`
 
   Since API\_MINOR 40: the axis instances turn about, in the particles' space (made a unit vector; not zero). Default null: each particle an axis of its own, uniform over the sphere, so debris tumbles. Point sprites and their quads ignore it.
+
+- `sort?: ParticleSort;`
+
+  Since API\_MINOR 72 (PARTICLE\_SORT\_MINOR; an unknown option before): the order its particles draw in, sorted natively each frame (a stable radix sort: equal keys keep spawn order). "none" (the default): spawn order, oldest first. "view": by depth along the camera's view direction, the deepest first, so blended sprites cover what is behind them (three.js sorts whole objects, not points). "distance": by distance from the camera, the farthest first (round a wide view or a camera inside the cloud). "age": the oldest first, the youngest on top. "youngest": the youngest first, the oldest on top. "view" and "distance" follow `renderer.camera` as of the frame's step (spawn order without one) and re-sort a paused emitter's particles as it moves (and a paused emitter given a new sort draws in it at once). A sorted step costs one more unit of fuel each 8 particles. GPUParticleEmitter checks it alike but sorts only on its "cpu" tier.
+
+- `lights?: { ratio?: number; intensity?: number; range?: number; max?: number } | null;`
+
+  Since API\_MINOR 72 (`LIGHT_CONTROLS_MINOR`; an unknown option before; Niagara's Light Renderer): a share of its particles light the scene, each a point light at its place of its color times its opacity and `intensity` (0 to 65504, default 1), whose `distance` is `range` (above 0, default 2) and decay 2, so a spark that fades dims its light. `ratio` (0 to 1, default 1) is the share that light, fixed for each particle's life (by its spawn number and the seed), the oldest of them first, at most `max` (1 to 64, default 8). They are clustered lights, unshadowed, ranked with the scene's others past 64 (see Lights), and cost one more unit of fuel each 8 particles a step. Null (the default) for none. Other values are a TypeError (not an object) or a RangeError where it is set. GPUParticleEmitter has no lights.
+
+- `ribbon?: ParticleRibbon | null;`
+
+  Since API\_MINOR 72 (RIBBONS\_MINOR; an unknown option before): its particles drawn joined into ribbons (trails behind a rate's sparks, streamers, a lattice's lines) in place of points or instances, built natively each step: see `ParticleRibbon`. Default null. The emitter then draws with a MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial or MeshStandardMaterial (made with a ribbon and no material: a new transparent MeshBasicMaterial not writing depth), which takes the ribbons' vertex hook and is made double-sided, and has no geometry; a TypeError at the sync otherwise. `sort` does not apply. A step costs a unit of fuel more each 16 segments. Ribbons are instances of the game's (`engine.limits.instances`): past those left they are cut from the end, with a warning, never an error (the emitters cut in a frame share one warning).
+
+- `facing?: ParticleSpriteFacing;`
+
+  Since API\_MINOR 72 (`SPRITE_LOOKS_MINOR`; an unknown option before): which way each sprite's quad faces. "camera" (the default): toward the camera's place. "plane": parallel to the camera's view plane (its edges the screen's, so wide sprites do not turn as they pass the view's edges, and they roll with the camera). "velocity": its up along the particle's velocity, turned about it toward the camera (camera-facing while it is still). "normal": the emitter's own XY plane, facing its +Z with its +Y up, following the emitter as it turns (ripples and decals on a surface: turn the emitter to lie on it). `{ axis }`: its up along `axis`, turned about it toward the camera (a cylindrical billboard: grass, flames, light shafts). `{ normal, up }`: facing `normal` with `up` (default +Y; +Z where `normal` is along +Y) up. Vectors are in the particles' space (the emitter's with `space: "local"`, followed as it turns; else the world's). Lit sprites are lit by the quad's own normal. Point sprites drawn with any of these sprite options (all but their defaults) draw as quads `material.size` across, as `billboard` does. The sprite looks are a TypeError with a geometry, a ribbon or a material other than a PointsMaterial (at the sync). Quads facing other than "camera" (or with a `pivot` or pixel sizes) are not stretched: a TypeError beside `stretch`. ENGINE EXTENSION (Niagara's sprite facing and alignment modes).
+
+- `pivot?: readonly [number, number] | { x: number; y: number };`
+
+  Since API\_MINOR 72: the point of the quad at the particle, from 0 to 1 across it from its bottom left (default \[0.5, 0.5\]: its centre; three.js's `Sprite.center`); it turns about it. −1,000 to 1,000 each way.
+
+- `cameraOffset?: number;`
+
+  Since API\_MINOR 72: each sprite moved this many world units toward the camera (away for a negative number; −1e6 to 1e6, default 0), its size kept: so a flame's quads clear the log they sit in, or a muzzle flash draws over the gun. Stretched quads move too.
+
+- `sizeUnits?: "world" | "pixels";`
+
+  Since API\_MINOR 72: "world" (the default): sizes in world units. "pixels": `material.size` (times the ramps and spreads) is pixels of the window (its drawing buffer, as `frame().height` counts them, whatever the scene's render scale, dynamic resolution or upscaler; the same count in a render target), kept as the camera moves (perspective or orthographic): markers, sparkles seen from far away. Not given (or null), a ParticleEmitter that draws points without its looks (not `lit`, `soft` or `billboard`) sizes them as those points (three.js's): with `sizeAttenuation` false, or under a camera other than a PerspectiveCamera, `size` times the window's display scale (`frame().scale`, not `setPixelRatio`'s) in pixels of the window (in a render target too, where plain points count the target's); stretched quads stay in world units.
+
+- `nearFade?: number | readonly [number, number] | null;`
+
+  Since API\_MINOR 72: sprites fading near the camera, by their view depth: a distance d fades from none at d to all at 0; `[from, to]` from none at `to` to all at `from` (0 ≤ from &lt; to ≤ 1e6). Null (default): none. Each sprite by its place. A ParticleEmitter's `ribbon` takes none (a TypeError); a GPUParticleEmitter's beams, ribbons and trails fade each vertex by its own, on the GPU tiers.
+
+- `sphericalOpacity?: number;`
+
+  Since API\_MINOR 72: each sprite's opacity that of a sphere seen through the quad, by how much of it a ray through each pixel crosses: the density is the optical depth through its centre, 0 (default) none, near 0 the thickness itself (a round soft puff), 100 at most (opaque but a thin rim); `1 - e^(-density t)` over the centre's for a thickness t (0 at the quad's inscribed circle, 1 at its centre), so the corners are clear. Smoke and dust that read as round volumes rather than flat cards. A TypeError beside `distortion`. ENGINE EXTENSION (Unreal's SphericalParticleOpacity).
+
+- `macroUv?: { center?: Vector3 | readonly [number, number, number]; radius?: number } | null;`
+
+  Since API\_MINOR 72: the material's map laid across all the particles at once, on the view's plane about `center` (a point in the world, default the origin), `radius` world units (1e-6 to 1e9, default 1) from its middle to its sides, so overlapping sprites show one continuous texture (a cloud's noise that does not repeat per quad) rather than each its own copy. The map's offset, repeat and rotation apply on top. Null (default): each quad its own map. A TypeError beside `flipbook` or `distortion`. ENGINE EXTENSION (Unreal's ParticleMacroUV, without its view parallax).
+
+- `flipbook?: import("starhermit:particles").ParticleFlipbook | null;`
+
+  Since API\_MINOR 72: a GPUParticleEmitter's sprite sheet, as there (`starhermit:particles`' `ParticleFlipbook`).
+
+- `stretch?: number | import("starhermit:particles").ParticleStretch | null;`
+
+  Since API\_MINOR 72: a GPUParticleEmitter's velocity-stretched quads, as there (`ParticleStretch`; a number is `{ speed }`).
+
+- `temperature?: number | readonly [number, number];`
+
+  Since API\_MINOR 72: a GPUParticleEmitter's black-body glow, as there: each particle's temperature at birth in kelvin (a number or \[min, max\], its own share of the range), its `cooling` and `glow`.
+
+- `cooling?: number;`
+- `glow?: number;`
+
+- `distortion?: import("starhermit:particles").ParticleDistortion | null;`
+
+  Since API\_MINOR 72: a GPUParticleEmitter's distortion, as there (`ParticleDistortion`): its quads draw the scene behind them bent.
+
+Since API\_MINOR 72 (PARTICLE\_MODULES\_MINOR; unknown options before): the built-in modules. Points and axes they take (a force's `at`, a kill volume) are in the emitter's space, placed by its node each frame, so they move and turn with it; radii and strengths are in the particles' units. Values that differ per particle are hashed from its spawn number and the seed, never drawn from the random stream, so adding one changes nothing else. An emitter using any steps its particles one at a time (still deterministic, natively and in browsers alike), and each particle's step costs more fuel by what it uses: one more for any range or curve, one a force (four for "noise"), one a kill volume. One using none steps and costs as before.
+
+- `surface?: boolean;`
+
+  Spawns on the shape's surface, not in its volume (default false): "box" on its faces, "sphere" as "shell", "disc" as "ring", a cone's or cylinder's side, a torus's or hemisphere's surface.
+
+- `jitter?: number;`
+
+  Up to ± this on each axis added to each spawn's place (default 0), so a "grid" is not too even.
+
+- `grid?: number | ParticleVector;`
+
+  A "grid" shape's points on each axis (a number: each), 1 or more, 1,048,576 at most together (default 4).
+
+- `velocityPoint?: ParticleVector;`
+
+  `velocityMode: "point"`'s point, in the emitter's space (default its origin).
+
+- `inheritVelocity?: number;`
+
+  The share of the emitter's own velocity (how far its node moved over the frame) a "world" space spawn starts with, −1,000 to 1,000 (default 0): sparks thrown from a moving wheel. Frames it is paused or idle count too: a burst after a quiet spell inherits the node's velocity over its own frame. The first frame after `set()` turns it, `ratePerUnit` or `interpolate` on (none was), inherits nothing and spawns nothing per unit, as a new emitter's first frame.
+
+- `ratePerUnit?: number;`
+
+  Spawns each unit the emitter's node travels, evenly along its path from the last frame's place to this one's, each aged by when it passed there (default 0), so a trail's spacing is the same at any frame rate. In "local" space they spawn at the origin. A node that jumps far spawns along the jump (at most the capacity); the way it moves while the emitter is paused spawns nothing.
+
+- `interpolate?: boolean;`
+
+  `rate`'s spawns placed where the emitter was within the frame (its node's last place and axes blended to this frame's), not all where it is now (default false), so a fast emitter leaves an even stream, not clumps. `ratePerUnit`'s always are.
+
+- `angularDrag?: number;`
+
+  A particle's spin is divided by 1 + angularDrag × delta each frame (default 0), so tumbling debris slows.
+
+- `forces?: readonly ParticleForce[] | null;`
+
+  Accelerations on each particle (8 at most; default none).
+
+- `kill?: readonly ParticleKill[] | null;`
+
+  Volumes particles die in, or outside (8 at most; default none).
+
+- `on?: ParticleEvents | null;`
+
+  Since API\_MINOR 72 (PARTICLE\_EVENTS\_MINOR; an unknown option before): what spawns on its particles' events, in the same frame's step (Niagara's events and event handlers): see `ParticleEvents`. Default none.
+
+### ParticleMeshShape
+
+*interface*
+
+Since API\_MINOR 72 (`PARTICLE_SOURCES_MINOR`): a `ParticleEmitter`'s spawns on a mesh (Niagara's static and skeletal mesh locations, and mesh reproduction sprites with `on: "triangles"`). The mesh is where the scene has it each frame, skinned as it is drawn; its arrays are read when the shape is set and again when its attributes' versions change. Spawns pick their triangle natively and skin only its three corners, so a spawn costs no script and the same on a mesh of a hundred triangles or a million (picked by a table of running totals built natively when set, on the worker pool for large meshes, booked on the game's heap). Velocities, `speed` and `direction` stay in the emitter's space; spawns are placed in the particles' (use `space: "world"` for a mesh elsewhere in the scene), a burst's `at` and `jitter` about that place; "radial" velocities point along the surface's normal. Spawns while the mesh is not in the graph are dropped. A step costs, past its particles', a unit of fuel each 4 spawns or attached particles on a mesh (each 1.33 on a skinned one, each 8 on bones or a curve), and one each 16 bones or instances placed (8 bones on "bones"). Events' spawns (`on`) are placed where their event was.
+
+```ts
+export interface ParticleMeshShape { … }
+```
+
+- `mesh: Mesh;`
+
+  A Mesh, SkinnedMesh or InstancedMesh (each drawn instance alike), not a BatchedMesh; a geometry loaded with `setResidency("gpu")` is read natively.
+
+- `on?: "surface" | "vertices" | "edges" | "triangles" | "bones";`
+
+  "surface" (default: anywhere on its triangles, each as likely as its area, three.js's MeshSurfaceSampler), "vertices", "edges" (anywhere along a triangle's sides, by length), "triangles" (each triangle's centre in turn, the size factor the side of a square twice its area, so a burst of as many as it has covers it) or "bones" (a SkinnedMesh's skeleton: anywhere along the line from a bone to its parent, each bone alike).
+
+- `bones?: readonly (Bone | string)[];`
+
+  On "bones": the bones (or their names; default all of them).
+
+- `radius?: number;`
+
+  On "bones": spawns within this distance of the bone's line (and the normal speed away from it). Default 0.
+
+- `weight?: string;`
+
+  An attribute (with a component: "color.r", default x) whose values weigh each triangle (times the sum of its corners'), edge (their mean) or vertex, as three.js's `setWeightAttribute`; not below 0.
+
+- `attach?: boolean | number;`
+
+  Each particle follows its place on the moving surface (true, or a share 0 to 1 of its movement), then moves on its own: embers ride a running character. Default false. Attached particles are held as rows (no column steps).
+
+- `normalSpeed?: number | readonly [number, number];`
+
+  A speed along the surface's normal (smooth with normals, else the triangle's own; away from a bone), or \[min, max\]. Default 0.
+
+### ParticleCurveShape
+
+*interface*
+
+Since API\_MINOR 72 (`PARTICLE_SOURCES_MINOR`): a `ParticleEmitter`'s spawns along a three.js Curve (Niagara's spline locations) in the emitter's space: its `getSpacedPoints(divisions)` taken when the shape is set (set it again after changing the curve), spawns anywhere along them by length.
+
+```ts
+export interface ParticleCurveShape { … }
+```
+
+- `curve: Curve<Vector3> | Curve<Vector2>;`
+
+- `radius?: number;`
+
+  Within this distance of it (default 0), on that ring with `surface`.
+
+- `surface?: boolean;`
+
+- `points?: number;`
+
+  This many points evenly spaced by length from end to end, taken in turn by the spawns (default 0: anywhere).
+
+- `divisions?: number;`
+
+  The points the curve is read at, 1 to 65,535 (default 200).
+
+- `normalSpeed?: number | readonly [number, number];`
+
+  A speed away from the curve, or \[min, max\]. Default 0.
+
+### ParticleValue
+
+*interface*
+
+```ts
+export interface ParticleValue<T = number> { … }
+```
+
+- `range?: readonly [T, T];`
+- `curve?: readonly (readonly [number, T])[];`
+- `curves?: readonly [readonly (readonly [number, T])[], readonly (readonly [number, T])[]];`
+- `by?: "life" | "speed" | "emitterAge";`
+
+### ParticleForce
+
+*interface*
+
+Since API\_MINOR 72: a force on an emitter's particles, an acceleration in units a second squared from `at` (default the origin) and `axis` (default +Y; made a unit vector) in the emitter's space. Within `radius` of `at` (default 0: everywhere) it is scaled by `(1 − distance / radius)^falloff` (a whole number 0 to 4, default 0), none past it.
+
+```ts
+export interface ParticleForce { … }
+```
+
+- `type: "point" | "line" | "vortex" | "noise" | "limit" | "distance";`
+
+  "point": pulls towards `at` (a negative strength pushes). "line": towards the line through `at` along `axis`. "vortex": round that line, counterclockwise seen from the axis's tip (unlike `vortex`, which moves the air, it needs no drag). "noise": along a smooth noise field in the particles' space, `scale` units across (default 1), drifting `change` cells a second (default 0). "limit": holds each particle's speed to `strength` units a second at most. "distance": a spring holding particles `radius` from `at`, `strength` times how far they are off.
+
+- `at?: ParticleVector;`
+- `axis?: ParticleVector;`
+
+- `strength?: number | readonly [number, number] | ParticleValue;`
+
+  Default 1; a range or a curve (each particle its own).
+
+- `radius?: number;`
+- `falloff?: number;`
+- `scale?: number;`
+- `change?: number;`
+
+### ParticleKill
+
+*interface*
+
+Since API\_MINOR 72: a kill volume, one of `box` (half extents, a number: a cube; about `at`, along the emitter's axes), `sphere` (a radius about `at`), `slab` (\[low, high\]: between the planes `normal · p = low` and `= high`) or `plane` (below `normal · p = plane`), in the emitter's space. Particles inside die (`inside`, the default), or with `inside: false` those outside.
+
+```ts
+export interface ParticleKill { … }
+```
+
+- `box?: number | ParticleVector;`
+- `sphere?: number;`
+- `slab?: readonly [number, number];`
+- `plane?: number;`
+- `at?: ParticleVector;`
+
+- `normal?: ParticleVector;`
+
+  Default +Y; made a unit vector.
+
+- `inside?: boolean;`
+
+### ParticleSpriteFacing
+
+*type*
+
+```ts
+export type ParticleSpriteFacing =
+  | "camera"
+  | "plane"
+  | "velocity"
+  | "normal"
+  | { axis: ParticleVector }
+  | { normal: ParticleVector; up?: ParticleVector };
+```
+
+Since API\_MINOR 72 (`SPRITE_LOOKS_MINOR`): which way a particle sprite faces (`ParticleEmitterOptions.facing`).
+
+### ParticleEventKind
+
+*type*
+
+```ts
+export type ParticleEventKind = "spawn" | "death" | "collide" | "every";
+```
+
+Since API\_MINOR 72: what a particle's event is. "spawn": it spawned (by the rate, a burst or another emitter's event); "death": it reached the end of its life or a collider that kills; "collide": it met a collider (`floor`, `colliders`; once a step at most, the first it met faster than the step's gravity and forces would press it in, by more than a thousandth of its speed, and, where it touched that collider in its last two steps, faster than four times the step's whole pull too, so one at rest on a surface or in a corner, or sliding along one, sends no more, while one sliding into a steep rise of the same collider does); "every": its age passed a whole number of `interval`s (a location event: trails of embers).
+
+### ParticleEventHandler
+
+*interface*
+
+Since API\_MINOR 72: another emitter spawning on this one's events.
+
+```ts
+export interface ParticleEventHandler { … }
+```
+
+- `emitter: ParticleEmitter;`
+
+  The emitter spawning: a ParticleEmitter, or a GPUParticleEmitter while it runs on its "cpu" tier.
+
+- `count?: number;`
+
+  Particles at each event (default 1), bursts at the particle's place in the world (the spawning emitter's shape's offset about it).
+
+- `probability?: number;`
+
+  The share of events spawned on (0 to 1, default 1), chosen by a hash of the particle, its age and the spawning emitter's seed: a replay spawns on the same.
+
+- `inherit?: readonly ("velocity" | "color" | "size")[];`
+
+  What the spawns take from the particle: "velocity" (added to their own), "color" (their tint: its ramp's color times its burst's) and "size" (their size factor). Default none.
+
+- `follow?: boolean;`
+
+  Whether the spawns move with the particle whose event spawned them while it lives (default false; Niagara's particle attribute reader): each step, after its emitter's step and before theirs, each moves as its parent moved in that step (its colliders' pushes and bounces included), its own velocity, forces and colliders on top, so embers ride a shell however it turns and bounces. The emitter spawning on the events notes its particles' places before each step for this (16 bytes a particle of its capacity, booked with its events). One whose parent died moves on alone; a stuck one stays. An emitter's particles follow one handler's at most: a second following handler into the same emitter (from any emitter, or a copy's) is a RangeError.
+
+### ParticleEvents
+
+*interface*
+
+Since API\_MINOR 72: an emitter's `on`. Each kind lists the emitters spawning on it (at most 8 handlers together). The emitters step in their handlers' order each frame, each after those it spawns on, so a shell's death bursts its sparks in the frame it dies, and emitters no handler joins step together on the worker pool, to the same particles. A set (or a constructor) whose handlers would loop (an emitter spawning on its own particles' events, through others or not) or chain more than 4 emitters spawning on each other's is a RangeError and changes nothing. A `copy` (or `clone`) spawns into what its source spawns into; where that would loop (into the copy itself) it has no handlers, and where its handlers are refused otherwise (a second following handler into one emitter, or the heap) it is a RangeError, the copy made without handlers. A handler's emitter disposed: the handler goes. A paused emitter spawns on no events, and one spawned into steps each frame. A step logs at most its capacity of events (at least 64, at most 4,096; the rest are lost); a spawn on one is a burst (as many wait as the emitter's capacity), and costs what a burst's particles cost. The room for a step's events and as many kept is made when `on` is set, for the capacity then (128 bytes an event, and the places a following handler needs, booked on the game's heap: a RangeError where it has not that left), and stays until `on` is set again. A `prewarm` runs the emitters spawning on its events with it. Events are cosmetic: never decide scores or results with them.
+
+```ts
+export interface ParticleEvents { … }
+```
+
+- `spawn?: readonly ParticleEventHandler[] | null;`
+- `death?: readonly ParticleEventHandler[] | null;`
+- `collide?: readonly ParticleEventHandler[] | null;`
+- `every?: readonly ParticleEventHandler[] | null;`
+
+- `interval?: number;`
+
+  The seconds of a particle's age between its "every" events (0.001 to 3,600, default 0.1).
+
+- `keep?: readonly ParticleEventKind[] | null;`
+
+  Kinds kept for `drainEvents` (default none): as many as the step's log holds wait, the rest are lost and counted.
+
+### ParticleReading
+
+*interface*
+
+Since API\_MINOR 72: one live particle as `find` gives it.
+
+```ts
+export interface ParticleReading { … }
+```
+
+- `id: number;`
+
+  Its spawn number: the emitter's spawns before it (mod 2^32), the same all its life (Niagara's persistent ID).
+
+- `position: Vector3;`
+
+  In the world for a world-space emitter, in the emitter's space for a local one.
+
+- `velocity: Vector3;`
+- `age: number;`
+- `life: number;`
+
+### ParticleField
+
+*type*
+
+```ts
+export type ParticleField = "position" | "velocity" | "age" | "life" | "id" | "color" | "size" | "opacity";
+```
+
+Since API\_MINOR 72: a particle's fields `read` writes.
+
+### ParticleRibbon
+
+*interface*
+
+Since API\_MINOR 72: which particles a ParticleEmitter's ribbons join and how they look. Spawns join ribbons by their spawn number, so nothing is kept a particle: with `count`, spawns take turns (spawn k joins ribbon k mod count, after spawn k − count), the newest at each ribbon's head; with `grid` (Niagara's grid ribbon IDs), spawns fill the cells of an x × y × z grid in order (x fastest, then the next grid) and each line of cells along `along` is a ribbon, from its first cell: burst particles at a lattice's points and two emitters, along "x" and along "z", draw a mesh of ribbons. Each ribbon is one strip through its particles as `Trail`'s is (mitred joins, Catmull-Rom tessellation), its width at a particle the particle's size times `width`, its color, opacity and age the particle's.
+
+```ts
+export interface ParticleRibbon { … }
+```
+
+- `count?: number;`
+
+  Ribbons the spawns take turns joining (1 to 16,384, default 1).
+
+- `grid?: readonly number[] | null;`
+
+  Cells across, then up, then deep (1 to 3 whole numbers, the rest 1; at most 16,777,216 cells); in place of `count`.
+
+- `along?: "x" | "y" | "z";`
+
+  The axis a grid's ribbons run along (default "x").
+
+- `width?: number;`
+
+  Times each particle's size (default 1).
+
+- `facing?: "camera" | "custom";`
+
+  "camera" (default) or "custom" (`axis`, in the particles' space).
+
+- `axis?: ParticleVector;`
+
+- `twist?: number;`
+
+  As `TrailOptions`': radians a unit of length.
+
+- `uv?: "stretch" | "tile" | "age" | { mode?: "stretch" | "tile" | "age"; perUnit?: number };`
+
+  As `TrailOptions`', except that "tile" measures from the ribbon's head over its length now, so the map slides as particles come and go.
+
+- `uv2?: "stretch" | "tile" | "age" | { mode?: "stretch" | "tile" | "age"; perUnit?: number };`
+- `tessellation?: "adaptive" | number;`
+
+- `maxSegments?: number;`
+
+  The most segments a ribbon (default 1,024).
+
+- `mitreLimit?: number;`
+
+### ParticleSort
+
+*type*
+
+```ts
+export type ParticleSort = "none" | "view" | "distance" | "age" | "youngest";
+```
+
+Since API\_MINOR 72: how a ParticleEmitter orders its particles (see `ParticleEmitterOptions.sort`).
 
 ### ParticleCollider
 
@@ -9206,6 +11518,18 @@ export interface ParticleBurstOptions { … }
 
   Spawned at random points of their lives (same place and velocity), not at age 0: an ambient field shows at once despite a fade-in.
 
+- `size?: number;`
+
+  Since API\_MINOR 72 (`PARTICLE_ATTRIBUTES_MINOR`; this and the next two ignored before): multiplies the size ramp for these particles all their lives (0 to 65,504; default 1).
+
+- `velocity?: ParticleVector;`
+
+  Since API\_MINOR 72: the velocity they start with in place of the emitter's `velocity`, in its space; its `velocitySpread` and `speed` are added as for others.
+
+- `life?: number | readonly [number, number];`
+
+  Since API\_MINOR 72: the seconds they live in place of the emitter's `life` (0.001 or more; a pair is the shortest and the longest).
+
 ## Audio in the scene (three.js r185's audio objects, host API 1.37)
 
 starhermit:audio's graph placed by the scene: an `AudioListener` (on a camera, usually) moves `context.listener`, and each `PositionalAudio` its PannerNode, once a frame after the scene's sync, ramping to where their objects are over the frame's delta as three.js does (a PositionalAudio only while it plays; since API\_MINOR 42, `AUDIO_FOLLOW_SUSPENDED_MINOR`, while the context is suspended they set their parameters at its time instead of ramping, so a held mixer clock never fills the automation queue). They need starhermit:audio imported and `SPATIAL_AUDIO_MINOR` (37): a TypeError otherwise. Buffers are starhermit:audio's `AudioBuffer`s (`context.decodeAudioData`, `createBuffer`); sounds of clips placed in 3D are `play(clip, { position })`, which follow the same listener.
@@ -9310,6 +11634,30 @@ export class PositionalAudio extends Audio { … }
 - `setMaxDistance(value: number): this;`
 - `setDirectionalCone(coneInnerAngle: number, coneOuterAngle: number, coneOuterGain: number): this;`
 
+### PositionalAudioHelper
+
+*class*
+
+Since API\_MINOR 72 (`AUDIO_VOICES_MINOR`; older games' `starhermit:scene` has no such name): three.js's PositionalAudioHelper (examples/jsm/helpers), a PositionalAudio's panner cone as lines in its object's XZ plane, facing +z: the inner cone in green, the outer in yellow (its material hidden when both angles match), `range` metres long. Add it to the sound and call `update()` after the cone changes. The same vertices, groups and materials as three.js's; it draws as one line whose vertex colours are its materials' colours, with the inner material's other settings.
+
+```ts
+export class PositionalAudioHelper extends Line { … }
+```
+
+- `constructor(audio: PositionalAudio, range?: number, divisionsInnerAngle?: number, divisionsOuterAngle?: number);`
+- `readonly type: string;`
+- `audio: PositionalAudio;`
+- `range: number;`
+- `divisionsInnerAngle: number;`
+- `divisionsOuterAngle: number;`
+
+- `material: any;`
+
+  `[outer, inner]`: two LineBasicMaterials (three.js's).
+
+- `update(): void;`
+- `dispose(): void;`
+
 ### ParticleEmitter
 
 *class*
@@ -9339,7 +11687,15 @@ export class ParticleEmitter extends Object3D { … }
 
 - `paused: boolean;`
 
-  A paused emitter neither moves nor spawns (its particles still draw).
+  A paused emitter neither moves nor spawns (its particles still draw; since API\_MINOR 72 ribbons facing the camera still turn to it).
+
+- `timeScale: number;`
+
+  Since API\_MINOR 72 (`TIME_SCALE_MINOR`): its particles move at this many times the game's time (0 to 16; 1; RangeError otherwise).
+
+- `unscaled: boolean;`
+
+  Since API\_MINOR 72: its particles keep real time (`frame().unscaledDelta`, times `timeScale`), whatever the game's time scale.
 
 - `readonly count: number;`
 
@@ -9359,7 +11715,7 @@ export class ParticleEmitter extends Object3D { … }
 
 - `prewarm(seconds: number): this;`
 
-  Since API\_MINOR 38 (absent before): runs it `seconds` (0 to 600) ahead now, from where it is, as frames of at most 0.25 s would, paused or not, so a steady emitter starts full. Charged as those steps (one unit each and one each 8 particles), each before it runs. Since API\_MINOR 40 it runs the settings a `set` made this frame (1.38 and 1.39 ran the last frame's until the sync sent them).
+  Since API\_MINOR 38 (absent before): runs it `seconds` (0 to 600) ahead now, from where it is, as frames of at most 0.25 s would, paused or not, so a steady emitter starts full. Charged as those steps (one unit each and one each 8 particles), each before it runs. Since API\_MINOR 40 it runs the settings a `set` made this frame (1.38 and 1.39 ran the last frame's until the sync sent them). Since API\_MINOR 72 one with `on` runs with the emitters spawning on its events (and on theirs), a step each in turn as frames step them, so its particles' deaths during the prewarm leave their bursts; each is charged as its own prewarm.
 
 - `clear(): this;`
 
@@ -9368,6 +11724,36 @@ export class ParticleEmitter extends Object3D { … }
 - `dispose(): void;`
 
   Lets its particles and its capacity go; it draws nothing after.
+
+- `read(fields: readonly ParticleField[], out: Float32Array | Float64Array): number;`
+
+  Since API\_MINOR 72 (PARTICLE\_EVENTS\_MINOR; absent before): its live particles' `fields` (1 to 8, each once) one particle after another into `out`, oldest first, as many as fit (one copy, no other memory); returns how many. Positions as `ParticleReading`'s; "position", "velocity" and "color" (linear RGB: its ramp's times its burst's tint) are three numbers, the rest one; "size" (its size factor) and "opacity" are as drawn, twinkle included. Ids are exact in a Float64Array, and in a Float32Array up to 16,777,216. As of the last frame's step. Costs one unit of fuel, and one each 8 fields written.
+
+- `find(id: number): ParticleReading | null;`
+
+  Since API\_MINOR 72: the live particle of spawn number `id`, or null where it has died (or is not yet born); found by halving the pool, charged a unit and one each 8 particles looked at.
+
+- `drainEvents(out: Float32Array | Float64Array): { count: number; dropped: number };`
+
+  Since API\_MINOR 72: the events its `on.keep` keeps, oldest first, `ParticleEmitter.EVENT_STRIDE` (16) numbers each into `out`, as many as fit (the rest wait for the next call): its kind's index in `EVENT_KINDS`, the particle's id, position (3), velocity (3), age, color (3), size and, for "collide", the surface's normal (3; zero otherwise); `count` written, and `dropped`, the kept kinds' events lost since the last call. Costs a unit of fuel and one each 4 events.
+
+- `static readonly EVENT_STRIDE: 16;`
+
+  Since API\_MINOR 72: the numbers `drainEvents` writes an event.
+
+- `static readonly EVENT_KINDS: readonly ParticleEventKind[];`
+
+  Since API\_MINOR 72: the event kinds, by the index `drainEvents` writes.
+
+### ParticleEmitter
+
+*interface*
+
+Since API\_MINOR 72 (`EFFECT_LIFECYCLE_MINOR`): its life cycle.
+
+```ts
+export interface ParticleEmitter extends ParticleLifecycle { … }
+```
 
 ### TextLabelOptions
 
@@ -9566,6 +11952,10 @@ export interface TweenOptions { … }
 
   Starts paused.
 
+- `unscaled?: boolean;`
+
+  Since API\_MINOR 72 (`TIME_SCALE_MINOR`): steps by the frame's unscaled delta, whatever the game's time scale (menus, interface).
+
 - `onComplete?: () => void;`
 
   Once it finishes (not when stopped), after its end values were written.
@@ -9674,6 +12064,16 @@ export class Line extends Object3D { … }
 - `geometry: BufferGeometry;`
 - `material: LineBasicMaterial;`
 
+- `morphTargetInfluences?: number[];`
+
+  Morph targets (host API 1.72, `GLTF_THREE_MINOR`; three.js r185's): each target's influence and its index by name, as GLTFLoader gives a morphed lines primitive. Lines draw unmorphed.
+
+- `morphTargetDictionary?: Record<string, number>;`
+
+- `updateMorphTargets(): void;`
+
+  Makes `morphTargetInfluences` and `morphTargetDictionary` for the geometry's morph attributes (host API 1.72).
+
 ### LineSegments
 
 *class*
@@ -9697,6 +12097,407 @@ export class LineLoop extends Line { … }
 ```
 
 - `readonly isLineLoop: true;`
+
+## Helpers, thick lines, normal and depth materials (host API 1.72)
+
+three.js r185's helpers and its Line2 addon, names and behaviour (`DEBUG_DRAW_MINOR`; an older game's scene has none of these names). Helpers are ordinary objects: add them to the scene, or to an object. Those that follow something (a light, a camera, a box, a plane, a skeleton) follow it each frame as the scene syncs, while they are in the scene, as three's `updateMatrixWorld` does; BoxHelper and SpotLightHelper follow on `update()`, as in three. They draw one pixel wide, untoned.
+
+### BasicDepthPacking
+
+*const*
+
+```ts
+export const BasicDepthPacking: 3200;
+```
+
+MeshDepthMaterial's packings (three.js).
+
+### RGBADepthPacking
+
+*const*
+
+```ts
+export const RGBADepthPacking: 3201;
+```
+
+### RGBDepthPacking
+
+*const*
+
+```ts
+export const RGBDepthPacking: 3202;
+```
+
+### RGDepthPacking
+
+*const*
+
+```ts
+export const RGDepthPacking: 3203;
+```
+
+### MeshNormalMaterial
+
+*class*
+
+View-space normals as colours, `n * 0.5 + 0.5` (three.js r185); with `flatShading` each face's. A ShaderMaterial (normal, bump and displacement maps are not read).
+
+```ts
+export class MeshNormalMaterial extends ShaderMaterial { … }
+```
+
+- `constructor(parameters?: { flatShading?: boolean; side?: Side; opacity?: number; transparent?: boolean; wireframe?: boolean });`
+- `readonly type: string;`
+- `readonly isMeshNormalMaterial: true;`
+- `flatShading: boolean;`
+
+### MeshDepthMaterial
+
+*class*
+
+Depth from the camera as grey, 1 near to 0 far (`BasicDepthPacking`), or packed into RGBA, RGB or RG as three.js r185 packs it. A ShaderMaterial (maps are not read).
+
+```ts
+export class MeshDepthMaterial extends ShaderMaterial { … }
+```
+
+- `constructor(parameters?: { depthPacking?: number; side?: Side; opacity?: number; transparent?: boolean; wireframe?: boolean });`
+- `readonly type: string;`
+- `readonly isMeshDepthMaterial: true;`
+- `depthPacking: number;`
+
+### LineMaterial
+
+*class*
+
+Thick lines (three.js r185's LineMaterial): `linewidth` in pixels, or world units with `worldUnits`; `dashed` with `dashScale`, `dashSize`, `gapSize` and `dashOffset`. Each segment is two triangles and its round caps, placed in the vertex stage; 5 km from the origin a line covers the same pixels as at it (the debug-draw-72 check). `resolution` is kept for three's code and not needed (the drawing size is used); `alphaToCoverage` is kept and not drawn.
+
+```ts
+export class LineMaterial extends ShaderMaterial { … }
+```
+
+- `constructor(parameters?: { color?: ColorInput; linewidth?: number; worldUnits?: boolean; dashed?: boolean; dashScale?: number; dashSize?: number; gapSize?: number; dashOffset?: number; opacity?: number; transparent?: boolean; vertexColors?: boolean; depthTest?: boolean; depthWrite?: boolean; toneMapped?: boolean });`
+- `readonly type: string;`
+- `readonly isLineMaterial: true;`
+- `color: Color;`
+- `opacity: number;`
+- `linewidth: number;`
+- `worldUnits: boolean;`
+- `dashed: boolean;`
+- `dashScale: number;`
+- `dashSize: number;`
+- `gapSize: number;`
+- `dashOffset: number;`
+- `resolution: Vector2;`
+- `alphaToCoverage: boolean;`
+
+### LineSegmentsGeometry
+
+*class*
+
+Segments for LineSegments2 (three.js r185): `instanceStart`/`End` (and `instanceColorStart`/`End`, `instanceDistanceStart`/`End`) interleaved attributes, as three makes them.
+
+```ts
+export class LineSegmentsGeometry extends BufferGeometry { … }
+```
+
+- `readonly isLineSegmentsGeometry: true;`
+
+- `instanceCount: number;`
+
+  Segments drawn (all of them after `setPositions`); set it lower to draw only the first ones, as in three.
+
+- `setPositions(array: Float32Array | readonly number[]): this;`
+- `setColors(array: Float32Array | readonly number[]): this;`
+- `fromWireframeGeometry(geometry: BufferGeometry): this;`
+- `fromEdgesGeometry(geometry: BufferGeometry): this;`
+- `fromMesh(mesh: Mesh): this;`
+- `fromLineSegments(lineSegments: LineSegments): this;`
+
+### LineGeometry
+
+*class*
+
+A strip of points for Line2 (three.js r185).
+
+```ts
+export class LineGeometry extends LineSegmentsGeometry { … }
+```
+
+- `readonly isLineGeometry: true;`
+- `setFromPoints(points: readonly { x: number; y: number; z?: number }[]): this;`
+- `fromLine(line: Line): this;`
+
+### LineSegments2
+
+*class*
+
+Thick segments (three.js r185 `LineSegments2`): a Mesh, so they cast no shadows and rays hit nothing (three's line raycast is not supported).
+
+```ts
+export class LineSegments2 extends Mesh { … }
+```
+
+- `constructor(geometry?: LineSegmentsGeometry, material?: LineMaterial);`
+- `readonly type: string;`
+- `readonly isLineSegments2: true;`
+- `geometry: LineSegmentsGeometry;`
+- `material: LineMaterial;`
+
+- `computeLineDistances(): this;`
+
+  Each segment's distances along the line, for dashes.
+
+### Line2
+
+*class*
+
+A thick strip (three.js r185 `Line2`).
+
+```ts
+export class Line2 extends LineSegments2 { … }
+```
+
+- `constructor(geometry?: LineGeometry, material?: LineMaterial);`
+- `readonly isLine2: true;`
+- `geometry: LineGeometry;`
+
+### AxesHelper
+
+*class*
+
+x red, y green, z blue, `size` long.
+
+```ts
+export class AxesHelper extends LineSegments { … }
+```
+
+- `constructor(size?: number);`
+- `readonly type: string;`
+- `setColors(xAxisColor: ColorInput, yAxisColor: ColorInput, zAxisColor: ColorInput): this;`
+- `dispose(): void;`
+
+### GridHelper
+
+*class*
+
+```ts
+export class GridHelper extends LineSegments { … }
+```
+
+- `constructor(size?: number, divisions?: number, color1?: ColorInput, color2?: ColorInput);`
+- `readonly type: string;`
+- `dispose(): void;`
+
+### PolarGridHelper
+
+*class*
+
+```ts
+export class PolarGridHelper extends LineSegments { … }
+```
+
+- `constructor(radius?: number, sectors?: number, rings?: number, divisions?: number, color1?: ColorInput, color2?: ColorInput);`
+- `readonly type: string;`
+- `dispose(): void;`
+
+### BoxHelper
+
+*class*
+
+The world box of an object (and its children) when made or `update()`d.
+
+```ts
+export class BoxHelper extends LineSegments { … }
+```
+
+- `constructor(object?: Object3D, color?: ColorInput);`
+- `readonly type: string;`
+- `object: Object3D | undefined;`
+- `update(): void;`
+- `setFromObject(object: Object3D): this;`
+- `dispose(): void;`
+
+### Box3Helper
+
+*class*
+
+```ts
+export class Box3Helper extends LineSegments { … }
+```
+
+- `constructor(box: Box3, color?: ColorInput);`
+- `readonly type: string;`
+- `box: Box3;`
+- `dispose(): void;`
+
+### PlaneHelper
+
+*class*
+
+```ts
+export class PlaneHelper extends Line { … }
+```
+
+- `constructor(plane: Plane, size?: number, hex?: ColorInput);`
+- `readonly type: string;`
+- `plane: Plane;`
+- `size: number;`
+- `dispose(): void;`
+
+### ArrowHelper
+
+*class*
+
+```ts
+export class ArrowHelper extends Object3D { … }
+```
+
+- `constructor(dir?: Vector3, origin?: Vector3, length?: number, color?: ColorInput, headLength?: number, headWidth?: number);`
+- `readonly type: string;`
+- `line: Line;`
+- `cone: Mesh;`
+- `setDirection(dir: Vector3): void;`
+- `setLength(length: number, headLength?: number, headWidth?: number): void;`
+- `setColor(color: ColorInput): void;`
+- `dispose(): void;`
+
+### DirectionalLightHelper
+
+*class*
+
+```ts
+export class DirectionalLightHelper extends Object3D { … }
+```
+
+- `constructor(light: DirectionalLight, size?: number, color?: ColorInput);`
+- `readonly type: string;`
+- `light: DirectionalLight;`
+- `color: ColorInput | undefined;`
+- `lightPlane: Line;`
+- `targetLine: Line;`
+- `update(): void;`
+- `dispose(): void;`
+
+### HemisphereLightHelper
+
+*class*
+
+```ts
+export class HemisphereLightHelper extends Object3D { … }
+```
+
+- `constructor(light: HemisphereLight, size?: number, color?: ColorInput);`
+- `readonly type: string;`
+- `light: HemisphereLight;`
+- `color: ColorInput | undefined;`
+- `material: MeshBasicMaterial;`
+- `update(): void;`
+- `dispose(): void;`
+
+### PointLightHelper
+
+*class*
+
+```ts
+export class PointLightHelper extends Mesh { … }
+```
+
+- `constructor(light: PointLight, sphereSize?: number, color?: ColorInput);`
+- `readonly type: string;`
+- `light: PointLight;`
+- `color: ColorInput | undefined;`
+- `update(): void;`
+- `dispose(): void;`
+
+### SpotLightHelper
+
+*class*
+
+The light's cone when made or `update()`d (as three).
+
+```ts
+export class SpotLightHelper extends Object3D { … }
+```
+
+- `constructor(light: SpotLight, color?: ColorInput);`
+- `readonly type: string;`
+- `light: SpotLight;`
+- `color: ColorInput | undefined;`
+- `cone: LineSegments;`
+- `update(): void;`
+- `dispose(): void;`
+
+### CameraHelper
+
+*class*
+
+A camera's frustum, cone, up and target, as three draws them.
+
+```ts
+export class CameraHelper extends LineSegments { … }
+```
+
+- `constructor(camera: Camera);`
+- `readonly type: string;`
+- `camera: Camera;`
+- `pointMap: Record<string, number[]>;`
+- `setColors(frustum: Color, cone: Color, up: Color, target: Color, cross: Color): this;`
+- `update(): void;`
+- `dispose(): void;`
+
+### SkeletonHelper
+
+*class*
+
+Lines from each bone to its parent, drawn over everything. Bones an `Animator` of `starhermit:animation` poses show its pose: their lines are read from the animator natively, one call an animator a frame.
+
+```ts
+export class SkeletonHelper extends LineSegments { … }
+```
+
+- `constructor(object: Object3D);`
+- `readonly type: string;`
+- `readonly isSkeletonHelper: true;`
+- `root: Object3D;`
+- `bones: Bone[];`
+- `setColors(color1: Color, color2: Color): this;`
+- `dispose(): void;`
+
+### VertexNormalsHelper
+
+*class*
+
+three.js's addon: each vertex's normal, `size` long (default 1, red), where the object puts it in the world; `update()` after the object moves. Every vertex is drawn (the index and groups are ignored).
+
+```ts
+export class VertexNormalsHelper extends LineSegments { … }
+```
+
+- `constructor(object: Object3D, size?: number, color?: ColorInput);`
+- `readonly type: string;`
+- `readonly isVertexNormalsHelper: true;`
+- `object: Object3D;`
+- `size: number;`
+- `update(): void;`
+- `dispose(): void;`
+
+### VertexTangentsHelper
+
+*class*
+
+three.js's addon: each vertex's `tangent` (as `computeTangents()` makes), `size` long (default 1, cyan), in the world; `update()` after the object moves.
+
+```ts
+export class VertexTangentsHelper extends LineSegments { … }
+```
+
+- `constructor(object: Object3D, size?: number, color?: ColorInput);`
+- `readonly type: string;`
+- `object: Object3D;`
+- `size: number;`
+- `update(): void;`
+- `dispose(): void;`
 
 ### Sprite
 
@@ -9835,6 +12636,8 @@ Spot lights' shadows (`castShadow`, `shadow.mapSize` and the rest of `SpotLightS
 
 Since API\_MINOR 58 (`SHADOW_ATLAS_CASCADES_MINOR`) spots cast beside a directional light's four cascades: where the four maps are taken and the last is a cascade, it becomes a 2 × 2 grid, the cascade drawn in one cell at half the map's side (`mapSize` at least 128) and up to three spots in the others (each at most a cell's side; the three in view, then nearest, win). That cascade draws its casters every frame while it shares (`cascades.cached` waits until the spots stop casting, then draws its cache anew), the spots' maps too (`autoUpdate` false keeps their views but not the map), and the grid takes no more of the effect budget than the cascade's map alone. A game's post program reading the main light's shadow reads the cascade before it. Before 1.58 the fourth cascade is left out while a spot casts.
 
+Since API\_MINOR 72 (`LIGHT_CONTROLS_MINOR`) past 64 clustered lights the 64 that light the view most win instead: each ranks by its brightest channel over the squared distance from the camera to its reach (at least 1), last if its reach lies wholly behind the camera, and one that won the frame before (each of a ParticleEmitter's lights on its own) counts 1.5 times as much, so a light near the edge does not flicker in and out. The winners keep their scene order; the rest are counted in `stats().skippedObjects`. A light without a `distance` reaches only as far as its light stays above `renderer.lightCutoff`.
+
 ### Light
 
 *class*
@@ -9845,6 +12648,18 @@ export abstract class Light extends Object3D { … }
 
 - `color: Color;`
 - `intensity: number;`
+
+- `setTemperature(kelvin: number): this;`
+
+  Since API\_MINOR 72 (`LIGHT_CONTROLS_MINOR`; an engine extension, Unreal's Temperature; absent before): sets `color` to a black body's at `kelvin` (1667 to 25000, else a RangeError) and returns the light: Kang et al.'s fit of the Planckian locus, at luminance 1 in linear sRGB, what lies outside sRGB's gamut clipped (6500 K is near white, 2700 K a warm bulb's, 1900 K a candle's). `intensity` keeps the brightness.
+
+- `volumetricIntensity: number;`
+
+  Since API\_MINOR 72 (`VOLUMETRIC_FOG_MINOR`; Unreal's Volumetric Scattering Intensity; absent before): how much of a directional, point or spot light the volumetric fog (`HeightFog.volumetric`) scatters (0 to 65504, else a RangeError; default 1, 0 none). `copy` takes it.
+
+- `castVolumetricShadow: boolean;`
+
+  Since API\_MINOR 72 (`VOLUMETRIC_FOG_MINOR`): whether the primary directional light's shadow casters shade the volumetric fog (with its `castShadow`; default true). Point and spot lights light it unshadowed. `copy` takes it.
 
 ### AmbientLight
 
@@ -9955,6 +12770,34 @@ export interface LightShadow { … }
        * caster each frame, as without it. Not a boolean is a TypeError;
        * before API_MINOR 40 it is not read. */
       cached?: boolean;
+      /** Since API_MINOR 72 (`SHADOW_FADE_MINOR`), three.js CSM's `fade`
+       * (default false). The cascades are then chosen by view depth, as
+       * the addon's: about each depth where two meet, a band a quarter of
+       * that depth's squared share of the far one (times it; at most the
+       * narrower of the two slices) takes the shadow of one over into the
+       * other's, so no seam shows where their texels differ; and the last
+       * one's shadow fades out across such a band about `maxDistance` (an
+       * eighth of it to either side: from 35 to 45 at 40), past which all
+       * is lit. Each map also covers its bands, so its texels are a little
+       * larger. Points in a band read two maps. It takes every filter
+       * (`receiverPlane`, `penumbra`) and `cached`. Not a boolean is a
+       * TypeError, as the scene syncs; before API_MINOR 72 it is not
+       * read. */
+      fade?: boolean;
+      /** ENGINE EXTENSION (since API_MINOR 72, `FAR_SHADOW_MINOR`): `count`
+       * more maps (default 1) past `maxDistance`, out to `distance` or the
+       * camera's `far`, whichever is nearer, split as the others are. Only
+       * objects whose `castShadow` and `castFarShadow` are both true cast
+       * into them (hills, towers), so a far shadow costs a few draws, not
+       * the whole scene's. They take `count` + `far.count` of the four
+       * shadow maps of a pass, at most 4; each is `mapSize`, with the same
+       * filter, `fade` and `cached`. Where the fourth map is shared with
+       * spot lights' shadows, every caster in it casts. A post program's
+       * `main_light_shadow` reads the last near cascade, not these, so
+       * every caster still shadows it. A count or
+       * distance out of range is a RangeError as the scene syncs; before
+       * API_MINOR 72 it is not read. */
+      far?: { count?: number; distance: number } | null;
     } | null;
   ```
 
@@ -9996,6 +12839,22 @@ export class PointLight extends Light { … }
 - `distance: number;`
 - `decay: number;`
 
+- `power: number;`
+
+  Since API\_MINOR 72 (`LIGHT_CONTROLS_MINOR`; three.js r185's; absent before): the light's lumens, `intensity × 4π`; setting it sets `intensity`.
+
+- `maxDrawDistance: number;`
+
+  Since API\_MINOR 72 (`LIGHT_CONTROLS_MINOR`; an engine extension, Unreal's Max Draw Distance; absent before): past this distance from the camera the light (and its shadow) is left out, as if removed: it takes no light slot and no shadow map. 0 (the default) for none. A finite number 0 or more, else a RangeError. `copy` and `clone` take it, `fadeRange` and `inverseExposureBlend`.
+
+- `fadeRange: number;`
+
+  Since API\_MINOR 72 (`LIGHT_CONTROLS_MINOR`; Unreal's Max Distance Fade Range; absent before): over this much before `maxDrawDistance` the light eases out linearly (its shadow with it), so it does not pop. 0 (the default) for none.
+
+- `inverseExposureBlend: number;`
+
+  Since API\_MINOR 72 (`LIGHT_CONTROLS_MINOR`; Unreal's Inverse Exposure Blend; absent before): the share (0 to 1, default 0) of the light divided by the window's automatic exposure scale (`renderer.exposure.current.scale`), so a gameplay light looks as bright on screen in a dark cave as in the sun: its intensity times `1 + blend × (1 / scale − 1)`. It takes the scale as it last came back, one or two frames late, which automatic exposure's easing hides; without automatic exposure it does nothing. Render targets' passes take the window's scale too, as their images are seen in the window and its exposure scales them.
+
 - `readonly shadow: LightShadow;`
 
   Since API\_MINOR 40, three.js r185's `PointLightShadow` (undefined before): a `PerspectiveCamera(90, 1, 0.5, 500)` per cube face (its far the light's `distance` when set), `mapSize` each face's side (default 512; the map holds the six faces, 3 × `mapSize` square, so at most 1365 a face), `bias` in the face's 0–1 depth, `normalBias` in world units, `radius`, `intensity`, `autoUpdate` and `needsUpdate` as `LightShadow`'s; `PCFShadowMap` filters five lookups on a disk across the direction, `BasicShadowMap` compares the nearest texel, and points nearer than `near` or past `far` are lit, as three.js's `getPointShadow`. The engine has no cube textures: the six faces lie side by side in one 2D depth map.
@@ -10017,6 +12876,17 @@ export class SpotLight extends Light { … }
 - `penumbra: number;`
 - `decay: number;`
 - `readonly shadow: LightShadow;`
+
+- `power: number;`
+
+  Since API\_MINOR 72 (`LIGHT_CONTROLS_MINOR`; three.js r185's; absent before): the light's lumens as three.js counts a spot's, `intensity × π`; setting it sets `intensity`.
+
+- `maxDrawDistance: number;`
+
+  Since API\_MINOR 72 (`LIGHT_CONTROLS_MINOR`): as `PointLight`'s.
+
+- `fadeRange: number;`
+- `inverseExposureBlend: number;`
 
 ### HemisphereLight
 
@@ -10117,7 +12987,7 @@ export class SphericalHarmonics3 { … }
 
 *class*
 
-Irradiance from spherical harmonics, three.js r185's `LightProbe`: the scene's probes add up (each coefficient times its probe's `intensity`; `color` is unused, the position and rotation too) and every lit material (standard, physical, Lambert, Phong, toon, and custom materials' `light` hooks as indirect light) takes `sh.getIrradianceAt(normal) × intensity` along its world normal (the shading normal, normal maps included) per pixel as indirect diffuse light, as ambient light: through `BRDF_Lambert` of the diffuse color, ambient occlusion applied. The coefficients are linear light, any sign, within ±65,504 (others throw when the scene syncs). A scene's probes take two of its 16 extra light slots; a custom material that reads the frame's lights itself sees them as kinds 4 and 5. `LightProbeGenerator` is not offered.
+Irradiance from spherical harmonics, three.js r185's `LightProbe`: the scene's probes add up (each coefficient times its probe's `intensity`; `color` is unused, the position and rotation too) and every lit material (standard, physical, Lambert, Phong, toon, and custom materials' `light` hooks as indirect light) takes `sh.getIrradianceAt(normal) × intensity` along its world normal (the shading normal, normal maps included) per pixel as indirect diffuse light, as ambient light: through `BRDF_Lambert` of the diffuse color, ambient occlusion applied. The coefficients are linear light, any sign, within ±65,504 (others throw when the scene syncs). A scene's probes take two of its 16 extra light slots; a custom material that reads the frame's lights itself sees them as kinds 4 and 5. `LightProbeGenerator` is offered since API\_MINOR 72 (`PROBE_GRID_MINOR`).
 
 ```ts
 export class LightProbe extends Light { … }
@@ -10162,6 +13032,351 @@ export class FogExp2 { … }
 - `color: Color;`
 - `density: number;`
 
+### HeightFogLayer
+
+*interface*
+
+One layer of a `HeightFog`.
+
+```ts
+export interface HeightFogLayer { … }
+```
+
+- `density: number;`
+
+  Its density at `height`, per unit of distance (0 to 1000).
+
+- `falloff: number;`
+
+  How fast it thins above `height` (and thickens below), per unit of height (0 to 1000; 0 is even fog).
+
+- `height: number;`
+
+  The world height where it has `density`.
+
+### HeightFogInscattering
+
+*interface*
+
+`HeightFog`'s directional inscattering.
+
+```ts
+export interface HeightFogInscattering { … }
+```
+
+- `color: Color | "sky";`
+
+  Its colour (linear light, may exceed 1), or `"sky"`.
+
+- `exponent: number;`
+
+  The cone about the light, `pow(cos angle, exponent)` (above 0, at most 1000; default 4).
+
+- `start: number;`
+
+  Where along the view ray it starts (default 0).
+
+### HeightFogParameters
+
+*interface*
+
+```ts
+export interface HeightFogParameters { … }
+```
+
+- `color?: ColorInput;`
+
+  Default white.
+
+- `density?: number;`
+
+  Default 0.02.
+
+- `falloff?: number;`
+
+  Default 0.2.
+
+- `height?: number;`
+
+  Default 0.
+
+- `second?: Partial<HeightFogLayer> | null;`
+
+  A second layer (its fields default as the first's), or null.
+
+- `start?: number;`
+
+  Default 0.
+
+- `cutoff?: number;`
+
+  Default 0 (never).
+
+- `maxOpacity?: number;`
+
+  Default 1.
+
+- `inscattering?: { color?: ColorInput | "sky"; exponent?: number; start?: number } | "sky" | null;`
+
+  `"sky"` for `{ color: "sky" }`; null (the default) for none.
+
+- `volumetric?: VolumetricFogParameters | true | null;`
+
+  Since API\_MINOR 72 (`VOLUMETRIC_FOG_MINOR`): see `HeightFog.volumetric`; true for its defaults, null (the default) for none.
+
+### VolumetricFogSettings
+
+*interface*
+
+`HeightFog.volumetric`'s settings (since API\_MINOR 72, `VOLUMETRIC_FOG_MINOR`): its froxel volume's reach and the medium's look in it. Out-of-bounds fields throw a RangeError at the frame's sync.
+
+```ts
+export interface VolumetricFogSettings { … }
+```
+
+- `distance: number;`
+
+  How far from the camera, along its forward axis, the volume reaches (above the fog's `start`, at most 10000; default 64). The analytic fog covers what lies beyond.
+
+- `anisotropy: number;`
+
+  The Henyey-Greenstein phase's anisotropy g: -0.9 (back toward the light) to 0.9 (on, away from it); default 0.2.
+
+- `albedo: Color;`
+
+  The share of the extinction that scatters, per channel (0 to 1; default white).
+
+- `extinction: number;`
+
+  The fog's density scale in the volume (0 to 100; default 1).
+
+- `emissive: Color;`
+
+  Light the fog gives off per unit of density (linear light, 0 to 65504 a channel; default black).
+
+- `temporal: boolean;`
+
+  Blend each frame's volume with the last frames', reprojected through the camera's last view (default true): steadier, slower to follow lights that move fast.
+
+### VolumetricFogParameters
+
+*interface*
+
+```ts
+export interface VolumetricFogParameters { … }
+```
+
+- `distance?: number;`
+- `anisotropy?: number;`
+- `albedo?: ColorInput;`
+- `extinction?: number;`
+- `emissive?: ColorInput;`
+- `temporal?: boolean;`
+
+### LocalFogVolumeParameters
+
+*interface*
+
+Unreal's Local Fog Volume (since API\_MINOR 72, `VOLUMETRIC_FOG_MINOR`; an engine extension, older games have no such class): fog of its own in a sphere (an ellipsoid whose diameters are `size`) or a box (`size` its sides), then its transform, which a `HeightFog`'s `volumetric` volume holds where it reaches (nothing draws it otherwise, and it has no analytic part past the volume's `distance`). The 16 visible ones nearest the camera count. Its density at a point is `density × (1 - falloff × e) × exp(-heightFalloff × (y - its centre's y))`, `e` the point's distance toward its surface (0 at its centre, 1 at the surface; squared for a sphere's). `copy` and `clone` take its fields. Out-of-bounds fields throw a RangeError at the frame's sync.
+
+```ts
+export interface LocalFogVolumeParameters { … }
+```
+
+- `shape?: "sphere" | "box";`
+
+  Default "sphere".
+
+- `size?: Vector3;`
+
+  Default (1, 1, 1).
+
+- `density?: number;`
+
+  Default 0.2.
+
+- `falloff?: number;`
+
+  Default 0.5.
+
+- `heightFalloff?: number;`
+
+  Default 0.
+
+- `color?: ColorInput;`
+
+  Default white.
+
+- `emissive?: ColorInput;`
+
+  Default black.
+
+### LocalFogVolume
+
+*class*
+
+```ts
+export class LocalFogVolume extends Object3D { … }
+```
+
+- `constructor(options?: LocalFogVolumeParameters);`
+- `readonly isLocalFogVolume: true;`
+- `shape: "sphere" | "box";`
+
+- `readonly size: Vector3;`
+
+  Its extent along its local axes, before its scale.
+
+- `density: number;`
+
+  Its extinction per unit of distance at its centre (0 to 1000).
+
+- `falloff: number;`
+
+  0 even to its surface, 1 falling to none there (0 to 1).
+
+- `heightFalloff: number;`
+
+  Per world unit of height above its centre (0 to 1000).
+
+- `color: Color;`
+
+  The share of its extinction that scatters, per channel (0 to 1).
+
+- `emissive: Color;`
+
+  Light it gives off per unit of density (linear light).
+
+- `clone(recursive?: boolean): this;`
+- `copy(source: Object3D, recursive?: boolean): this;`
+
+### shiftWorldOrigin
+
+*function*
+
+```ts
+export function shiftWorldOrigin(offset: Vector3 | { x: number; y: number; z: number } | readonly [number, number, number]): void;
+```
+
+Moving the world's origin, since API\_MINOR 72 (`WORLD_ORIGIN_MINOR`; older games have none of these names). The scene draws far from its origin as it does near it (`LARGE_WORLD_MINOR`), but physics, particles and other 32-bit simulation lose precision far out; a shift takes the whole world to coordinates about a new origin between frames, so they stay exact near the player.
+
+`shiftWorldOrigin(offset)`: `offset` is the new origin in the current coordinates (\{ x, y, z \} or \[x, y, z\]); everything at `p` is at `p - offset` after it, at once. What moves: the scene's direct children (but those whose `worldOriginFixed` is true, and `HemisphereLight`s, whose position is the sky's direction; a still object's transform is read again), the renderer's camera when it has no parent, lights' targets outside the scene, every `PhysicsWorld` (bodies, colliders, broad phase, the last step's contacts, kinematic targets, `CharacterMover`s; sleeping bodies sleep on, joints and warm starts are kept, and `GeometryCollection`s: where a broken one broke, its debris and what fades), `ParticleEmitter`s and `GPUParticleEmitter`s in the world's space (their particles, and their floors and colliders, which their `options` then read in the new coordinates), `Trail`s, the audio listener and placed sounds (Doppler sees no move), `OccluderSet`s (their meshes traced, and those added, in the new coordinates), the places `OrbitControls`, `MapControls`, `TrackballControls` and the camera rigs keep (`target`, a rig's `center` and `position`, the target `reset()` returns to, …: those of the 64 used last, made, or after the first shift updated, applied, saved or reset (before it, only making one counts as a use), move at each shift, so a target the game writes after a shift is taken as it is and one written before moves; any other takes the shifts since at its next use, so a place written on it before that use moves once more; a vector the game puts in a place's stead, such as `controls.target = player.position`, is its own and does not move; nothing holds a control or rig the game drops; `reset()` puts the object where it was as far as shifts moved it: a camera moved with the scene's roots comes back where it was in the world, and a `position0` the game wrote since is taken as it is), a `CharacterMover`'s `position` and `previousPosition` (as they are read), `FlowGrid`s (each keeps the coordinates it was made in, and its calls, `starhermit:procgen`'s projections, reads and biome scatters onto it, `starhermit:polygon`'s `Region.field` and `starhermit:surfaces`' FlowTexture weights take the game's: see `FlowGrid.originShift`), `FlowMesh`es, and the renderer's history: motion vectors, temporal anti-aliasing and kept shadow maps carry on as though nothing moved, and cascades keep their texels where they were in the world. `starhermit:vehicle`'s cars and flat grounds move; its `Heightfield`s and `Track`s, `starhermit:nav`'s `NavMesh`es and `TiledNavMesh`es and their `Crowd`s keep the coordinates they were made in, and every query takes and gives those of the moment (a tile built after a shift takes its triangles in them; a mesh's bytes, `toBytes` and `tileToBytes`, are in the mesh's own, as are a heightfield's `origin` and a track's `toText`; a `TiledNavMesh`'s `origin` and `tileBounds` follow; a crowd's obstacles, focus points, tracked targets, `state` and `readInto`, a mesh's own tiles' sources, modifiers and invokers, and `EnvironmentQuery` runs, queued ones too, follow). A `ProjectilePool`'s shots, the points they home on and their last hits move with their world. A `RouteAutopilot` drives a moved copy of its line. A `VoxelWorld` stays at the scene's origin (keep it a direct child of the scene) while its `origin`, the chunks it meshed, its debris and its edits follow. Places the game keeps in its own variables do not move (a line handed to a `RouteAutopilot` among them): `onOriginShift` tells it after each shift. Offsets that are whole multiples of a power of two of 16 or more keep every place's bits toward the origin and the frames before and after a shift alike; other offsets round. A RangeError, with nothing moved, when a physics body, a car or a voxel world's corner would end up more than a million units out, or `worldOrigin` would not be a finite number; a TypeError for anything but three finite numbers. It costs fuel for every body, car, voxel world, emitter, trail point, sound, queued query point and node of the scene.
+
+Not moved (the game's to move, or left as they are): `starhermit:terrain`'s terrains (their queries keep their grid's coordinates), lane graphs, `starhermit:world` tables bound to nodes, `CameraDirector` (and an `AxisLock`'s limits; a `PoseFilter`'s smoothed place moves), numbers in settings such as a `HeightFog`'s heights, a `PhysicsWorld`'s `killY` and a sprite look's `macroUv` centre, `TerrainLayers`' and `TerrainSpline`s' places (in their grid's coordinates, as its fields' heights: add `FlowGrid.originShift`), a geometry collection's deltas and saves (in each peer's coordinates), and patterns custom shaders compute from world positions (they are the current coordinates' and move by the offset; a flow program's are its grid's and stay).
+
+### worldOrigin
+
+*const*
+
+```ts
+export const worldOrigin: Vector3;
+```
+
+Where the current coordinates have their origin in the world the game started with: the sum of its shifts, in 64 bits. Read it; each shift sets it.
+
+### toAbsolute
+
+*function*
+
+```ts
+export function toAbsolute(v: Vector3 | { x: number; y: number; z: number } | readonly [number, number, number], target?: Vector3): Vector3;
+```
+
+`v + worldOrigin` (in `target`, a new Vector3 without): a place in the world the game started with, for saves and rooms, whose peers may hold other origins.
+
+### fromAbsolute
+
+*function*
+
+```ts
+export function fromAbsolute(v: Vector3 | { x: number; y: number; z: number } | readonly [number, number, number], target?: Vector3): Vector3;
+```
+
+`v - worldOrigin` (in `target`): a place in the world the game started with, in the current coordinates.
+
+### OriginShiftEvent
+
+*interface*
+
+A shift of the world's origin: by how much and the sum after it.
+
+```ts
+export interface OriginShiftEvent { … }
+```
+
+- `type: "originshift";`
+- `offset: Vector3;`
+- `origin: Vector3;`
+
+### onOriginShift
+
+*function*
+
+```ts
+export function onOriginShift(listener: (event: OriginShiftEvent) => void): () => void;
+```
+
+Calls `listener` after each shift ("originshift"), once everything the engine moves has moved; returns what stops it.
+
+### setAutoOrigin
+
+*function*
+
+```ts
+export function setAutoOrigin(options: { target: Object3D; distance?: number } | null): void;
+```
+
+Shifts the origin by itself (null stops): after each frame's render callback, once `target`'s world position is more than `distance` from the origin on an axis, to the point of a grid `distance` apart nearest it, so the target stays within `distance` of the origin: each shift is on a grid of a power of two, so places it moves toward the origin keep their bits (those it moves away, behind the target, round). `distance` is a power of two from 16 to 1048576 (4096 by default; a RangeError otherwise). Nothing is checked a frame without it.
+
+### HeightFog
+
+*class*
+
+Since API\_MINOR 72 (`HEIGHT_FOG_MINOR`): exponential height fog, the engine's class beside three.js's `Fog` and `FogExp2` (Unreal's Exponential Height Fog as its documentation describes it). Each layer's density is `density × exp(-falloff × (y - height))`, and the fog's amount toward a point is `1 - exp(-∫ density)` along the view ray from `start` (in closed form, so it is exact at any distance), at most `maxOpacity`, none for points nearer than `start` or (a `cutoff` above 0) beyond `cutoff`. Built-in materials whose `fog` is true, blended surfaces, sprites, points and particles take it, and a fog hook's `Fog` is given its colour and amount (as `FogExp2`'s).
+
+`inscattering` brightens the fog toward the primary `DirectionalLight` (the first in the scene): its colour times `pow(max(cos angle, 0), exponent)`, as much as the fog beyond its `start` holds. A scene without a DirectionalLight has none. With `color: "sky"` the fog takes the `SkyAtmosphere` updated last (`starhermit:sky`): its light (`lightColor × lightIntensity`) as the inscattering's colour and, once its environment was first read (`environment` on), its environment's horizon as the fog's. Those are light that is tone mapped as the surfaces are; the fog's own colour, kept until a horizon is read, mixes as `Fog`'s does. Without a sky the fog's own colour and no inscattering.
+
+`VolumeEffects` whose `sceneFog` is true apply it to their effects as they do `Fog` and `FogExp2`.
+
+Out-of-bounds fields throw a RangeError at the frame's sync. A frame with height fog draws its lit materials with the blended cascades' shadow stage (as `shadow.cascades.fade` does) on every backend.
+
+```ts
+export class HeightFog { … }
+```
+
+- `constructor(options?: HeightFogParameters);`
+- `readonly isHeightFog: true;`
+
+- `color: Color;`
+
+  Linear colour (three.js `Fog.color`'s role).
+
+- `density: number;`
+- `falloff: number;`
+- `height: number;`
+- `second: HeightFogLayer | null;`
+
+- `start: number;`
+
+  Where along the view ray the fog starts (0 or more).
+
+- `cutoff: number;`
+
+  Where along the view ray it stops (0 never, else beyond `start`).
+
+- `maxOpacity: number;`
+
+  The most the fog covers (0 to 1).
+
+- `inscattering: HeightFogInscattering | null;`
+
+- `volumetric: VolumetricFogSettings | null;`
+
+  Since API\_MINOR 72 (`VOLUMETRIC_FOG_MINOR`; Unreal's Volumetric Fog; older games' HeightFog has no such field): the fog near the camera held in a lit froxel volume, or null (the default). Set it from its parameters (true for its defaults); it reads back as the settings, whose fields may be changed in place. Each frame after the sync, fragment passes draw the shadow casters into a map of the fog's own seen along the primary `DirectionalLight` (the first in the scene, its `castShadow` and `castVolumetricShadow` on), fill a camera-aligned volume of cells (slices thinner near the camera, out to `distance`) with the fog's density (its layers times `extinction`, and its `LocalFogVolume`s') and the light it scatters toward the camera (the fog's `color` as an even light, the primary light through its map, up to 16 point and spot lights unshadowed, each times its `volumetricIntensity`, and `emissive`), blend them with the last frames' (`temporal`), and integrate them; a quad over the opaque scene and the sky then dims what is behind by the fog and adds its light. The analytic fog starts at `distance` then (so, unlit, the two agree with the closed form), and blended surfaces, sprites and points nearer than `distance` take no fog. Its cells by graphics level: none at quantum (the analytic fog alone), 64 × 32 × 32 at atomic and molecular, 96 × 48 × 48 at cellular and terrestrial, 128 × 64 × 64 at planetary and stellar, 160 × 64 × 64 above (a 512 to 2048 map side), four half-float targets of them and the map counted as the game's render targets. Where the device renders no half floats, or with `distance` no farther than `start`, the fog draws as without it. A game that never sets it pays nothing a frame.
+
+- `clone(): HeightFog;`
+- `toJSON(): unknown;`
+
 ### Scene
 
 *class*
@@ -10194,7 +13409,9 @@ export class Scene extends Object3D { … }
 
   Since API\_MINOR 18: turns a sky background (three.js `backgroundRotation`, as `environmentRotation` turns the environment).
 
-- `fog: Fog | FogExp2 | null;`
+- `fog: Fog | FogExp2 | HeightFog | null;`
+
+  Since API\_MINOR 72 also a `HeightFog`.
 
 - `environment: Texture | null;`
 
@@ -10507,6 +13724,13 @@ fn scene_depth(uv: vec2f) -> f32     view depth of the nearest
                                      precision, see `sceneDepth`)
 fn world_position(uv: vec2f, depth: f32) -> vec3f
 fn camera_position() -> vec3f, fn screen_size() -> vec2f
+fn relative_world_position(uv: vec2f, depth: f32) -> vec3f, fn
+relative_camera_position(), fn world_origin()  (since API_MINOR 72,
+                                     LARGE_WORLD_MINOR) the same
+                                     relative to an origin near the
+                                     camera, precise far from the
+                                     world's; the define
+                                     `shRelativeWorld` as materials'
 fn srgb_to_linear, fn linear_to_srgb
 fn scene_velocity(uv: vec2f) -> vec3f  (since API_MINOR 40, an
                                      engine extension) the scene's
@@ -10567,7 +13791,7 @@ export interface PostShader { … }
 
 - `texture?: Texture | null;`
 
-  Since API\_MINOR 43 (an engine extension): one game texture the program reads (`post_texture`), a 2D texture (a 3D one is a TypeError as the frame syncs), read each frame; a water mask, a fog density map. Ignored before API\_MINOR 43.
+  Since API\_MINOR 43 (an engine extension): one game texture the program reads (`post_texture`), a 2D texture (a 3D one is a TypeError as the frame syncs), read each frame; a water mask, a fog density map. Ignored before API\_MINOR 43. A render target's texture (`renderer.customStencil`) reads as the target everywhere since API\_MINOR 72 (`CUSTOM_DEPTH_MINOR`); before, web pages read zeros there.
 
 ### AntialiasMode
 
@@ -10594,6 +13818,33 @@ export interface Renderer { … }
 - `camera: Camera | null;`
 
   The camera the scene is seen through; nothing 3D draws without one. It need not be in the scene graph.
+
+- `occlusionCulling?: boolean;`
+
+  ENGINE EXTENSION (since API\_MINOR 72, `OCCLUSION_MINOR`; default true): whether the window's camera view leaves out objects, and instanced meshes' runs of instances, wholly hidden behind nearer opaque ones. Each frame the CPU draws the largest occluders in view (`geometry.occluder`) into a small depth buffer, within a fixed budget of work, and tests each culled object's bounds against it (0.5 to 0.7 ms a view of a dense city natively on a server core, 0.8 to 0.95 ms as the web runtime's WebAssembly in Node 22's V8 on the same core; not measured in a browser or on phones): nothing read back from the GPU, so it never lags a frame, and it only leaves out what cannot be seen, so the picture is the same on or off. A view is not culled where an opaque material reads `renderer.sceneColor` (or one blends in the opaque list while any reads it), nor, under `engine.pipelines=async`, while pipelines the window's pass waits for are being made: a batch left out for its pipeline would leave a gap where what it hides belongs (the frame that first asks for a pipeline leaves its batches out on or off). Objects whose material reads `renderer.sceneColor` (transparent and transmissive ones too) are never left out: whether one is drawn decides whether the copy is taken at all. Shadows, render targets (reflections, cube cameras) and other views still draw everything. `stats().occluded` counts what it left out; a game whose frames are bound by the CPU and left out little may turn it off. Before API\_MINOR 72 nothing is occlusion culled.
+
+- `isOccluded?(object: Object3D): boolean;`
+
+  three.js r185's (since API\_MINOR 72, `OCCLUSION_MINOR`): whether the latest window frame drawn left `object` out of the view because occluders hid it (every part of it, for one of several); false for one whose `occlusionTest` is false, one drawn or out of view, and while `occlusionCulling` is off. A TypeError for a non-Object3D.
+
+- `batchObjects?: boolean;`
+
+  ENGINE EXTENSION (since API\_MINOR 72, `BATCHED_MESH_MINOR`; default false): opaque objects of one material are drawn gathered by mesh (and a BatchedMesh's instances by geometry) before their depth, so repeats of a mesh draw as one instanced group: fewer draws, the nearest-first order kept only within each mesh. Transparent objects keep three.js's order. False keeps three.js's opaque order. A TypeError for other than true or false.
+
+- ```ts
+  clusterLod?: {
+      errorPx: number;
+      shadowErrorPx: number;
+      triangles: number | null;
+      hysteresis: number;
+    };
+  ```
+
+  ENGINE EXTENSION (since API\_MINOR 72, `CLUSTER_LOD_MINOR`): how meshes drawing a `ClusterGeometry` are cut each frame. `errorPx` (default 1): the camera's cut is at most that many pixels off; `shadowErrorPx` (1): a shadow map's, of its texels (the same wherever the camera is, so cached cascades keep); `triangles` (null: no limit): the most the camera's cuts draw together (groups held by hysteresis counted), every cut kept alike coarser past it; objects drawn uncut are not counted; `hysteresis` (0.1, from 0 to 1): a group refined stays so until its error falls below the threshold over 1 + hysteresis (at 0.1, about 9% below), so a level does not flicker at its switch. Set fields one at a time or assign an object of some of them (checked whole first); a RangeError for values out of range.
+
+- `debugView?: "clusters" | "lod" | null;`
+
+  ENGINE EXTENSION (since API\_MINOR 72, `CLUSTER_LOD_MINOR`; default null): meshes drawing a `ClusterGeometry` tint each cluster (`"clusters"`) or each level (`"lod"`) a colour of its own over their material's. A TypeError for other values.
 
 - `readonly shadowMap: { enabled: boolean; type: number; autoUpdate?: boolean; needsUpdate?: boolean };`
 
@@ -10653,6 +13904,10 @@ export interface Renderer { … }
 - `readonly capabilities: RendererCapabilities | undefined;`
 
   Since API\_MINOR 34 (three.js's `capabilities`, the members this engine has): whether `FloatType` render targets hold 32-bit floats on this device (`floatRenderable`; else half floats) and whether those filter linearly (`floatFilterable`; else they sample nearest). Undefined before API\_MINOR 34.
+
+- `readonly textureStreaming: TextureStreaming;`
+
+  Streamed textures (since API\_MINOR 72, `TEXTURE_STREAMING_MINOR`; undefined before). See `TextureStreaming`.
 
 - `outputColorSpace: string;`
 
@@ -10726,6 +13981,22 @@ Render targets (since API\_MINOR 8). The scene draws itself every frame; `render
 - `readonly sceneVelocity: Texture;`
 
   Since API\_MINOR 40 (an engine extension; undefined before): the scene's motion as a texture for custom materials, as `sceneDepth` and `sceneColor` are: red and green the offset in uv from each pixel to where its surface was the frame before (previous minus current, rows from the top; zero where nothing opaque moved but the camera, whose motion the sky does not record), blue the reactive mask (transparent and particle coverage), alpha 1 where motion was drawn; at the scene's size, half floats, nearest filtering. Asking for it turns the motion vectors on (the opaque objects' vertices again, plus 12 bytes a pixel of the scene); window frames write it after the scene, so materials read the last frame's (a post program reads this frame's with `scene_velocity`). Zero where the device cannot render half floats.
+
+- `readonly customDepth: DepthTexture;`
+
+  Since API\_MINOR 72 (`CUSTOM_DEPTH_MINOR`; an engine extension, Unreal's custom depth; undefined before): the depth of the meshes marked `customDepth`, a DepthTexture for custom materials (as a render target's, see `DepthTexture`: 0 near, 1 where none drew). Reading it or `customStencil` starts the pass: from then on, as each frame ends, the marked meshes are drawn again through `renderer.camera` into a render target of the drawing buffer's size (`getDrawingBufferSize`, at most 4,096 a side), each with its material's side, depth offset, skin and instances, its map's alpha tested where the material has an `alphaTest` (blending ignored: blended surfaces are drawn whole; a custom material's vertex hook is not run). The window's frame reads this frame's; the game's own render-target passes, queued before it, the last frame's (a pass before the first draws reads zeros). The target counts against the image budget and the render targets as a game's own (4 bytes a pixel of depth and 4 of color): reading it throws their RangeError where they have no room for it, and where they have none for a new size as the drawing buffer changes, it keeps its size with a warning (tried again as the buffer next has that size). A frame whose GPU operations the game used up leaves the pass out with a warning (the target keeps the last frame's). Disposed (this texture's or `customStencil`'s `dispose`), it is made again as the game next reads either. A frame with nothing marked after one with nothing marked draws nothing.
+
+- `lightCutoff: number;`
+
+  Since API\_MINOR 72 (`LIGHT_CONTROLS_MINOR`; an engine extension, Unreal's light culling; undefined before): a share of the display's white, default 0: a light without a `distance` reaches everywhere, as three.js r185's. Set above 0 (1/4096 is about one step of an 8-bit display at sRGB's dark end), a clustered point or spot light without a `distance` reaches only as far as its light falling on a white matte surface facing it, after the tone mapping's and the automatic exposure, stays above it: its largest channel (by size, so a negative, darkening light too) over distance^decay against π × cutoff / exposure. Beyond, pixels no longer take it (culled by screen tile and depth bin), so such lights cost what lights with a `distance` cost. Each light so ended leaves a step of up to the cutoff in its matte light at a tile's edge, and lights ending at about the same place add their steps (20 bulbs of a chandelier, 20 times the cutoff); a shiny surface's highlight past the reach is lost, often far more. Raise `distance` for such lights or keep the cutoff low. A finite number 0 or more, else a RangeError.
+
+- `readonly customStencil: Texture;`
+
+  Since API\_MINOR 72 (`CUSTOM_DEPTH_MINOR`; Unreal's CustomDepth Stencil; undefined before): the same pass's color, half floats (RG16F), nearest filtered: red the nearest marked mesh's `customStencil` (a whole number), green its view depth (the distance along the camera's forward axis, as `view_depth` gives; to half-float precision), both 0 where no marked mesh drew. A custom material reads it as a texture uniform (`u32(textureLoad(t, coord, 0).r + 0.5)` for the value); `renderer.post` reads it as its `texture` (`post_texture(uv)`): x-ray, outlines and masks by value. Where the device cannot render half floats it holds RGBA8 and its values are clamped to 0..1.
+
+- `textureMipBias: "auto" | number;`
+
+  Since API\_MINOR 72 (`TEXTURE_MIP_BIAS_MINOR`; Unreal's automatic view mip bias, an engine extension; undefined before): how far the material maps of the window's view move their level of detail, negative sharper. `"auto"` (the default): while temporal anti-aliasing (`antialias: "taa"`, the engine's or a vendor upscaler's) resolves a scene rendered below the window's size, the bias is log2 of the render scale (−1 at half size), plus the vendor's recommended −1 for DLSS and FSR (none for XeSS), so textures keep the window's sharpness as the scale changes; 0 without temporal anti-aliasing, whose resampling would alias. A number (−4..4) is the bias in every window frame, resolved or not. It moves the built-in materials' maps (map, emissive, normal and bump, roughness, metalness, ao; physical maps; DecalProjector's), their depth prepass and motion copies alike; shadow maps and render targets sample as before. Custom materials read it as `texture_mip_bias()` from the WGSL library (`textureSampleBias(t, t_sampler, uv, texture_mip_bias())`). High- frequency maps may shimmer at a negative bias: a smaller number (−0.5) trades sharpness back.
 
 - `resetHistory(): void;`
 
@@ -10835,7 +14106,7 @@ Render targets (since API\_MINOR 8). The scene draws itself every frame; `render
 
 - `compileAsync?(scene: Object3D, camera: Camera, target?: RenderTarget | Object3D | null): Promise<Object3D>;`
 
-  Since API\_MINOR 46 (`COMPILE_ASYNC_MINOR`; undefined before): three.js r185's `compileAsync`, for render-target passes. The graph under `scene` is synced as `render` syncs it, and the pipelines a pass of it through `camera` into `target` (a RenderTarget; else the renderer's current render target, a third argument that is an Object3D being three.js's target scene) would draw with are made, for every object in it whether the camera sees it or not, cleared or not as `autoClear` says; nothing is drawn. The promise resolves with `scene` once they are made: Vulkan makes them on a background thread and WebGPU with `createRenderPipelineAsync` (frames keep coming meanwhile, and the first `render` into the target then makes none); Direct3D 12 from API\_MINOR 55 (`PIPELINES_OFF_FRAME_MINOR`) compiles the pass's programs' stages first and makes its pipelines on background threads; Metal, OpenGL ES and Direct3D 12 before 55 make them as the pass draws, as before, and it resolves within two frames, as it does without a GPU. From 55 a pass of the scene into the target drawn once it has resolved is whole, with `target.asyncPipelines` too (objects and materials added meanwhile take another call). It settles in a frame at least two after the call, so when depends on how long the GPU's driver takes, not on the frames alone. Without a render target (the window's passes) it resolves at once before API\_MINOR 55; from 55 in browsers and on Direct3D 12 it makes the pipelines the window's passes draw `scene`'s objects with (in the scene yet or not; with the lights, shadows and effects of the next frame the window draws, or as they are set where it draws no scene, a loading screen's), and those of the passes a `SkyAtmosphere` or a `VolumeEffects` under it draws into its own targets, and resolves once they are made (elsewhere within two frames). The ray-traced tier's pipelines, and Direct3D 12's post steps', are made as the window draws; on the browsers' WebGL 2 fallback the built-in programs and the game's material programs are linked, and the post steps' as the window first draws them (its frame held meanwhile). From 55 a compile asked while meshes or images wait to upload (past a frame's bound) waits for them. A backend answers once it makes nothing more: compiles made together resolve together. A TypeError for an object that is not an Object3D or a camera that is not a Camera; a RangeError past 16 compiles waiting at once (from 55, 22, the engine modules' passes among them).
+  Since API\_MINOR 46 (`COMPILE_ASYNC_MINOR`; undefined before): three.js r185's `compileAsync`, for render-target passes. The graph under `scene` is synced as `render` syncs it, and the pipelines a pass of it through `camera` into `target` (a RenderTarget; else the renderer's current render target, a third argument that is an Object3D being three.js's target scene) would draw with are made, for every object in it whether the camera sees it or not, cleared or not as `autoClear` says; nothing is drawn. The promise resolves with `scene` once they are made: Vulkan makes them on a background thread and WebGPU with `createRenderPipelineAsync` (frames keep coming meanwhile, and the first `render` into the target then makes none); Direct3D 12 from API\_MINOR 55 (`PIPELINES_OFF_FRAME_MINOR`) compiles the pass's programs' stages first and makes its pipelines on background threads; Metal, OpenGL ES and Direct3D 12 before 55 make them as the pass draws, as before, and it resolves within two frames, as it does without a GPU. From 55 a pass of the scene into the target drawn once it has resolved is whole, with `target.asyncPipelines` too (objects and materials added meanwhile take another call). It settles in a frame at least two after the call, so when depends on how long the GPU's driver takes, not on the frames alone. Without a render target (the window's passes) it resolves at once before API\_MINOR 55; from 55 in browsers and on Direct3D 12, and from 72 on Vulkan and OpenGL ES (`PIPELINE_PRECACHE_MINOR`; OpenGL ES links its programs on its link thread, for a target too), it makes the pipelines the window's passes draw `scene`'s objects with (in the scene yet or not; with the lights, shadows and effects of the next frame the window draws, or as they are set where it draws no scene, a loading screen's), and those of the passes a `SkyAtmosphere` or a `VolumeEffects` under it draws into its own targets, and resolves once they are made (elsewhere within two frames). The ray-traced tier's pipelines (on Vulkan its screen steps: its G-buffer is prepared once the window has drawn) and Direct3D 12's post steps' are made as the window draws. Natively, set the shadows, effects and anti-aliasing the scene is shown with before the call: from 72 the call sends them, so those set in the same callback count (before, only those sent by an earlier frame did). On the browsers' WebGL 2 fallback the built-in programs and the game's material programs are linked, and the post steps' as the window first draws them (its frame held meanwhile). From 55 a compile asked while meshes or images wait to upload (past a frame's bound) waits for them. A backend answers once it makes nothing more: compiles made together resolve together. A TypeError for an object that is not an Object3D or a camera that is not a Camera; a RangeError past 16 compiles waiting at once (from 55, 22, the engine modules' passes among them).
 
 ### renderer
 
@@ -10844,6 +14115,84 @@ Render targets (since API\_MINOR 8). The scene draws itself every frame; `render
 ```ts
 export const renderer: Renderer;
 ```
+
+### TextureStreaming
+
+*interface*
+
+Texture streaming (since API\_MINOR 72, `TEXTURE_STREAMING_MINOR`; an engine extension). With `engine.textures.stream=true` in the manifest, KTX2 files (from `KTX2Loader`, from `TextureLoader` where the packager made one of the image, and a glTF's image files) with every mip level load with their levels of 256 texels and below alone. Each frame the engine works out the level every camera and render target needs of them, from the texels the mesh's UVs lay along it, its scale and its distance, reads those levels off the game's thread (a remote file's by range, each piece checked against the package's hashes) and uploads them a few rows at a time, the texture drawn as it was until they are there. Past the pool, the textures unseen longest shrink first, then those finer than wanted, then those covering least of the view; a camera that sways a little moves none of it. A render target drawn every so often (up to 600 frames apart) counts what it showed as seen until it is drawn again. Nothing is read back from the GPU, so what another mesh hides counts as seen.
+
+The game's own images and meshes come first: where the image or GPU budget has no room for one, streamed textures give up levels for it, down to 256 texels (but for those held with `streaming = "never"`), within a few frames.
+
+`texture.image` keeps the file's size; `uploadedTextureSize(texture)` and a custom program's `textureDimensions()` are what is held now. Textures drawn by `starhermit:draw`, as a background or by a post program stream to their finest while shown, as does a custom program's own texture without `streamingRepeat`.
+
+Loaded whole as before: files without a full mip chain, of 256 texels or less, texture arrays, BC6H, formats the device does not hold as blocks, images inside a `.glb`, PNG and WebP files with no KTX2 file, and environments. A browser fetches a packaged file whole and streams it to the GPU; remote files (`engine.remote.files`) come by range there too.
+
+Groups of files, in the manifest, the first that matches: `engine.textures.groups.NAME=world/**, props/**`, with `.max_size` and `.min_size` (64 to 16384; above 4096 only where the device holds it, for KTX2 files with a full mip chain in a game that streams: other images stay within 4096), `.bias` (levels, -4 to 4), `.filter` (`nearest`, `bilinear`, `trilinear`, `anisotropic`, `anisotropic 4`: in place of what the game sets) and `.stream=never` (held whole, as `streaming = "never"`: loaded whole; a streamable file past 4096 a side is made at the finest level it may hold, 4096 at most, and grown to it within frames). Without `.max_size` the graphics level's fitting bounds them (see `keepTextureSize`, which a streamed texture follows without loading again).
+
+```ts
+export interface TextureStreaming { … }
+```
+
+- `enabled: boolean;`
+
+  True where the manifest asks for streaming. False wants every streamed texture at its finest, seen or not, as far as the pool goes. TypeError for true without the manifest's key.
+
+- `poolMiB: number;`
+
+  What streamed textures may hold together, in MiB. 0, the default: three quarters of the image budget, which follows the device and the graphics level. Never more than the image budget leaves beside the game's other images, and the GPU budget beside them and its meshes, `Infinity` included. A texture growing holds both its images for some frames; where the pool has no room for that, one at a time passes it.
+
+- `bias: number;`
+
+  Levels added to what is wanted, -4 to 4: above 0 coarser. Default 0. Groups' bias is added to it.
+
+- `maxUploadMiB: number;`
+
+  The most uploaded a frame, in MiB, 0.0625 to 64. Default 4.
+
+- `debug: "off" | "resident" | "wanted" | "missing";`
+
+  Draws materials with streamed textures unlit in one colour, in the window and in render targets: green at their finest level, yellow, orange and red for one, two, and three or more levels coarser: by the level held ("resident"), the level wanted ("wanted"), or the levels held coarser than wanted ("missing").
+
+- ```ts
+  readonly stats: {
+      /** Streamed textures. */
+      readonly textures: number;
+      /** Those with levels on their way. */
+      readonly loading: number;
+      /** Those held coarser than wanted for want of room in the pool. */
+      readonly short: number;
+      readonly residentMiB: number;
+      /** What all would hold at the levels wanted. */
+      readonly wantedMiB: number;
+      /** The pool as it stands (see `poolMiB`). */
+      readonly poolMiB: number;
+      /** The most held at once. */
+      readonly peakMiB: number;
+      /** Sent to the GPU so far, the small levels a texture's new image
+       * shares with the one before too. */
+      readonly uploadedMiB: number;
+      /** Times a texture took finer levels, and dropped some. */
+      readonly grown: number;
+      readonly shrunk: number;
+      /** Reads that failed or were not the file's bytes; the texture stays
+       * as it was, and they are tried again after 5, 30 and 120 seconds,
+       * then every 10 minutes, or soon after `prefetchTextures`. */
+      readonly refused: number;
+    };
+  ```
+
+  As of the last frame.
+
+### prefetchTextures
+
+*function*
+
+```ts
+export function prefetchTextures(target: Object3D | Material | Texture, seconds?: number): number;
+```
+
+Wants the streamed textures of `target` (an object and all below it, a material, or a texture) at their finest for `seconds` (above 0, to 3600; default 5), seen or not, as before a cut or a door opens; how many there are. A texture whose image is still loading is wanted from when it arrives, for what is left of `seconds`, and is not counted. Since API\_MINOR 72 (`TEXTURE_STREAMING_MINOR`).
 
 ## Picking
 
@@ -10867,7 +14216,15 @@ export interface Intersection { … }
 
   Which instance of an InstancedMesh.
 
+- `readonly batchId?: number;`
+
+  Which instance of a BatchedMesh (three.js r185's; since API\_MINOR 72, `BATCHED_MESH_MINOR`): hidden and deleted ones are never hit.
+
 - `readonly uv?: Vector2;`
+
+- `readonly uv1?: Vector2;`
+
+  Since API\_MINOR 72 (`UV_CHANNELS_MINOR`): the geometry's `uv1` at the point, as three.js r185 gives it, on a mesh that has one: where to paint a texture shown on channel 1.
 
 ### Raycaster
 

@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:draw`
 
-Engine **1.72.0** (host API 1.71), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.73.0** (host API 1.72), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:draw";
@@ -94,6 +94,31 @@ export function box(x: number, y: number, width: number, height: number, style: 
 ```
 
 A box drawn as `starhermit:ui` draws a styled widget's (since API\_MINOR 12), for HUD pieces drawn by hand (a pill over the world, a gradient frame): `style` is class names registered with `ui.setStyles` (a string or an array) or a style object, of which the box properties draw (fills, border, radius, shadows, decorations, opacity, translate). The rectangle is window pixels; the style's sizes are logical, at the UI's scale, and the player's high contrast applies as to widgets. It counts as one overlay item per part it draws.
+
+### richText
+
+*function*
+
+```ts
+export function richText(
+    markup: string | import("starhermit:ui").RichMarkup,
+    x: number,
+    y: number,
+    options?: {
+      width?: number;
+      style?: string | readonly string[];
+      styles?: Readonly<Record<string, string | readonly string[]>>;
+      images?: Readonly<Record<string, import("starhermit:ui").RichImage>>;
+      decorators?: Readonly<Record<string, (tag: import("starhermit:ui").RichTag) => import("starhermit:ui").RichDecoration>>;
+      values?: Readonly<Record<string, unknown>>;
+      align?: "start" | "center" | "end" | "justify";
+      lineHeight?: number;
+      wrap?: "normal" | "anywhere" | "none";
+    } & Clip,
+  ): { width: number; height: number };
+```
+
+Rich text on the overlay (since API\_MINOR 72, `RICH_TEXT_MINOR`; undefined before): `ui.richText`'s markup, styles, images, values and layout, its top left at `x, y` (window pixels), in the text look of the `style` classes (a label's, or a paragraph's with a `width`; the game's `ui.setStyles`, sizes at the UI's scale, as `draw.box`). A decorator returns text, a run or an image (a widget is a TypeError). No accessible node: say what it says in the UI too. Returns its size in pixels; fuel as `ui.richText`'s.
 
 ### strokeRoundRect
 

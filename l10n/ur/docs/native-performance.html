@@ -4,7 +4,7 @@ lang: "ur"
 title: "اسکرپٹ گیمز کے لیے مقامی کارکردگی"
 source_url: "/docs/native-performance.html"
 source_path: "docs/native-performance.md"
-source_hash: "8d8f0d93e0aa5fed875140881416dcbe3ef8add347c7d9ff72459c8f098d2f37"
+source_hash: "91810ca76c1bf3cbe8beb5b5d1897640f42a10857790fc78aae0d3567dc2b3c0"
 translation: "machine"
 permalink: "/ur/docs/native-performance.html"
 ---
@@ -25,7 +25,7 @@ permalink: "/ur/docs/native-performance.html"
 <tbody>
 <tr>
 <td>کھیل جاوا اسکرپٹ</td>
-<td>براؤزر کا V8، پوری رفتار</td>
+<td>براؤزر کا اپنا انجن، پوری رفتار</td>
 <td>انجن کا اپنا ترجمان، کوئی JIT نہیں (ڈیزائن کے لحاظ سے، سیکورٹی کے لیے)</td>
 </tr>
 <tr>
@@ -34,8 +34,13 @@ permalink: "/ur/docs/native-performance.html"
 <td>پلیٹ فارم سے مرتب کردہ مقامی کوڈ (<a href="#compiled-webassembly">تفصیلات</a>); دوسری صورت میں انجن کا ترجمان</td>
 </tr>
 <tr>
+<td><code>starhermit:script</code> کارکنوں کا جاوا اسکرپٹ، <code>sandbox()</code> اور <code>authority()</code></td>
+<td>میزبان API 1.72 سے براؤزر کا اپنا انجن؛ پرانے گیمز کے لیے انجن کا ترجمان</td>
+<td>انجن کا ترجمان</td>
+</tr>
+<tr>
 <td>ویب اسمبلی میں <code>starhermit:script</code> کارکنان</td>
-<td>انجن کا ترجمان، تھوڑا سا درست نتائج کے لیے</td>
+<td>براؤزر کی ویب اسمبلی میزبان API 1.72 سے، انجن کے نتائج اور میموری کی حد کے ساتھ؛ پرانے گیمز کے لیے انجن کا ترجمان</td>
 <td>پلیٹ فارم سے مرتب کردہ مقامی کوڈ، جیسا کہ مرکزی دائرے میں ہے۔</td>
 </tr>
 </tbody>
@@ -54,16 +59,19 @@ WebAssembly V8 سے تقریباً 8–18× سست ہے۔</li>
 ایک سینڈ باکس کی تعمیر اور نتیجہ پر دستخط کرتا ہے۔ مقامی رن ٹائم اسے ڈاؤن لوڈ کرتا ہے، دستخط کی تصدیق کرتا ہے،
 اسے کیش کرتا ہے، اور اسے مقامی کوڈ کے طور پر چلاتا ہے۔ آپ کو گیم تبدیل کرنے کی ضرورت نہیں ہے۔ صرف اسے شائع کریں.</p>
 <ul>
-<li><strong>کہاں:</strong> Windows x86-64، Linux x86-64، اور Intel macOS، CPUs پر x86-64-v2 یا جدید تر (SSE4.2 اور)
-POPCNT)۔ Apple Silicon Macs اور پرانے CPUs اب بھی تشریح کرتے ہیں، اور اسی طرح SIMD استعمال کرنے والے ماڈیولز بھی کرتے ہیں۔</li>
+<li><strong>کہاں:</strong> Windows x86-64، Linux x86-64، macOS (Intel اور Apple Silicon)، اور Android (arm64 اور
+x86-64)، SIMD ماڈیولز شامل ہیں۔ x86-64 CPUs کو x86-64-v2 یا جدید تر (SSE4.2 اور POPCNT) کی ضرورت ہے۔ پرانے CPUs،
+32 بٹ اے آر ایم اینڈرائیڈ اور کلائنٹس کو گوگل پلے انٹرپریٹ کے ذریعے تقسیم کیا گیا۔</li>
 <li><strong>جب:</strong> مرتب شدہ کوڈ کے ڈاؤن لوڈ ہونے سے پہلے بنائی گئی ایک مثال تشریح کرتی رہتی ہے۔ بعد میں
 مثالیں مرتب کی جاتی ہیں، بشمول اگلی لانچ، جو اسے ڈسک کیشے سے لوڈ کرتی ہے۔</li>
 <li><strong>ایک جیسے نتائج:</strong> مرتب کردہ کوڈ انٹرپریٹر بٹ فار بٹ سے میل کھاتا ہے، بشمول ایندھن اور ٹریپس۔</li>
 <li><strong>چیک کریں اور غیر فعال کریں:</strong> <code>stats().wasm</code> رپورٹ کرتا ہے کہ آیا ہر فوری ماڈیول چل رہا ہے۔
 <code>"native"</code> یا <code>"interpreted"</code>. کے ساتھ <code>--dev</code>، لاگ یہ بھی ظاہر کرتا ہے کہ کیوں۔ <code>STARHERMIT_WASM_AOT=0</code> موڑ
 تالیف بند.</li>
-<li><strong>براؤزر غیر تبدیل شدہ ہیں:</strong> مرکزی دائرہ براؤزر کی WebAssembly استعمال کرتا ہے، اور کارکن استعمال کرتے ہیں۔
-انجن کا ترجمان</li>
+<li><strong>صرف WebAssembly:</strong> پلیٹ فارم گیم JavaScript یا TypeScript کو مرتب نہیں کرتا ہے۔ مقامی طور پر یہ ہمیشہ
+مترجم میں چلتا ہے۔</li>
+<li><strong>انجن کی دانا:</strong> ایک ماڈیول جس کا نام ہے۔ <code>engine.kernels</code> (<code>volume</code>, <code>water</code> اور دیگر، میزبان API 1.72) ہے۔
+مقامی رن ٹائم میں ہی مرتب کیا گیا ہے، لہذا اسے کسی بھی ڈاؤن لوڈ کی ضرورت نہیں ہے اور ہر جگہ مرتب کیا جاتا ہے۔</li>
 </ul>
 <h2 id="heavy-per-frame-work">بھاری فی فریم کام</h2>
 <p>سمولیشن، میشنگ، پاتھ فائنڈنگ، اور entity builds معمول کے گرم مقامات ہیں۔</p>
@@ -72,8 +80,8 @@ POPCNT)۔ Apple Silicon Macs اور پرانے CPUs اب بھی تشریح کر�
 <code>starhermit:script</code> کارکن ایک بار گیم شائع ہونے کے بعد، یہ مقامی طور پر V8 کی رفتار سے چلتا ہے،
 جبکہ سادہ جاوا اسکرپٹ تقریباً 15–25× سست رہتا ہے۔</li>
 <li><strong>کے ساتھ ایک راستہ منتخب کریں۔ <code>runtime()</code></strong> سے <code>starhermit:engine</code>. <code>"web"</code> V8 کا مطلب ہے، تو JavaScript ہے۔
-وہاں ٹھیک ہے. <code>"native"</code> اس کا مطلب ہے کہ آپ کو WASM راستے کو ترجیح دینی چاہیے۔ کارکن ہمیشہ آبائی راستہ اختیار کرتے ہیں۔
-اور درآمد نہیں کر سکتے <code>starhermit:engine</code>.</li>
+وہاں ٹھیک ہے. <code>"native"</code> اس کا مطلب ہے کہ آپ کو WASM راستے کو ترجیح دینی چاہیے۔ مزدور امپورٹ نہیں کر سکتے
+<code>starhermit:engine</code>، تو انہیں ایک پیغام میں جواب بھیجیں۔</li>
 <li><strong>گیم منطق، UI، اور آرکیسٹریشن کے لیے سادہ JavaScript رکھیں۔</strong> نایاب بھاری کام کو پھیلائیں۔
 فریم</li>
 <li><strong>رفتار کے لیے JavaScript یا TypeScript کو WebAssembly میں مرتب نہ کریں۔</strong> نتیجہ اب بھی ایک کی ضرورت ہے
@@ -82,7 +90,13 @@ POPCNT)۔ Apple Silicon Macs اور پرانے CPUs اب بھی تشریح کر�
 <p>بہت سے ملتے جلتے اداروں کے لیے، <a href="/ur/docs/tutorials/starhermit-engine.html#6-many-things-at-once-starhermitworld"><code>starhermit:world</code> دانا</a>
 مقامی طور پر بھی چلائیں. خلیوں کے 2D گرڈ پر کام کرنے کے لیے (پانی، کٹاؤ، گرمی، دھواں، آلودگی)،
 <code>starhermit:flow</code> پروگرام مقامی طور پر دھاگوں میں بٹ ایک جیسے نتائج کے ساتھ چلتے ہیں (دیکھیں۔
-<a href="/ur/docs/engine-features.html#grid-simulation-starhermitflow">انجن کی خصوصیات</a>).</p>
+<a href="/ur/docs/engine-features.html#grid-simulation-starhermitflow">انجن کی خصوصیات</a>)۔ آپ کے اپنے ٹائل میپ لوپس کے لیے ٹائپ شدہ پر
+صفیں <code>grid.kernel</code> میں <code>starhermit:world</code> (میزبان API 1.72) ایک سیل اور اس کے فنکشن کو مرتب کرتا ہے۔
+پڑوسی: 2048 × 2048 کے نقشوں پر انجن کے بینچ مارک مترجم کے مقابلے میں 22–27× زیادہ تیزی سے دوڑے۔
+1.4–2.2× V8 کا وقت۔</p>
+<p>اسکرپٹ میں سسٹم لکھنے سے پہلے، چیک کریں کہ آیا میزبان API 1.72 پہلے ہی اسے مقامی طور پر چلاتا ہے: سکیلیٹل اینیمیشن
+(<code>starhermit:animation</code>)، حروف (<code>stepMovers</code>) رویے کے درخت، تاثر، ٹریفک، ہجوم اور بہاؤ
+فیلڈز، پروجیکٹائل، اور بکھرنا (<code>starhermit:procgen</code>)۔ دیکھیں <a href="/ur/docs/engine-features.html">انجن کی خصوصیات</a>.</p>
 <p>اگر فکسڈ سٹیپ سمولیشن بذات خود کسی کمزور ڈیوائس پر اس کی شرح سے سست ہے تو کیچ اپ کو
 <code>setFixedRate(hz, { maxSteps })</code> (میزبان API 1.71) لہذا ایک سست فریم تک چلنے کے بجائے وقت کم کرتا ہے۔
 پانچ سست قدم</p>
@@ -91,6 +105,9 @@ POPCNT)۔ Apple Silicon Macs اور پرانے CPUs اب بھی تشریح کر�
 <ul>
 <li>استعمال کریں۔ <code>InstancedMesh.setLevels([...])</code> (یا <code>generateLods</code>) کم پولی لیول اور قرعہ اندازی کے فاصلے کے ساتھ،
 تین کی <code>LOD</code>، اور ایک منظر وسیع <code>renderer.lodBudget</code> (<code>LodBudget</code>).</li>
+<li>میزبان API 1.72 سے، اوکلوژن کلنگ ڈیفالٹ کے ذریعے آن ہے۔ استعمال کریں۔ <code>BatchedMesh</code> یا <code>renderer.batchObjects</code> بہت سے لوگوں کے لیے
+چند میشوں پر اشیاء، <code>buildClusterGeometry</code> گھنے ماڈلز کے لیے، <code>buildProxy</code> دور دراز کے گروہوں کے لیے، اور
+<code>engine.textures.stream=true</code> جب ٹیکسچر بجٹ کو بڑھاتا ہے۔</li>
 <li>موڑ <code>castShadow</code> چھوٹے یا دور دراز کے پرپس کے لیے بند کریں، اور جامد جیومیٹری کو نشان زد کریں۔ <code>movable = false</code>
 اور <code>shadow.cascades.cached</code> جہاں مناسب ہو.</li>
 <li>کے ساتھ شیڈو جھرنوں کو محدود کریں۔ <code>shadow.cascades = { count, maxDistance }</code>، انجن کی توسیع۔</li>
@@ -115,6 +132,9 @@ POPCNT)۔ Apple Silicon Macs اور پرانے CPUs اب بھی تشریح کر�
 <code>framesOver50Ms</code>)، سکرپٹ بمقابلہ GPU وقت (<code>stats().gpu</code>کے ساتھ <code>approximate</code> جہاں ہارڈ ویئر ٹائم اسٹیمپ
 دستیاب نہیں ہیں)، بیک اینڈ، اپ اسکیلر/فریم جنریشن اسٹیٹ، اور آٹو ڈائنامک ریزولوشن سرگرمی
 (<code>stats().auto</code>).</li>
+<li><code>starhermit &lt;game&gt; --trace</code> تھریڈز، جی پی یو پاسز، لوڈنگ اور اسکرپٹ کو ٹائم لائن کے طور پر ریکارڈ کرتا ہے۔
+<a href="https://ui.perfetto.dev">ui.perfetto.dev</a> کھولتا ہے <code>--trace-on-hitch 50</code> ارد گرد صرف سیکنڈ رکھتا ہے
+50 ایم ایس یا اس سے زیادہ کے فریم، اور <code>--dev --inspect</code> Chrome DevTools کو CPU پروفائلز لینے دیتا ہے۔</li>
 <li>مقامی طور پر، لائیو اسکرپٹ ڈیٹا رکھیں (<code>stats().heapBytes</code>) کے تحت <code>stats().heapTargetBytes</code> جہاں یہ
 سیٹ ہے (میزبان API 1.71)؛ اس کے بعد کلیکٹر زیادہ کثرت سے چلتا ہے اور ڈیوائس کے ختم ہونے کا امکان زیادہ ہوتا ہے۔
 کھیل</li>

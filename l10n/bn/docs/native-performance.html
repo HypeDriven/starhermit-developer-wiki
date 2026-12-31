@@ -4,7 +4,7 @@ lang: "bn"
 title: "স্ক্রিপ্ট গেমের জন্য নেটিভ পারফরম্যান্স"
 source_url: "/docs/native-performance.html"
 source_path: "docs/native-performance.md"
-source_hash: "8d8f0d93e0aa5fed875140881416dcbe3ef8add347c7d9ff72459c8f098d2f37"
+source_hash: "91810ca76c1bf3cbe8beb5b5d1897640f42a10857790fc78aae0d3567dc2b3c0"
 translation: "machine"
 permalink: "/bn/docs/native-performance.html"
 ---
@@ -25,7 +25,7 @@ permalink: "/bn/docs/native-performance.html"
 <tbody>
 <tr>
 <td>খেলা জাভাস্ক্রিপ্ট</td>
-<td>ব্রাউজারের V8, ফুল স্পিড</td>
+<td>ব্রাউজারের নিজস্ব ইঞ্জিন, ফুল স্পিড</td>
 <td>ইঞ্জিনের নিজস্ব দোভাষী, কোন JIT (নকশা দ্বারা, নিরাপত্তার জন্য)</td>
 </tr>
 <tr>
@@ -34,8 +34,13 @@ permalink: "/bn/docs/native-performance.html"
 <td>প্ল্যাটফর্ম-সংকলিত নেটিভ কোড (<a href="#compiled-webassembly">বিস্তারিত</a>); অন্যথায় ইঞ্জিনের দোভাষী</td>
 </tr>
 <tr>
+<td><code>starhermit:script</code> শ্রমিকদের জাভাস্ক্রিপ্ট, <code>sandbox()</code> এবং <code>authority()</code></td>
+<td>হোস্ট API 1.72 থেকে ব্রাউজারের নিজস্ব ইঞ্জিন; পুরোনো গেমের জন্য ইঞ্জিনের দোভাষী</td>
+<td>ইঞ্জিনের দোভাষী</td>
+</tr>
+<tr>
 <td>মধ্যে WebAssembly <code>starhermit:script</code> শ্রমিকদের</td>
-<td>বিট-সঠিক ফলাফলের জন্য ইঞ্জিনের দোভাষী</td>
+<td>হোস্ট API 1.72 থেকে ব্রাউজারের WebAssembly, ইঞ্জিনের ফলাফল এবং মেমরি সীমা সহ; পুরোনো গেমের জন্য ইঞ্জিনের দোভাষী</td>
 <td>প্ল্যাটফর্ম-সংকলিত নেটিভ কোড, মূল রাজ্যের মতো</td>
 </tr>
 </tbody>
@@ -54,16 +59,19 @@ WebAssembly V8 এর চেয়ে প্রায় 8–18× ধীর।</
 একটি স্যান্ডবক্সযুক্ত বিল্ড এবং ফলাফলে স্বাক্ষর করে। নেটিভ রানটাইম এটি ডাউনলোড করে, স্বাক্ষর যাচাই করে,
 এটি ক্যাশে, এবং এটি নেটিভ কোড হিসাবে চালায়। আপনার গেমটি পরিবর্তন করার দরকার নেই; শুধু এটা প্রকাশ.</p>
 <ul>
-<li><strong>কোথায়:</strong> Windows x86-64, Linux x86-64, এবং Intel macOS, CPU-তে x86-64-v2 বা নতুন (SSE4.2 এবং)
-POPCNT)। অ্যাপল সিলিকন ম্যাক এবং পুরানো সিপিইউগুলি এখনও ব্যাখ্যা করে এবং তাই মডিউলগুলি যা SIMD ব্যবহার করে।</li>
+<li><strong>কোথায়:</strong> Windows x86-64, Linux x86-64, macOS (Intel এবং Apple Silicon), এবং Android (arm64 এবং
+x86-64), SIMD মডিউল অন্তর্ভুক্ত। x86-64 CPU-এর প্রয়োজন x86-64-v2 বা নতুন (SSE4.2 এবং POPCNT)। পুরানো CPU,
+32-বিট এআরএম অ্যান্ড্রয়েড এবং ক্লায়েন্টদের Google প্লে ইন্টারপ্রেটের মাধ্যমে বিতরণ করা হয়েছে।</li>
 <li><strong>কখন:</strong> সংকলিত কোড ডাউনলোড হওয়ার আগে তৈরি করা একটি উদাহরণ ব্যাখ্যা করতে থাকে। পরে
 দৃষ্টান্তগুলি কম্পাইল করা হয়, পরবর্তী লঞ্চ সহ, যা এটি ডিস্ক ক্যাশে থেকে লোড করে।</li>
 <li><strong>একই ফলাফল:</strong> সংকলিত কোড জ্বালানী এবং ফাঁদ সহ বিটের জন্য ইন্টারপ্রেটার বিটের সাথে মেলে।</li>
 <li><strong>চেক এবং অক্ষম করুন:</strong> <code>stats().wasm</code> প্রতিটি তাত্ক্ষণিক মডিউল চলছে কিনা রিপোর্ট করে
 <code>"native"</code> বা <code>"interpreted"</code>. সঙ্গে <code>--dev</code>, লগ এছাড়াও দেখায় কেন. <code>STARHERMIT_WASM_AOT=0</code> বাঁক
 সংকলন বন্ধ।</li>
-<li><strong>ব্রাউজার অপরিবর্তিত:</strong> প্রধান ক্ষেত্র ব্রাউজারের WebAssembly ব্যবহার করে, এবং কর্মীরা ব্যবহার করে
-ইঞ্জিনের দোভাষী।</li>
+<li><strong>শুধুমাত্র WebAssembly:</strong> প্ল্যাটফর্মটি গেম জাভাস্ক্রিপ্ট বা টাইপস্ক্রিপ্ট কম্পাইল করে না। স্থানীয়ভাবে এটা সবসময়
+দোভাষী চালায়।</li>
+<li><strong>ইঞ্জিন কার্নেল:</strong> নামের একটি মডিউল <code>engine.kernels</code> (<code>volume</code>, <code>water</code> এবং অন্যান্য, হোস্ট API 1.72) হয়
+নেটিভ রানটাইমে নিজেই কম্পাইল করা হয়েছে, তাই এটির কোনো ডাউনলোডের প্রয়োজন নেই এবং সর্বত্র কম্পাইল করা রান।</li>
 </ul>
 <h2 id="heavy-per-frame-work">ফ্রেম প্রতি ভারী কাজ</h2>
 <p>সিমুলেশন, মেশিং, পাথফাইন্ডিং এবং এন্টিটি বিল্ড হল সাধারণ হট স্পট।</p>
@@ -72,8 +80,8 @@ POPCNT)। অ্যাপল সিলিকন ম্যাক এবং প�
 <code>starhermit:script</code> কর্মী একবার গেমটি প্রকাশিত হলে, এটি স্থানীয়ভাবে V8 গতির কাছাকাছি চলে,
 যখন প্লেইন জাভাস্ক্রিপ্ট প্রায় 15-25× ধীর থাকে।</li>
 <li><strong>এর সাথে একটি পথ বেছে নিন <code>runtime()</code></strong> থেকে <code>starhermit:engine</code>. <code>"web"</code> V8 মানে, তাই জাভাস্ক্রিপ্ট
-সেখানে ভাল <code>"native"</code> মানে আপনার WASM পথ পছন্দ করা উচিত। শ্রমিকরা সব সময় দেশীয় পথ ধরে
-এবং আমদানি করা যাবে না <code>starhermit:engine</code>.</li>
+সেখানে ভাল <code>"native"</code> মানে আপনার WASM পথ পছন্দ করা উচিত। শ্রমিক আমদানি করতে পারে না
+<code>starhermit:engine</code>, তাই তাদের একটি বার্তায় উত্তর দিন।</li>
 <li><strong>গেম লজিক, UI এবং অর্কেস্ট্রেশনের জন্য প্লেইন জাভাস্ক্রিপ্ট রাখুন।</strong> বিরল ভারী কাজ ছড়িয়ে দিন
 ফ্রেম</li>
 <li><strong>গতির জন্য WebAssembly-এ JavaScript বা TypeScript কম্পাইল করবেন না।</strong> ফলাফল এখনও একটি প্রয়োজন
@@ -82,7 +90,13 @@ POPCNT)। অ্যাপল সিলিকন ম্যাক এবং প�
 <p>অনেক অনুরূপ সত্তার জন্য, <a href="/bn/docs/tutorials/starhermit-engine.html#6-many-things-at-once-starhermitworld"><code>starhermit:world</code> কার্নেল</a>
 দেশীয়ভাবেও চালান। কোষের 2D গ্রিডের উপর কাজের জন্য (জল, ক্ষয়, তাপ, ধোঁয়া, দূষণ),
 <code>starhermit:flow</code> প্রোগ্রামগুলি বিট-অভিন্ন ফলাফল সহ থ্রেড জুড়ে স্থানীয়ভাবে চালানো হয় (দেখুন
-<a href="/bn/docs/engine-features.html#grid-simulation-starhermitflow">ইঞ্জিন বৈশিষ্ট্য</a>).</p>
+<a href="/bn/docs/engine-features.html#grid-simulation-starhermitflow">ইঞ্জিন বৈশিষ্ট্য</a>) আপনার নিজের টাইল-ম্যাপ লুপগুলির জন্য টাইপ করা হয়েছে
+অ্যারে, <code>grid.kernel</code> মধ্যে <code>starhermit:world</code> (হোস্ট API 1.72) একটি ঘর এবং এর একটি ফাংশন কম্পাইল করে
+প্রতিবেশী: 2048 × 2048 মানচিত্রে ইঞ্জিনের বেঞ্চমার্কগুলি দোভাষীর তুলনায় 22-27× দ্রুত দৌড়েছিল, প্রায়
+1.4–2.2× V8 এর সময়।</p>
+<p>স্ক্রিপ্টে একটি সিস্টেম লেখার আগে, হোস্ট API 1.72 ইতিমধ্যে এটি স্থানীয়ভাবে চালায় কিনা তা পরীক্ষা করুন: কঙ্কাল অ্যানিমেশন
+(<code>starhermit:animation</code>), অক্ষর (<code>stepMovers</code>), আচরণ গাছ, উপলব্ধি, ট্রাফিক, ভিড় এবং প্রবাহ
+ক্ষেত্র, প্রজেক্টাইল এবং বিক্ষিপ্তকরণ (<code>starhermit:procgen</code>) দেখুন <a href="/bn/docs/engine-features.html">ইঞ্জিন বৈশিষ্ট্য</a>.</p>
 <p>যদি ফিক্সড-স্টেপ সিমুলেশন নিজেই একটি দুর্বল ডিভাইসে তার হারের চেয়ে ধীর হয়, তাহলে ক্যাচ-আপকে ক্যাপ করুন
 <code>setFixedRate(hz, { maxSteps })</code> (হোস্ট API 1.71) তাই ধীরগতির ফ্রেম পর্যন্ত চলার পরিবর্তে সময় কমে যায়
 পাঁচটি ধীর পদক্ষেপ।</p>
@@ -91,6 +105,9 @@ POPCNT)। অ্যাপল সিলিকন ম্যাক এবং প�
 <ul>
 <li>ব্যবহার করুন <code>InstancedMesh.setLevels([...])</code> (বা <code>generateLods</code>) নিম্ন-পলি স্তর এবং একটি ড্র দূরত্ব সহ,
 তিন এর <code>LOD</code>, এবং একটি দৃশ্য-ব্যাপী <code>renderer.lodBudget</code> (<code>LodBudget</code>).</li>
+<li>হোস্ট API 1.72 থেকে, ডিফল্টরূপে অক্লুশন কুলিং চালু থাকে। ব্যবহার করুন <code>BatchedMesh</code> বা <code>renderer.batchObjects</code> অনেকের জন্য
+কিছু জালের উপর বস্তু, <code>buildClusterGeometry</code> ঘন মডেলের জন্য, <code>buildProxy</code> দূরবর্তী দলের জন্য, এবং
+<code>engine.textures.stream=true</code> যখন টেক্সচার বাজেট ছাড়িয়ে যায়।</li>
 <li>পালা <code>castShadow</code> ছোট বা দূরবর্তী প্রপসের জন্য বন্ধ করুন এবং স্ট্যাটিক জ্যামিতি চিহ্নিত করুন <code>movable = false</code>
 এবং <code>shadow.cascades.cached</code> যেখানে উপযুক্ত।</li>
 <li>সঙ্গে ছায়া ক্যাসকেড সীমিত <code>shadow.cascades = { count, maxDistance }</code>, একটি ইঞ্জিন এক্সটেনশন।</li>
@@ -115,6 +132,9 @@ POPCNT)। অ্যাপল সিলিকন ম্যাক এবং প�
 <code>framesOver50Ms</code>), স্ক্রিপ্ট বনাম GPU সময় (<code>stats().gpu</code>, সঙ্গে <code>approximate</code> যেখানে হার্ডওয়্যার টাইমস্ট্যাম্প
 অনুপলব্ধ), ব্যাকএন্ড, আপস্কেলার/ফ্রেম-জেনারেশন স্টেট এবং অটো ডাইনামিক-রেজোলিউশন কার্যকলাপ
 (<code>stats().auto</code>).</li>
+<li><code>starhermit &lt;game&gt; --trace</code> থ্রেড, GPU পাস, লোডিং এবং স্ক্রিপ্ট একটি টাইমলাইন হিসাবে রেকর্ড করে
+<a href="https://ui.perfetto.dev">ui.perfetto.dev</a> খোলে <code>--trace-on-hitch 50</code> চারপাশে শুধুমাত্র সেকেন্ড রাখে
+50 ms বা তার বেশি ফ্রেম, এবং <code>--dev --inspect</code> Chrome DevTools কে CPU প্রোফাইল নিতে দেয়।</li>
 <li>স্থানীয়ভাবে, লাইভ স্ক্রিপ্ট ডেটা রাখুন (<code>stats().heapBytes</code>) অধীনে <code>stats().heapTargetBytes</code> যেখানে এটা
 সেট করা হয়েছে (হোস্ট API 1.71); এটির পরে সংগ্রাহক আরও প্রায়ই চলে এবং ডিভাইসটি শেষ হওয়ার সম্ভাবনা বেশি
 খেলা</li>

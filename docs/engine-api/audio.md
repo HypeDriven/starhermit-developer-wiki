@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:audio`
 
-Engine **1.72.0** (host API 1.71), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.73.0** (host API 1.72), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:audio";
@@ -99,9 +99,13 @@ export interface PlayOptions { … }
 
 - `loop?: boolean;`
 
-- `bus?: Bus;`
+- `bus?: Bus | AudioBus;`
 
-  Default `"effects"`.
+  Default `"effects"`. Since API\_MINOR 72 (`AUDIO_BUSES_MINOR`) an `AudioBus` too.
+
+- `sends?: readonly SoundSend[];`
+
+  Since API\_MINOR 72 (`AUDIO_BUSES_MINOR`; ignored before): up to 4 copies of the sound (after its gain, pan and placement) into other buses at levels (`SoundSend`): a dry sound on its bus with a share in a reverb bus. A sound with sends plays through the graph, so it starts on a render quantum (128 frames). TypeError or RangeError before it plays.
 
 - `when?: number;`
 
@@ -145,6 +149,364 @@ export interface PlayOptions { … }
   radio.Q.value = 2;
   play(voiceLine, { bus: "effects", filters: [radio] });
   ```
+
+- `attenuation?: SoundAttenuation | null;`
+
+  Since API\_MINOR 72 (`AUDIO_ATTENUATION_MINOR`; ignored before): with a `position`, how the sound is heard (see `SoundAttenuation`) in place of `panner`'s distance model and cone; it still pans equal-power. A disposed one, or anything else that is not one, is a TypeError before the sound plays.
+
+- `occlusion?: AudioOcclusion | null;`
+
+  Since API\_MINOR 72 (`AUDIO_OCCLUSION_MINOR`; ignored before): with a `position`, how walls between it and the listener muffle it (see `AudioOcclusion`); omitted, its `attenuation`'s `occlusion`, and null for none. A sound that starts behind a wall is heard muffled from its first sample. A disposed one, or anything else, is a TypeError before the sound plays.
+
+- `concurrency?: SoundConcurrency | readonly SoundConcurrency[] | null;`
+
+  Since API\_MINOR 72 (`AUDIO_VOICES_MINOR`; ignored before): the `SoundConcurrency` groups it joins (one, or up to 8). A full group makes room by its `resolve`, or refuses it: the sound then comes back not playing (`playing` false, never heard, its caption not shown; `onEnded` listeners added to it never run) and a `SoundBank`'s play returns null. A disposed group, or anything else, is a TypeError before the sound plays.
+
+- `virtualize?: "loop" | "restart" | "never";`
+
+  Since API\_MINOR 72 (`AUDIO_VOICES_MINOR`; ignored before): what the sound does while out of hearing (see "Voice management"): `"loop"` (default) goes on silently and comes back where it would have been, in phase; `"restart"` (loops) starts again from its start when heard again; `"never"` ends once it falls out of hearing after it was heard (its gain times its placement's under -60 dB, a fade counted as it goes, so `fade(0, 2)` ends it after 2 s; its end reaches `onEnded`). TypeError for another value.
+
+- `cutoff?: number | null;`
+
+  Since API\_MINOR 72 (`AUDIO_VOICES_MINOR`; ignored before): with a `position`, the distance in metres past which it is not heard at all: its placement's gain fades to 0 over the last tenth before it (an inverse distance model never reaches 0 by itself). Above 0 (RangeError otherwise).
+
+## Sound attenuation (host API 1.72, `AUDIO_ATTENUATION_MINOR`)
+
+Placed sounds heard by a falloff curve past a shape, with air absorption, Doppler, stereo spread, a near-field blend and the listener's focus, all worked out by the runtime each frame (as `position`'s panning is) and heard through each mixer voice's own filters and pitch: no graph node and no script a frame. Native and browser mixers make the same samples. Streams and the scene's `PositionalAudio` (a graph PannerNode) do not take one.
+
+### AttenuationModel
+
+*type*
+
+```ts
+export type AttenuationModel = "linear" | "log" | "naturalLog" | "logReverse" | "curve";
+```
+
+A falloff: `"linear"` (`1 - t`), `"log"` (`1 - log10(1 + 9t)`, falls fast near), `"naturalLog"` (`1 - ln(1 + (e - 1)t)`), `"logReverse"` (`log10(1 + 9(1 - t))`, falls slowly near and fast far) or `"curve"` (the `curve` points), `t` from 0 to 1 over the distance.
+
+### AttenuationCurve
+
+*type*
+
+```ts
+export type AttenuationCurve = readonly (readonly [number, number])[];
+```
+
+`[t, value]` points, `t` 0 to 1 and not falling, values 0 to 1, 1 to 64 of them: straight lines between, the end values held beyond (two points at one `t` make a step). RangeError otherwise.
+
+### AttenuationShape
+
+*type*
+
+```ts
+export type AttenuationShape =
+  | { readonly type?: "sphere"; readonly radius?: number }
+  /** Around a segment along the local y axis, `halfHeight` each way. */
+  | { readonly type: "capsule"; readonly radius?: number; readonly halfHeight?: number }
+  /** Half-sizes along the local axes. */
+  | { readonly type: "box"; readonly extents: readonly [number, number, number] }
+  /** A sphere heard fully within `angle` (degrees, the whole angle,
+   * default 360) of the orientation, at `outerGain` (0–1, default 0)
+   * past `outerAngle`, in between from one to the other. */
+  | {
+      readonly type: "cone";
+      readonly radius?: number;
+      readonly angle?: number;
+      readonly outerAngle?: number;
+      readonly outerGain?: number;
+    };
+```
+
+The space a sound fills about its position, turned by its orientation (its local x axis; local y as near the world's up as it can be): heard at full gain inside, the falloff starting at its edge. Sizes 0 or more (RangeError).
+
+### SoundAttenuationOptions
+
+*interface*
+
+```ts
+export interface SoundAttenuationOptions { … }
+```
+
+- `model?: AttenuationModel;`
+
+  Default `"linear"`, or `"curve"` when only `curve` is given.
+
+- `curve?: AttenuationCurve;`
+
+- `shape?: AttenuationShape;`
+
+  Default a sphere of radius 0 (a point).
+
+- `falloff?: number;`
+
+  The distance past the shape over which the model falls to its end (above 0, default 100); past it the sound keeps its end value (0 for the named models).
+
+- ```ts
+  air?: {
+      readonly lowpass?: readonly [number, number];
+      readonly highpass?: readonly [number, number];
+      readonly start?: number;
+      readonly end?: number;
+      readonly model?: AttenuationModel;
+      readonly curve?: AttenuationCurve;
+      readonly logFrequency?: boolean;
+    };
+  ```
+
+  Air absorption: one-pole (6 dB an octave) cutoffs that move from `[near, far]` at `start` to the far value at `end` (distances past the shape; defaults 0 and `falloff`) along `model` or `curve` (as the falloff's: a cutoff is near where it reads 1, far where 0). `lowpass` 10 to 24,000 Hz, `highpass` 0 (none) to 24,000 Hz. With `logFrequency` (default true) and both ends above 0 a cutoff moves in equal ratios (octaves), else in equal hertz. Mono and stereo clips are filtered; clips of more channels are not.
+
+- `doppler?: boolean | { readonly factor?: number; readonly max?: number; readonly speedOfSound?: number };`
+
+  Doppler (`true` for the defaults): the sound's pitch times `(c + vl) / (c + vs)`, `vl` and `vs` the listener's and sound's speeds toward each other's side along the line between them (times `factor`, 0 to 16, default 1; each held within half of `c`, so the ratio stays within 1/3 to 3; the pitch with it within 0.125 to 8). Velocities are `Sound.setVelocity`'s, else from the sound's and `context.listener`'s moves: each move over the time since the one before, averaged over about a quarter of a second, so a sound moved by fixed steps or on uneven frames keeps a steady pitch (it eases in as it starts moving and out as it stops). A move faster than `max` units a second (default 300) is a jump (a teleport, a camera cut, the world's origin moved) and counts as none, as does the first move after a rest (still for over twice the time its last move took, at most half a second), so the pitch never leaps; move the listener and its sounds on the same frame. A sound moved fewer than about 2 times a second so bends nothing: give it `setVelocity`. `speedOfSound` in units a second (default 343, for metres). The sound's `playing` end is still worked out at its own pitch.
+
+- `spread?: number;`
+
+  The distance between a stereo clip's two channels (0 or more): each is panned as a mono source that far apart across the line to the listener, so a near source is wide and a far one narrow (a mono clip has none). Omitted: the stereo law, as without an attenuation.
+
+- `normalize?: boolean;`
+
+  A spread stereo clip at −3 dB (default false).
+
+- `nonSpatialRadius?: number | readonly [number, number];`
+
+  Within this distance of its position the sound blends to the centred mix Spatial sound off gives (a mono clip as straight ahead, a stereo one's channels as they are): wholly at the start, not at all from the end. A number `r` is `[0, r]`. Keeps a sound at the listener from flipping sides.
+
+- `focus?: boolean;`
+
+  Whether `listenerFocus` applies (default false).
+
+- `occlusion?: AudioOcclusion | null;`
+
+  Since API\_MINOR 72 (`AUDIO_OCCLUSION_MINOR`): the occlusion its sounds take unless their play names one (TypeError for one that is not an `AudioOcclusion`, or was disposed).
+
+### SoundAttenuation
+
+*class*
+
+Since API\_MINOR 72 (`AUDIO_ATTENUATION_MINOR`; a TypeError before): a reusable description of how placed sounds are heard, for `play`'s and `SoundBank`'s `attenuation` and `Sound.setAttenuation`. Sounds share it; it cannot change (make another and `setAttenuation`). A game holds at most 256 at once (RangeError). TypeError or RangeError for bad options. Example:
+
+```text
+const engineHum = new SoundAttenuation({
+  model: "log",
+  shape: { type: "capsule", radius: 2, halfHeight: 3 },
+  falloff: 80,
+  air: { lowpass: [20000, 1500] },
+  doppler: true,
+  spread: 3,
+  nonSpatialRadius: 1.5,
+});
+const hum = play(humClip, { position: car.position, loop: true, attenuation: engineHum });
+// Each frame: hum.setPosition(car.position); the rest is native.
+```
+
+```ts
+export class SoundAttenuation { … }
+```
+
+- `#private;`
+- `constructor(options: SoundAttenuationOptions);`
+
+- `readonly occlusion: AudioOcclusion | null;`
+
+  Since API\_MINOR 72 (`AUDIO_OCCLUSION_MINOR`): its `occlusion`, or null.
+
+- `dispose(): void;`
+
+  Lets it go: sounds playing with it keep it, new ones cannot take it (TypeError).
+
+### OccluderMesh
+
+*interface*
+
+One mesh of an `OccluderSet`: its triangles in world units.
+
+```ts
+export interface OccluderMesh { … }
+```
+
+- `positions: Float32Array | readonly number[];`
+
+  x, y, z of each corner.
+
+- `indices?: Uint32Array | Uint16Array | readonly number[];`
+
+  Three corners a triangle; omitted, each three positions are one.
+
+- `matrix?: { readonly elements: ArrayLike<number> } | ArrayLike<number>;`
+
+  Moves the corners (a `Matrix4` or its 16 numbers, column-major).
+
+### OccluderOptions
+
+*interface*
+
+`OccluderSet.add`'s options.
+
+```ts
+export interface OccluderOptions { … }
+```
+
+- `transmission?: number;`
+
+  The share of sound it lets through, 0 (solid, default) to 1. A ray through several meshes keeps the product of theirs (each mesh counted once).
+
+- `groups?: number;`
+
+  A 32-bit mask (default all): an occlusion's `groups` traces only meshes that share a bit with it.
+
+### OccluderSet
+
+*class*
+
+Since API\_MINOR 72 (`AUDIO_OCCLUSION_MINOR`; a TypeError before): simple static proxy meshes (walls, floors, rocks; not the drawn meshes) that `AudioOcclusion` traces against. Each mesh's tree is built natively once, as it is added; add and remove meshes as tiles of a large map stream in and out. A mesh is a scene `Mesh` (its geometry's positions and index moved by its `matrixWorld`, read as it is added) or an `OccluderMesh`; `new OccluderSet([...])` adds each of an array of meshes or `{ mesh, transmission, groups }`. Its meshes' bytes count against the game's heap (RangeError past it); a game holds at most 64 sets, each at most 65,536 meshes of at most 1,048,576 triangles (RangeError). Example:
+
+```text
+const walls = new OccluderSet([houseProxy, { mesh: fence, transmission: 0.6 }]);
+const tile = walls.add({ positions: tileWalls, indices: tileIndices });
+// As the tile streams out: walls.remove(tile);
+```
+
+```ts
+export class OccluderSet { … }
+```
+
+- `#private;`
+- `constructor(meshes?: readonly (Mesh | OccluderMesh | ({ mesh: Mesh | OccluderMesh } & OccluderOptions))[]);`
+
+- `add(mesh: Mesh | OccluderMesh, options?: OccluderOptions): number;`
+
+  Adds a mesh; its id for `remove`. Its tree is built in the call, for fuel in proportion to its triangles (about 0.4 ms of fuel a thousand): add a large map's meshes tile by tile. TypeError or RangeError for a mesh with no triangle of any area, corners not finite or past 10⁷ units, or indices out of range.
+
+- `remove(id: number): boolean;`
+
+  Removes the mesh `add` gave `id`; whether it was there. The first `add` or `remove` after a trace also pays for the set's tree over its meshes, made again at the next trace: about 0.26 ms of fuel a thousand meshes the set holds (later ones that frame pay for their own mesh), so keep a set to a region's tiles.
+
+- `readonly meshes: number;`
+- `readonly triangles: number;`
+
+- `readonly bytes: number;`
+
+  Bytes its meshes hold.
+
+- `dispose(): void;`
+
+  Lets its meshes go now; occlusions tracing it find nothing.
+
+### AudioOcclusionOptions
+
+*interface*
+
+`AudioOcclusion`'s options.
+
+```ts
+export interface AudioOcclusionOptions { … }
+```
+
+- `against: OccluderSet | PhysicsWorld;`
+
+  What it traces against: an `OccluderSet`, or a `PhysicsWorld`'s colliders (between its steps; sensors are not walls).
+
+- `groups?: number;`
+
+  Meshes' (or colliders' categories') bits it traces (default all). Against a world, leave out the player's own colliders: a segment from inside one is blocked.
+
+- `lowpass?: number;`
+
+  Hz, the low-pass a wholly occluded sound is heard through (default 800; 10 to 24,000). Partly occluded, in between on a log scale from 24,000; the lower of it and the attenuation's air and the sound's own wins.
+
+- `gain?: number;`
+
+  The gain a wholly occluded sound is heard at (default 0.4; 0 to 1); partly occluded, in between.
+
+- `interval?: number;`
+
+  Seconds between a sound's traces (default 0.15; 0 to 60).
+
+- `fade?: number;`
+
+  Seconds a change in occlusion glides over (default 0.2; 0 to 60).
+
+- `rays?: number;`
+
+  Rays a trace casts, 1 to 5 (default 1): to the source's centre, its sides, above and below it by `radius`; the share blocked is how occluded it is, so an edge occludes it partly.
+
+- `radius?: number;`
+
+  How far apart its rays end about the source (default 0.5).
+
+- `maxDistance?: number;`
+
+  Past this distance from the listener it is not traced, and is heard clear (default 1000).
+
+### AudioOcclusion
+
+*class*
+
+Since API\_MINOR 72 (`AUDIO_OCCLUSION_MINOR`; a TypeError before): how placed sounds are muffled by what lies between them and the listener, for `play`'s, `SoundBank`'s and `SoundAttenuation`'s `occlusion` and `Sound.setOcclusion`. Traced natively at the frame's end (never the scene's Raycaster): each sound every `interval`, the loudest first, at most 64 rays and 0.25 ms of fuel a frame for the whole game, which the game's next `onUpdate` call pays (`fuelLeft()`; never a fixed step); a sound that waits keeps its last value and goes before the others the next frame, those starting included (round-robin), so none waits for ever. One whose rays take more than a frame's fuel (proxies too dense where it is) keeps the rays it finished and its last value for the others: a new sound counts them clear. Each frame its gain and low-pass glide to what it was traced at. Audio only: it never feeds back into physics or a lockstep simulation. A game holds at most 256 at once (RangeError). Example:
+
+```text
+const walls = new OccluderSet([levelProxy]);
+const muffled = new AudioOcclusion({ against: walls, rays: 3 });
+const radio = play(music, { position: [4, 1, -6], loop: true, occlusion: muffled });
+// radio.occlusion: 0 in the room, 1 behind its wall.
+```
+
+```ts
+export class AudioOcclusion { … }
+```
+
+- `#private;`
+- `constructor(options: AudioOcclusionOptions);`
+
+- `readonly against: OccluderSet | PhysicsWorld;`
+
+  What it traces against.
+
+- `dispose(): void;`
+
+  Lets it go: sounds playing with it keep it, new ones cannot take it (TypeError).
+
+### ListenerFocusOptions
+
+*interface*
+
+`listenerFocus`'s options.
+
+```ts
+export interface ListenerFocusOptions { … }
+```
+
+- `angle?: number;`
+
+  Degrees, the whole angle about where `context.listener` faces (default 60): within it a sound is in focus.
+
+- `outerAngle?: number;`
+
+  Degrees (default 120, at least `angle`): past it a sound is out of focus; in between it is partly in.
+
+- `gain?: number;`
+
+  Out of focus: its gain (0–1, default 0.5) and how much farther it seems (1–16, default 1: its distance past the shape times this).
+
+- `distanceScale?: number;`
+
+- `priority?: number;`
+
+  In focus as it starts: added to its `priority` (an integer, default 0; partly in, its share rounded), so the player's sound limit keeps what is ahead.
+
+- `seconds?: number;`
+
+  Seconds a sound takes to move wholly into or out of focus (0–60, default 0.25).
+
+### listenerFocus
+
+*function*
+
+```ts
+export function listenerFocus(options: ListenerFocusOptions | null): void;
+```
+
+Since API\_MINOR 72 (`AUDIO_ATTENUATION_MINOR`; a TypeError before): the listener's focus for sounds whose attenuation takes `focus`, or null for none (the default). RangeError for values out of range.
 
 ### PannerAttributes
 
@@ -229,6 +591,24 @@ export class Sound { … }
 - `setFilters(filters: readonly AudioNode[] | null): void;`
 
   Since API\_MINOR 45 (`AUDIO_CLIP_FILTERS_MINOR`; absent before): the chain it plays through from now on, as `filters` takes it (`null` or `[]`: straight to its bus). The change takes effect on one render quantum, without a gap; the old chain's nodes keep their connections and ring out their tails. Only for one played with `filters` (`[]` for none yet): another is a TypeError. Nothing once it ended.
+
+- `setAttenuation(attenuation: SoundAttenuation | null): void;`
+
+  Since API\_MINOR 72 (`AUDIO_ATTENUATION_MINOR`; absent before): the attenuation it is heard by from the frame's end, or null for its panner's distance model again. Only for one played with a `position` (TypeError).
+
+- `readonly occlusion: number;`
+
+  Since API\_MINOR 72 (`AUDIO_OCCLUSION_MINOR`; absent before): how occluded it is heard, 0 (clear) to 1 (behind solid walls), as the frame's end last traced and glided it; 0 without an occlusion or once it ended. For display and game logic only: it follows the listener, so it must not feed a lockstep simulation.
+
+- `setOcclusion(occlusion: AudioOcclusion | null): void;`
+
+  Since API\_MINOR 72 (`AUDIO_OCCLUSION_MINOR`; absent before): the occlusion it is traced by from the frame's end, or null for none (heard clear again at once). Changing it keeps how occluded it is heard and traces it again. Only for one played with a `position` (TypeError). Nothing once it ended.
+
+- `setVelocity(x: number, y: number, z: number): void;`
+
+  Since API\_MINOR 72: its velocity in units a second for its attenuation's Doppler, in place of how far it moved; null to go by its moves again. Kept while it has an attenuation (one without ignores it; one given an attenuation goes by its moves). Only for one played with a `position` (TypeError, and for values not finite).
+
+- `setVelocity(velocity: { readonly x: number; readonly y: number; readonly z: number } | null): void;`
 
 ### play
 
@@ -327,9 +707,9 @@ export interface MusicDirectorOptions { … }
 
   0–16 (default 1), times each stem's.
 
-- `bus?: Bus;`
+- `bus?: Bus | AudioBus;`
 
-  Default `"music"`.
+  Default `"music"`; since API\_MINOR 72 an `AudioBus` too.
 
 - `priority?: number;`
 
@@ -400,9 +780,9 @@ export interface AmbienceBedOptions { … }
 
   0–16 (default 1), times each layer's gain and level.
 
-- `bus?: Bus;`
+- `bus?: Bus | AudioBus;`
 
-  Default `"effects"`.
+  Default `"effects"`; since API\_MINOR 72 an `AudioBus` too.
 
 - `priority?: number;`
 
@@ -521,7 +901,7 @@ export interface SoundBankOptions { … }
 
 - `minGap?: number;`
 
-  Seconds of `frame().time` (0–60, default 0): a play sooner after the last one is skipped (`play` returns null), so a burst of hits makes one sound.
+  Seconds of `frame().time` (0–60, default 0; since API\_MINOR 72 of `frame().unscaledTime`, real time under the game's time scale): a play sooner after the last one is skipped (`play` returns null), so a burst of hits makes one sound.
 
 - `maxInstances?: number;`
 
@@ -531,13 +911,32 @@ export interface SoundBankOptions { … }
 
   As `PlayOptions.priority`.
 
-- `bus?: Bus;`
+- `bus?: Bus | AudioBus;`
 
-  Default `"effects"`.
+  Default `"effects"`; since API\_MINOR 72 an `AudioBus` too.
+
+- `sends?: readonly SoundSend[];`
+
+  Since API\_MINOR 72 (`AUDIO_BUSES_MINOR`; ignored before): each play's, as `PlayOptions`' (checked as the bank is made).
 
 - `panner?: PannerAttributes;`
 
   Since API\_MINOR 37 (`SPATIAL_AUDIO_MINOR`): the panner of plays with a `position`.
+
+- `attenuation?: SoundAttenuation | null;`
+
+  Since API\_MINOR 72 (`AUDIO_ATTENUATION_MINOR`; ignored before): the attenuation of plays with a `position` (TypeError for one that is not, or was disposed).
+
+- `concurrency?: SoundConcurrency | readonly SoundConcurrency[] | null;`
+
+  Since API\_MINOR 72 (`AUDIO_VOICES_MINOR`; ignored before): each play's, as `PlayOptions`' (checked as the bank is made).
+
+- `virtualize?: "loop" | "restart" | "never";`
+- `cutoff?: number | null;`
+
+- `occlusion?: AudioOcclusion | null;`
+
+  Since API\_MINOR 72 (`AUDIO_OCCLUSION_MINOR`; ignored before): the occlusion of plays with a `position` (TypeError for one that is not, or was disposed, as the bank is made).
 
 - `caption?: Caption;`
 
@@ -562,7 +961,11 @@ export interface SoundBankPlayOptions { … }
 - `pan?: number;`
 - `when?: number;`
 - `loop?: boolean;`
-- `bus?: Bus;`
+- `bus?: Bus | AudioBus;`
+
+- `sends?: readonly SoundSend[];`
+
+  Since API\_MINOR 72: the bank's `sends` unless this play names some.
 
 - `caption?: Caption;`
 
@@ -574,6 +977,21 @@ export interface SoundBankPlayOptions { … }
 
 - `orientation?: PlayOptions["orientation"];`
 - `panner?: PannerAttributes;`
+
+- `attenuation?: SoundAttenuation | null;`
+
+  Since API\_MINOR 72: the bank's `attenuation` unless this play names one.
+
+- `occlusion?: AudioOcclusion | null;`
+
+  Since API\_MINOR 72 (`AUDIO_OCCLUSION_MINOR`): the bank's `occlusion` unless this play names one (null: none).
+
+- `concurrency?: SoundConcurrency | readonly SoundConcurrency[] | null;`
+
+  Since API\_MINOR 72 (`AUDIO_VOICES_MINOR`): the bank's unless this play names its own.
+
+- `virtualize?: "loop" | "restart" | "never";`
+- `cutoff?: number | null;`
 
 ### SoundBank
 
@@ -594,11 +1012,189 @@ export class SoundBank { … }
 
 - `play(options?: SoundBankPlayOptions): Sound | null;`
 
-  Plays the next variant, or returns null within `minGap` of its last play (drawing nothing from its stream then). Throws as `play` does.
+  Plays the next variant, or returns null within `minGap` of its last play (drawing nothing from its stream then), or since API\_MINOR 72 when its `concurrency` refused the play (its draws are made). At `maxInstances` its oldest sound stops for the new one; since API\_MINOR 72, with `concurrency`, only if the play is let in (its groups count that sound gone, and a refused play stops none of the bank's sounds). Throws as `play` does.
 
 - `stop(): void;`
 
   Stops its sounds.
+
+## Voice management (host API 1.72, `AUDIO_VOICES_MINOR`)
+
+From API\_MINOR 72 the mixer hears the sounds that matter within the player's sound limit (Options, Audio): by priority, then by real loudness (the sound's gain x its placement's x its bus's, looking ahead over fades), re-ranked every 512 frames (about 11 ms) and at once when a sound starts, stops or is faded. A heard sound keeps its place against a newcomer up to 3 dB louder (no flapping at the threshold), and one that loses it fades out over 256 frames rather than clicking. A sound under -60 dB (0.001), muted by its bus or the player, or past the limit is virtual: it takes no mixing, its position moves on exactly, and it comes back in phase (a loop where it would have been, sample for sample) once it is heard again (from -57 dB). Older games keep 1.71's admission: sounds past the limit wait in the order they came.
+
+What each player hears depends on their limit and device; what the game sees does not: concurrency groups, refusals, steals, `"never"` ends and `cutoff` are decided by the runtime from the game's own gains, places and order, the same in every run. `engine.usage().audio` and the `--dev --mcp` link's `audio_state` tool report what the mixer hears.
+
+### ConcurrencyResolve
+
+*type*
+
+```ts
+export type ConcurrencyResolve = "oldest" | "farthest" | "quietest" | "lowestPriority" | "preventNew";
+```
+
+How a full `SoundConcurrency` makes room for a new sound: `"oldest"` (default) stops its oldest sound; `"farthest"`, `"quietest"` (gain x placement) and `"lowestPriority"` stop the farthest, quietest or lowest-priority one, or refuse the newcomer when it would be that one itself (on a tie the member gives way, the oldest of equals); `"preventNew"` refuses the newcomer.
+
+### SoundConcurrencyOptions
+
+*interface*
+
+```ts
+export interface SoundConcurrencyOptions { … }
+```
+
+- `max?: number;`
+
+  Sounds at once, 1 to 256 (default 8).
+
+- `resolve?: ConcurrencyResolve;`
+
+- `stealFade?: number;`
+
+  Seconds a sound that gives way fades out over before it ends, 0 to 10 (default 0: it stops at once and is not `playing` from then).
+
+- `duckOlder?: number;`
+
+  Each member's gain for every member newer than it, 0 to 1 (default 1, none): 0.7 ducks the one before the newest to 0.7, the one before that to 0.49 (over 0.1 s; undone as newer ones end). A frame sends each sound's last duck, outside its audio operations' budget; `play` costs fuel by its groups' sizes.
+
+### SoundConcurrency
+
+*class*
+
+Since API\_MINOR 72 (`AUDIO_VOICES_MINOR`; a TypeError before): at most `max` sounds at once across every `play`, `SoundBank` and owner that names it in `concurrency` (footsteps across all walkers, impacts on one object, a voice line at a time). A sound in several groups needs room in each: refused by one, it joins none. They make room in the order they were made, and a sound one of them stops leaves every group it is in, so a later group it already made room in stops no other. A game holds at most 256 at once (RangeError). TypeError or RangeError for bad options. Example:
+
+```text
+const impacts = new SoundConcurrency({ max: 6, resolve: "quietest", stealFade: 0.05 });
+const steps = new SoundConcurrency({ max: 4, resolve: "farthest" });
+play(hit, { position: at, concurrency: impacts });
+bank.play({ position: foot, concurrency: steps });
+```
+
+```ts
+export class SoundConcurrency { … }
+```
+
+- `#private;`
+- `constructor(options?: SoundConcurrencyOptions);`
+
+- `readonly playing: number;`
+
+  Its sounds playing now.
+
+- `dispose(): void;`
+
+  Lets it go: its sounds play on, out of it (their ducks undone); naming it afterwards is a TypeError.
+
+## Mix buses (host API 1.72, `AUDIO_BUSES_MINOR`)
+
+A game's own buses under the player's (music, effects, interface) or under each other, so the player's volumes, mutes, the mono downmix and the unfocused mute always apply after them. A bus made without `effects` (under a player bus or another such bus) is mixed natively: its sounds sum sample for sample as they would on its parent at its gain, start on any frame and cost no graph nodes. A bus made with `effects` (`[]` for none yet), and every bus under one, lives in the synthesis graph: its sounds sum natively into one input a render quantum at a time (128 frames: they start on one), pass its effect chain (`context`'s nodes, in order), then its gain and mute, and go to its parent and its sends. Its own nodes (four, one more while a chain crossfades, one a send) come from an allowance of 624 apart from the graph's node and cost budgets: every bus at its most twice over, as a disposed bus's nodes count until the mixer lets them go (a frame or so). A game holds at most 24 buses at once (RangeError); `dispose` gives one back.
+
+### SoundSend
+
+*interface*
+
+A send of a sound or bus: `level` 0–16 (default 1) into `bus`.
+
+```ts
+export interface SoundSend { … }
+```
+
+- `bus: Bus | AudioBus;`
+- `level?: number;`
+
+### AudioBusOptions
+
+*interface*
+
+```ts
+export interface AudioBusOptions { … }
+```
+
+- `parent?: Bus | AudioBus;`
+
+  What it is under (default `"effects"`).
+
+- `gain?: number;`
+
+  0–16 (default 1).
+
+- `effects?: readonly AudioNode[];`
+
+  Its effect chain: `context`'s nodes that take an input, each in one bus's chain at a time. Omitted: a bus mixed natively, which takes no effects and sends nothing (under a bus with effects, `[]`).
+
+### AudioBus
+
+*class*
+
+Since API\_MINOR 72 (`AUDIO_BUSES_MINOR`; a TypeError before): a mix bus of the game's. TypeError or RangeError for bad options. Example:
+
+```text
+const hall = context.createConvolver();
+hall.buffer = impulse;
+const reverb = new AudioBus({ effects: [hall] });
+const steps = new AudioBus({ parent: "effects", gain: 0.8 });
+play(step, { bus: steps, sends: [{ bus: reverb, level: 0.3 }] });
+const radio = new AudioBus({ parent: "interface", effects: [band, crush] });
+radio.setEffects([band], { fade: 0.5 });
+```
+
+Graph nodes connect into a bus (`node.connect(bus)`), so does the scene's `Audio` or `PositionalAudio` through its gain (after the panner, so `setVolume` still applies): `sound.gain.disconnect(); sound.gain.connect(bus)`.
+
+```ts
+export class AudioBus { … }
+```
+
+- `#private;`
+- `constructor(options?: AudioBusOptions);`
+- `readonly parent: Bus | AudioBus;`
+
+- `gain: number;`
+
+  0–16; setting it is `fade(gain, 0)`.
+
+- `fade(gain: number, seconds?: number): void;`
+
+  Its gain to `gain` over `seconds` (0–3600, default 0: at once). A bus with effects fades after them, its sends with it.
+
+- `muted: boolean;`
+
+  Silences it (with its sends; a bus with effects over one render quantum, so it does not click).
+
+- `readonly effects: AudioNode[] | null;`
+
+  A copy of its chain; null for a bus mixed natively.
+
+- `setEffects(effects: readonly AudioNode[], options?: { fade?: number }): void;`
+
+  Its chain becomes `effects`, the chain before crossfading out over `fade` seconds (0–60, at least one render quantum, so it never clicks): the old chain's tail rings out under the fade, then its connections go. The two may share their first nodes (`[reverb, eq]` to `[reverb, comp]`): they crossfade from where they differ. Set again during a crossfade, the chains still fading out go within a render quantum. TypeError on a bus mixed natively, with a node in another bus's chain, or with a node of this bus's chains (the one playing or one fading out) anywhere but in their shared start: fade to a chain without it first. Each chain heard keeps a node until a quarter second after its fade, so set again every frame on many buses the allowance can run out (RangeError).
+
+- `send(bus: Bus | AudioBus, level?: number): void;`
+
+  Sends its sound, after its effects, gain and mute, into `bus` at `level` (0–16, default 1; 0 takes the send away; at most 8 sends). TypeError from a bus mixed natively; `NotSupportedError` for a send that would close a loop.
+
+- `tap(): AudioNode;`
+
+  `tap(this)`.
+
+- `dispose(): void;`
+
+  Lets it and the buses under it go: their sounds and streams stop, sends into them go; naming it afterwards is a TypeError. Directors and beds playing on it stop being heard.
+
+- `readonly disposed: boolean;`
+
+### tap
+
+*function*
+
+```ts
+export function tap(bus: Bus | AudioBus | "mix"): AudioNode;
+```
+
+Since API\_MINOR 72 (`AUDIO_BUSES_MINOR`; a TypeError before): a new node of `context` (no inputs) playing what `bus` sums, for analysers and audio-reactive play: a bus with effects after its effects and gain, in the same render quantum; a player bus or a bus mixed natively after its own gain and before the buses above it and the player's volumes, one render quantum (128 frames) late, so it may feed back into the bus it taps; `"mix"` everything the player hears but voice chat, after their volumes and before the mono downmix and the final clamp, one quantum late. At most 4 mixer buses are tapped at once (the mix aside); further taps are silent. Taps cost nothing until made; while a mixer bus is tapped the mixer mixes frame by frame. Example:
+
+```text
+const level = context.createAnalyser();
+tap("music").connect(level);
+```
 
 ## Streams (host API 1.14)
 
@@ -629,9 +1225,9 @@ Where a stream stands: `loading` until first heard, `playing`, `paused`, `buffer
 export interface StreamOptions { … }
 ```
 
-- `bus?: Bus;`
+- `bus?: Bus | AudioBus;`
 
-  Default `"music"`.
+  Default `"music"`; since API\_MINOR 72 an `AudioBus` too.
 
 - `gain?: number;`
 
@@ -818,7 +1414,7 @@ export abstract class AudioNode { … }
 - `readonly numberOfInputs: number;`
 - `readonly numberOfOutputs: number;`
 
-- `connect<T extends AudioNode | AudioBusNode>(destination: T, output?: number, input?: number): T;`
+- `connect<T extends AudioNode | AudioBusNode | AudioBus>(destination: T, output?: number, input?: number): T;`
 
   Fan-in sums; connecting twice does nothing. Into a source node is `IndexSizeError`; a cycle not passing through a delay is `NotSupportedError` (Web Audio would silence it instead).
 
@@ -826,7 +1422,7 @@ export abstract class AudioNode { … }
 
   Adds the output (down-mixed to mono) to a parameter's value.
 
-- `disconnect(destination?: AudioNode | AudioParam | AudioBusNode | number, output?: number, input?: number): void;`
+- `disconnect(destination?: AudioNode | AudioParam | AudioBusNode | AudioBus | number, output?: number, input?: number): void;`
 
   All connections, or one; `InvalidAccessError` if not connected. Since API\_MINOR 55 (`AUDIO_EFFECTS_MINOR`) `connect` and `disconnect` take a splitter's output and a merger's input (`IndexSizeError` for one the node does not have), and a number disconnects that output; before, both are ignored.
 

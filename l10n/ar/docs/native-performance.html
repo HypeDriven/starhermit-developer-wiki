@@ -4,7 +4,7 @@ lang: "ar"
 title: "الأداء الأصلي للألعاب النصية"
 source_url: "/docs/native-performance.html"
 source_path: "docs/native-performance.md"
-source_hash: "8d8f0d93e0aa5fed875140881416dcbe3ef8add347c7d9ff72459c8f098d2f37"
+source_hash: "91810ca76c1bf3cbe8beb5b5d1897640f42a10857790fc78aae0d3567dc2b3c0"
 translation: "machine"
 permalink: "/ar/docs/native-performance.html"
 ---
@@ -25,7 +25,7 @@ permalink: "/ar/docs/native-performance.html"
 <tbody>
 <tr>
 <td>لعبة جافا سكريبت</td>
-<td>المتصفح V8، بأقصى سرعة</td>
+<td>محرك المتصفح الخاص، بأقصى سرعة</td>
 <td>مترجم المحرك الخاص، لا يوجد JIT (حسب التصميم، للأمان)</td>
 </tr>
 <tr>
@@ -34,8 +34,13 @@ permalink: "/ar/docs/native-performance.html"
 <td>التعليمات البرمجية الأصلية المترجمة بواسطة النظام الأساسي (<a href="#compiled-webassembly">تفاصيل</a>); وإلا مترجم المحرك</td>
 </tr>
 <tr>
+<td><code>starhermit:script</code> جافا سكريبت للعمال, <code>sandbox()</code> و <code>authority()</code></td>
+<td>محرك المتصفح الخاص من المضيف API 1.72؛ مترجم المحرك للألعاب القديمة</td>
+<td>مترجم المحرك</td>
+</tr>
+<tr>
 <td>تجميع الويب في <code>starhermit:script</code> العمال</td>
-<td>مترجم المحرك للحصول على نتائج دقيقة</td>
+<td>WebAssembly الخاص بالمتصفح من المضيف API 1.72، مع نتائج المحرك وحدود الذاكرة؛ مترجم المحرك للألعاب القديمة</td>
 <td>كود أصلي تم تجميعه بواسطة النظام الأساسي، كما هو الحال في المجال الرئيسي</td>
 </tr>
 </tbody>
@@ -54,16 +59,19 @@ WebAssembly أبطأ بحوالي 8–18 مرة من V8.</li>
 بناء وضع الحماية ويوقع النتيجة. يقوم وقت التشغيل الأصلي بتنزيله، والتحقق من التوقيع،
 يقوم بتخزينه مؤقتًا وتشغيله كرمز أصلي. لا تحتاج إلى تغيير اللعبة؛ فقط قم بنشره.</p>
 <ul>
-<li><strong>أين:</strong> Windows x86-64، وLinux x86-64، وIntel macOS، على وحدات المعالجة المركزية (CPUs) بإصدار x86-64-v2 أو الأحدث (SSE4.2 و
-بوبكنت). لا تزال أجهزة Apple Silicon Mac ووحدات المعالجة المركزية (CPU) الأقدم تترجم، وكذلك الوحدات التي تستخدم SIMD.</li>
+<li><strong>أين:</strong> أنظمة التشغيل Windows x86-64 وLinux x86-64 وmacOS (Intel وApple Silicon) وAndroid (arm64 و
+x86-64)، وشملت وحدات SIMD. تحتاج وحدات المعالجة المركزية x86-64 إلى x86-64-v2 أو أحدث (SSE4.2 وPOPCNT). وحدات المعالجة المركزية الأقدم،
+32 بت ARM Android والعملاء الموزعين من خلال Google Play يفسرون.</li>
 <li><strong>متى:</strong> يستمر المثيل الذي تم إنشاؤه قبل تنزيل التعليمات البرمجية المترجمة في التفسير. في وقت لاحق
 تم تجميع مثيلات التشغيل، بما في ذلك الإطلاق التالي، الذي يقوم بتحميله من ذاكرة التخزين المؤقت على القرص.</li>
 <li><strong>نفس النتائج:</strong> يتطابق الكود المترجم مع بت المترجم للبت، بما في ذلك الوقود والفخاخ.</li>
 <li><strong>التحقق والتعطيل:</strong> <code>stats().wasm</code> تقارير ما إذا كانت كل وحدة تم إنشاء مثيل لها قيد التشغيل
 <code>"native"</code> أو <code>"interpreted"</code>. مع <code>--dev</code>، ويوضح السجل أيضًا السبب. <code>STARHERMIT_WASM_AOT=0</code> المنعطفات
 إيقاف التجميع.</li>
-<li><strong>المتصفحات لم تتغير:</strong> يستخدم المجال الرئيسي WebAssembly الخاص بالمتصفح، ويستخدم العمال
-مترجم المحرك.</li>
+<li><strong>تجميع الويب فقط:</strong> لا تقوم المنصة بتجميع اللعبة JavaScript أو TypeScript. أصليًا دائمًا
+يعمل في المترجم.</li>
+<li><strong>نواة المحرك:</strong> وحدة اسمها مع <code>engine.kernels</code> (<code>volume</code>, <code>water</code> وغيرها، المضيف API 1.72).
+تم تجميعها في وقت التشغيل الأصلي نفسه، لذلك لا تحتاج إلى تنزيل ويتم تجميعها في كل مكان.</li>
 </ul>
 <h2 id="heavy-per-frame-work">عمل ثقيل لكل إطار</h2>
 <p>تعد المحاكاة والشبكات وإيجاد المسار وبناء الكيانات هي النقاط الساخنة المعتادة.</p>
@@ -72,8 +80,8 @@ WebAssembly أبطأ بحوالي 8–18 مرة من V8.</li>
 <code>starhermit:script</code> عامل. بمجرد نشر اللعبة، يتم تشغيلها محليًا بسرعة تقترب من سرعة V8،
 بينما يظل جافا سكريبت العادي أبطأ بحوالي 15-25×.</li>
 <li><strong>اختر المسار مع <code>runtime()</code></strong> من <code>starhermit:engine</code>. <code>"web"</code> يعني V8، لذلك جافا سكريبت
-بخير هناك. <code>"native"</code> يعني أنك يجب أن تفضل مسار WASM. يسلك العمال دائمًا المسار الأصلي
-ولا يمكن الاستيراد <code>starhermit:engine</code>.</li>
+بخير هناك. <code>"native"</code> يعني أنك يجب أن تفضل مسار WASM. لا يمكن للعمال الاستيراد
+<code>starhermit:engine</code>، فأرسل لهم الجواب في رسالة.</li>
 <li><strong>احتفظ بجافا سكريبت العادي لمنطق اللعبة وواجهة المستخدم والتنسيق.</strong> انتشر العمل الثقيل النادر عبر
 إطارات.</li>
 <li><strong>لا تقم بتجميع JavaScript أو TypeScript إلى WebAssembly من أجل السرعة.</strong> النتيجة لا تزال بحاجة إلى
@@ -82,7 +90,13 @@ WebAssembly أبطأ بحوالي 8–18 مرة من V8.</li>
 <p>للعديد من الكيانات المماثلة، <a href="/ar/docs/tutorials/starhermit-engine.html#6-many-things-at-once-starhermitworld"><code>starhermit:world</code> حبات</a>
 تشغيل محليا أيضا. للعمل على شبكة ثنائية الأبعاد من الخلايا (الماء، التآكل، الحرارة، الدخان، التلوث)،
 <code>starhermit:flow</code> تعمل البرامج أصلاً عبر سلاسل الرسائل بنتائج متطابقة قليلاً (انظر
-<a href="/ar/docs/engine-features.html#grid-simulation-starhermitflow">ميزات المحرك</a>).</p>
+<a href="/ar/docs/engine-features.html#grid-simulation-starhermitflow">ميزات المحرك</a>). لحلقات خريطة البلاط الخاصة بك التي تم كتابتها
+صفائف, <code>grid.kernel</code> في <code>starhermit:world</code> (host API 1.72) يجمع وظيفة خلية واحدة و
+الجيران: في خرائط 2048 × 2048، كانت معايير المحرك تعمل بمعدل 22-27 × أسرع من المترجم الفوري، حوالي
+1.4-2.2× زمن محرك V8.</p>
+<p>قبل كتابة النظام في البرنامج النصي، تحقق مما إذا كان المضيف API 1.72 يقوم بالفعل بتشغيله محليًا: الرسوم المتحركة الهيكلية
+(<code>starhermit:animation</code>)، الحروف (<code>stepMovers</code>)، أشجار السلوك، والإدراك، وحركة المرور، والحشود، والتدفق
+الحقول والمقذوفات والتشتت (<code>starhermit:procgen</code>). يرى <a href="/ar/docs/engine-features.html">ميزات المحرك</a>.</p>
 <p>إذا كانت محاكاة الخطوات الثابتة نفسها أبطأ من معدلها على جهاز ضعيف، فقم بوضع حد أقصى للمتابعة
 <code>setFixedRate(hz, { maxSteps })</code> (host API 1.71) لذا فإن الإطار البطيء يسقط الوقت بدلاً من تشغيله
 خمس خطوات بطيئة.</p>
@@ -91,6 +105,9 @@ WebAssembly أبطأ بحوالي 8–18 مرة من V8.</li>
 <ul>
 <li>يستخدم <code>InstancedMesh.setLevels([...])</code> (أو <code>generateLods</code>) بمستويات منخفضة بولي ومسافة رسم،
 ثلاثة <code>LOD</code>، وعلى مستوى المشهد <code>renderer.lodBudget</code> (<code>LodBudget</code>).</li>
+<li>من Host API 1.72، يتم تشغيل عملية إعدام الإطباق بشكل افتراضي. يستخدم <code>BatchedMesh</code> أو <code>renderer.batchObjects</code> للكثيرين
+الكائنات على عدد قليل من الشبكات، <code>buildClusterGeometry</code> للنماذج الكثيفة <code>buildProxy</code> للمجموعات البعيدة، و
+<code>engine.textures.stream=true</code> عندما تتجاوز القوام الميزانية.</li>
 <li>دور <code>castShadow</code> قم بإيقاف تشغيله للدعائم الصغيرة أو البعيدة، وقم بوضع علامة على الهندسة الثابتة باستخدام <code>movable = false</code>
 و <code>shadow.cascades.cached</code> عند الاقتضاء.</li>
 <li>الحد من شلالات الظل مع <code>shadow.cascades = { count, maxDistance }</code>، امتداد المحرك.</li>
@@ -115,6 +132,9 @@ WebAssembly أبطأ بحوالي 8–18 مرة من V8.</li>
 <code>framesOver50Ms</code>)، البرنامج النصي مقابل وقت GPU (<code>stats().gpu</code>، مع <code>approximate</code> حيث الطوابع الزمنية للأجهزة
 غير متوفرة)، والواجهة الخلفية، وحالة إنشاء الإطار/الترقية، ونشاط الدقة الديناميكية التلقائية
 (<code>stats().auto</code>).</li>
+<li><code>starhermit &lt;game&gt; --trace</code> يسجل المواضيع وتمريرات GPU والتحميل والبرنامج النصي كجدول زمني
+<a href="https://ui.perfetto.dev">ui.perfetto.dev</a> يفتح. <code>--trace-on-hitch 50</code> يحتفظ فقط بالثواني
+إطارات 50 مللي ثانية أو أكثر، و <code>--dev --inspect</code> يتيح لـ Chrome DevTools الحصول على ملفات تعريف وحدة المعالجة المركزية.</li>
 <li>أصليًا، احتفظ ببيانات البرنامج النصي المباشرة (<code>stats().heapBytes</code>) تحت <code>stats().heapTargetBytes</code> حيث
 تم تعيينه (المضيف API 1.71)؛ وبعد تجاوزه، يعمل المجمع في كثير من الأحيان ومن المرجح أن ينتهي الجهاز
 اللعبة.</li>

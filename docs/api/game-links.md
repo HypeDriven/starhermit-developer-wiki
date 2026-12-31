@@ -9,7 +9,7 @@ anything to one.
 In `starhermit.txt`:
 
 ```
-engine.minor=70
+engine.minor=72
 engine.capabilities=platform
 engine.link.discord=https://discord.gg/abc
 engine.link.store=https://example.com/game

@@ -266,17 +266,28 @@ the `control.*` lines; the StarHermit client plays a game natively when it finds
 | `engine.api` | The host API's major version the game is written for (`1`). |
 | `engine.entry` | The module the engine starts, such as `src/main.ts`. |
 | `engine.version` | The exact [engine release](api/engine.md) the game runs on, `X.Y.Z`; its major is `engine.api`. The platform records it at every publish and serves a script game's pages under the engine's [Content-Security-Policy](api/engine.md#script-games-on-the-platform). |
-| `engine.minor` | Optional: the host API minor version the game requires (`71` for engine 1.72.0); an engine that offers less refuses it. |
-| `engine.capabilities` | Optional, comma-separated: `platform`, `voice`, `clipboard`, `storage`. |
+| `engine.minor` | Optional: the host API minor version the game requires (`72` for engine 1.73.0); an engine that offers less refuses it. |
+| `engine.capabilities` | Optional, comma-separated: `platform`, `voice`, `clipboard`, `storage`, `motion`. |
 | `engine.gamepad.<action>` | Default gamepad controls for an action declared with `control.*`. |
+| `engine.mouse.<action>` | Default mouse inputs for an action, at most two, such as `MouseLeft` or `MouseRight+WheelUp` (host API 1.72). |
+| `engine.hold` | Actions the player's "Held actions: Toggle" setting latches, such as `aim,crouch` (host API 1.72). |
+| `engine.axis.<name>` | A 1D, 2D or 3D axis from the mouse, sticks, triggers, `Keys(...)` or `Actions(...)`, each with a chain of modifiers (host API 1.72; [example](engine-features.md#input-starhermitinput)). |
+| `engine.context.<id>` / `engine.context.<id>.when` | A mapping context and the devices it applies to. `control.<action>@<id>`, `engine.gamepad.<action>@<id>` and `engine.mouse.<action>@<id>` bind actions in it (host API 1.72). |
 | `engine.group.<action>` | Starts a named section heading at `<action>` in Options → Controls. |
 | `engine.movement` | Optional: `walk`, `fly`, or action names to add the engine's built-in movement actions (`starhermit:controls`). |
 | `engine.option.*` / `engine.strings` | Optional: declare game-specific settings shown in the runtime's Options menu and JSON string tables used to localize them. |
 | `engine.link.<id>` | Optional: declare up to 16 staff-reviewed external HTTPS links opened via `openLink(id)` ([External links](api/game-links.md)). |
 | `engine.limits.<name>` | Optional: adjust engine budgets (`fuel_ms`, `gpu_mib`, `heap_mib`, `image_mib`, `images`, `mesh_mib`, `meshes`, `instanced_meshes`, `audio_clips`, `effect_mib`, and more). |
 | `engine.remote.files` / `engine.remote.urls` | Optional: declare large remote assets hash-pinned by packaging and fetched on demand (`platform` hosts them on StarHermit). |
-| `engine.textures.compress` | Optional: `bc` tells packaging to generate BC-compressed KTX2 files beside PNG/WebP textures. |
-| `engine.pipelines` | Optional: `async` enables off-frame pipeline creation in browsers and on Direct3D 12. |
+| `engine.textures.compress` | Optional: `bc` tells packaging to generate BC-compressed KTX2 files beside PNG/WebP textures; `universal` (host API 1.72) makes one UASTC file for every device, phones included. |
+| `engine.textures.stream` / `engine.textures.groups.<name>` | Optional: `true` streams KTX2 mip levels as cameras need them; groups set size limits, bias and streaming for named files (host API 1.72). |
+| `engine.meshes.build` | Optional: a JSON file of rules by which packaging compresses `.glb` files and adds levels of detail and collision shapes (host API 1.72). |
+| `engine.kernels` | Optional: engine WebAssembly kernels the game uses, such as `volume@2,water@1`, read with `engineKernel(name)` (host API 1.72). |
+| `engine.level.<name>` / `engine.levels.startup`, `.server`, `.transition` | Optional: named level files, and which of them play those roles, for `openLevel` (host API 1.72). |
+| `engine.tag.<name>` / `engine.tag_redirect.<old>` / `engine.tags` | Optional: gameplay tags with a comment, renamed tags, and JSON files of tags (host API 1.72). |
+| `engine.table.<name>` (`.schema`, `.id`, `.base`) | Optional: CSV or JSON data tables that `starhermit check` validates (host API 1.72). |
+| `engine.dev.script.<name>` | Optional: a development console script (host API 1.72). |
+| `engine.pipelines` | Optional: `async` enables off-frame pipeline creation in browsers, on Direct3D 12 and on Vulkan. |
 | `engine.ray_tracing` | Optional: set `off` to opt out of the hardware ray-traced shadow tier. |
 | `engine.drop_in` / `engine.agents` / `engine.agents.max` | Optional: enable allied drop-in (`allies`) and AI crew seats (`allies`, with an optional seat cap). |
 

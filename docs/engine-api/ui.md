@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:ui`
 
-Engine **1.72.0** (host API 1.71), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.73.0** (host API 1.72), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:ui";
@@ -902,10 +902,131 @@ export const text: {
      * TypeError for candidates that are not strings, a RangeError for more
      * than 1 MiB of them as JSON. */
     fuzzy(query: string, candidates: readonly string[], options?: { limit?: number; typos?: boolean }): readonly FuzzyMatch[];
+    /** `markup` parsed as `richText` reads it (since API_MINOR 72,
+     * `RICH_TEXT_MINOR`; undefined before), frozen: pass it to `richText`
+     * in its place, or read its tags (a quest log's links, a tooltip's
+     * keywords). `values` are put in as text. One instruction of fuel each
+     * 64 bytes of markup and values and one a tag and a span; a RangeError
+     * past 64 KiB of either. */
+    parse(markup: string, options?: { values?: Readonly<Record<string, unknown>> }): RichMarkup;
   };
 ```
 
 Text matching for search fields (since API\_MINOR 60, `FUZZY_MATCH_MINOR`; undefined for older games).
+
+### RichTag
+
+*interface*
+
+A rich text's tag (`ui.text.parse`).
+
+```ts
+export interface RichTag { … }
+```
+
+- `readonly name: string;`
+
+  `"b"` for `<b>`, `"style"` for `<style=gold>`, `"img"` for `<img=coin/>`.
+
+- `readonly value: string | null;`
+
+  What follows `=` (`"gold"`), else null.
+
+- `readonly attributes: Readonly<Record<string, string>>;`
+
+  `<link id="q1" alt="Quest">`'s `{ id: "q1", alt: "Quest" }`.
+
+- `readonly standing: boolean;`
+
+  Whether it stands alone (`<img=coin/>`): an object in the text.
+
+- `readonly text: string;`
+
+  The text it holds, its tags' left out.
+
+### RichMarkup
+
+*interface*
+
+A parsed markup (`ui.text.parse`).
+
+```ts
+export interface RichMarkup { … }
+```
+
+- `readonly markup: string;`
+
+- `readonly text: string;`
+
+  Its text: tags gone, entities and values in, U+FFFC (an object) for each standing tag.
+
+- `readonly tags: readonly RichTag[];`
+
+- `readonly spans: readonly { readonly start: number; readonly end: number; readonly tags: readonly number[]; readonly object: number | null }[];`
+
+  The text in pieces under the same tags: `start`, `end` as `slice` takes them (UTF-16), the tags holding it (outermost first) by their index, the standing tag it is, else null.
+
+### RichImage
+
+*type*
+
+```ts
+export type RichImage =
+  | Texture
+  | {
+      texture: Texture;
+      width?: number;
+      height?: number;
+      uv?: { min: [number, number]; max: [number, number] };
+      tint?: readonly [number, number, number, number];
+      descent?: number;
+      alt?: string;
+    };
+```
+
+An image in rich text: a Texture (a square of its text's size, centred on the text) or a Texture with its size (logical), a region of it, a tint, how far below the baseline its bottom sits (negative raises it; default: centred on the text) and what it reads as.
+
+### RichDecoration
+
+*type*
+
+```ts
+export type RichDecoration =
+  | string
+  | null
+  | undefined
+  | { text?: string; style?: string | readonly string[] }
+  | ({ image: string | Texture } & Partial<Exclude<RichImage, Texture>>)
+  | { width: number; height: number; descent?: number; build: () => void };
+```
+
+What a rich text's decorator returns for one of its tags: text in place of what the tag holds (a string, or a run `{ text?, style? }` whose classes add to the tag's look), an image (`{ image }`, a key of `images` or a RichImage's fields), a widget (`{ width, height, descent?, build }`: `build` runs in an `area` at its place after the text is laid out), or nothing (undefined or null: the tag as it is).
+
+### richText
+
+*function*
+
+```ts
+export function richText(
+    markup: string | RichMarkup,
+    options?: {
+      width?: number;
+      styles?: Readonly<Record<string, string | readonly string[]>>;
+      images?: Readonly<Record<string, RichImage>>;
+      decorators?: Readonly<Record<string, (tag: RichTag) => RichDecoration>>;
+      values?: Readonly<Record<string, unknown>>;
+      align?: "start" | "center" | "end" | "justify";
+      lineHeight?: number;
+      wrap?: "normal" | "anywhere" | "none";
+    } & WidgetOptions,
+  ): Rect;
+```
+
+Text in more than one look as one paragraph (since API\_MINOR 72, `RICH_TEXT_MINOR`; undefined before; UMG's rich text block): one widget and one accessible node (images read as their `alt`), laid out once (one bidi and one line-break pass over the whole text, its runs on shared baselines, the tallest run's height each line) and kept until the text, styles or width change.
+
+Markup: `<b>`, `<u>`, `<s>` (bold, underlined, struck through), `<style=gold>…</>` (the class `gold`), any `<tag a="1">…</tag>` (`</>` ends the innermost), `<img=coin/>` (the image `coin` of `images`), `{name}` (`values.name` as text: what a player wrote is never read as markup), and `&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;`, `&#…;`. Malformed markup stays text. A tag's classes are `styles[name]` (a class name or a list), else its name's own for `<style=…>`; a class takes its `text` look (`ui.setStyles`) over the paragraph's: color, size, font, weight, letterSpacing, transform, shadow, stroke, opacity, decoration and a background's first color as a highlight. Kerning and shaping go across a change of look only in the same font at the same size.
+
+`width` wraps it (a paragraph; else one line, a label), `align`, `lineHeight` and `wrap` as a TextStyle's. Returns its rectangle. A widget decorator's `build` runs only where its tag shows: not for a tag inside one a decorator replaced, nor for a paired tag holding nothing (write `<w/>`). One instruction of fuel each 64 bytes of markup and values, and of what decorators and images give, and one each four spans; at most 64 KiB of markup, of values and of the text made, 128 KiB of what decorators and images give, 1024 of them (RangeError), and 1024 spans (past them text takes the paragraph's look; images and widgets keep theirs). Arabic split between two looks mid-word draws unjoined there; a ligature or mark across a change of look in one font and size draws in its first letter's look.
 
 ### SearchListState
 
@@ -1235,9 +1356,21 @@ export interface TextStyle { … }
 
   What draws only: screen readers hear the text as written.
 
-- `align?: "start" | "center" | "end";`
+- `align?: "start" | "center" | "end" | "justify";`
 
-  Where the text sits in the widget's content box; a paragraph's lines each.
+  Where the text sits in the widget's content box; a paragraph's lines each. `"justify"` (since API\_MINOR 72, `RICH_TEXT_MINOR`; CSS `text-align: justify`): a wrapped text's lines but its last (and those a newline ends) grow their spaces to fill the width, and sit at the start; older minors throw a TypeError for it. Like `lineHeight`, `wrap` and `decoration`, justify applies to rich text, labels, headings and paragraphs only, and not with `overflow: "ellipsis"`: other widgets' text (a button's) and ellipsized text take the key and draw as without it.
+
+- `lineHeight?: number;`
+
+  The line height as a multiple of the font's (0.5 to 4, else a RangeError; since API\_MINOR 72, `RICH_TEXT_MINOR`; CSS unitless `line-height`): lines step by it and the text's height grows by it. In rich text the tallest run's sets each line. Rich text, labels, headings and paragraphs only, not with `overflow: "ellipsis"` (see `align`). Older minors throw a TypeError for the key.
+
+- `wrap?: "normal" | "anywhere" | "none";`
+
+  Where a wrapped text may break (since API\_MINOR 72; CSS `overflow-wrap` and `white-space: nowrap`): `"normal"` at the Unicode line break opportunities (a word wider than the width breaks between its characters), `"anywhere"` between any two characters, `"none"` only at newlines. Rich text, labels, headings and paragraphs only, not with `overflow: "ellipsis"` (see `align`). Older minors throw a TypeError for it.
+
+- `decoration?: "none" | "underline" | "line-through" | "underline line-through";`
+
+  Lines through the text (since API\_MINOR 72; CSS `text-decoration-line`): `"underline"`, `"line-through"`, both (`"underline line-through"`) or `"none"`, in the text's color, a fourteenth of its size thick (at least a pixel). Rich text, labels, headings and paragraphs only, not with `overflow: "ellipsis"` (see `align`). Older minors throw a TypeError for it.
 
 - `numerals?: "proportional" | "tabular";`
 

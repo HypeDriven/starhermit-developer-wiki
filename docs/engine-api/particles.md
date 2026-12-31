@@ -7,7 +7,7 @@ english_only: true
 
 # `starhermit:particles`
 
-Engine **1.72.0** (host API 1.71), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.73.0** (host API 1.72), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:particles";
@@ -51,7 +51,7 @@ A GPU emitter's particles on the CPU fallback by default (at most).
 export type GPUParticleTier = "float" | "half" | "cpu" | "pending";
 ```
 
-Where a GPU emitter's particles live: "float" (RGBA32F targets), "half" (RGBA16F where the device renders no 32-bit floats: positions to about a thousandth of their distance from the origin, ages dithered so they keep advancing), "cpu" (no float targets: the fallback below; also with `STARHERMIT_CPU_PARTICLES` natively and a development page's `?cpu-particles`, a check of it) or "pending" (until the runtime knows the device, the first frame or two; settings and bursts wait).
+Where a GPU emitter's particles live: "float" (RGBA32F targets), "half" (RGBA16F where the device renders no 32-bit floats: ages and velocities to about a thousandth, rounded at random so they keep advancing; positions, since API\_MINOR 72 (`PARTICLE_ATTRIBUTES_MINOR`), as a cell of 8 units and a place in it to 1/512 of one, the same 10 km out as at the origin, a particle more than 16 km from its emitter let go; before, to about a thousandth of their distance from the origin), "cpu" (no float targets: the fallback below) or "pending" (until the runtime knows the device, the first frame or two; settings and bursts wait). To check a game on another tier than the device's: natively with `STARHERMIT_CPU_PARTICLES=1`, or since API\_MINOR 72 `STARHERMIT_HALF_PARTICLES=1`; a development page's `?cpu-particles` or `?half-particles`.
 
 ### ParticleDepthCollision
 
@@ -81,6 +81,8 @@ export interface ParticleDepthCollision { … }
 
 *interface*
 
+Since API\_MINOR 72 (`PARTICLE_MODULES_MINOR`) it takes ParticleEmitter's built-in modules on every tier: the shapes "cone", "cylinder", "torus", "hemisphere" and "grid", `surface` and `jitter`; `velocityMode` "point" and "vortex", `velocityPoint` and `inheritVelocity`; `ratePerUnit` and `interpolate`; `forces` (a number or \[min, max\] strength each) and `kill` volumes. An emitter using any steps with a program of its own (compiled as it is first used) and up to 59 more uniform rows. Values along curves or ranges of `size`, `color`, `opacity`, `drag`, `spin` and `rate`, a curve of a force's strength and `angularDrag` are a ParticleEmitter's: a TypeError. A new shape's `extent` outside 0 to 1,000,000, or a torus's tube wider than its radius, is a RangeError on every tier.
+
 ```ts
 export interface GPUParticleEmitterOptions extends ParticleEmitterOptions { … }
 ```
@@ -101,7 +103,7 @@ export interface GPUParticleEmitterOptions extends ParticleEmitterOptions { … 
 
 - `temperature?: number | readonly [number, number];`
 
-  A black body's glow (GPU tiers only; the CPU fallback draws none): each particle's temperature at birth in kelvin, or a \[min, max\] range (0 to 100,000; default 0: none; below 500 K nothing shows). Its light (Planck's law through Wyman, Sloan and Shirley's fit of the CIE matching functions, as Solstice's) times `glow` is added to the sprite's color (a lit sprite's emission), scaled so that full daylight (100,000 lux) is a light of intensity 1: 3,000 K gives about 1,700 in red, so a `glow` of 0.001 to 0.01 suits a scene lit at 1 to 3. ENGINE EXTENSION.
+  A black body's glow (GPU tiers; since API\_MINOR 72 the CPU fallback draws it too, as `ParticleEmitter` does): each particle's temperature at birth in kelvin, or a \[min, max\] range (0 to 100,000; default 0: none; below 500 K nothing shows). Its light (Planck's law through Wyman, Sloan and Shirley's fit of the CIE matching functions, as Solstice's) times `glow` is added to the sprite's color (a lit sprite's emission), scaled so that full daylight (100,000 lux) is a light of intensity 1: 3,000 K gives about 1,700 in red, so a `glow` of 0.001 to 0.01 suits a scene lit at 1 to 3. ENGINE EXTENSION.
 
 - `cooling?: number;`
 
@@ -113,19 +115,53 @@ export interface GPUParticleEmitterOptions extends ParticleEmitterOptions { … 
 
 - `flipbook?: ParticleFlipbook | null;`
 
-  Since API\_MINOR 43 (`PARTICLE_FLIPBOOK_MINOR`; ignored before): the material's `map` is a sprite sheet, each particle showing one frame at a time (null: the whole map). GPU tiers only (the CPU fallback draws the whole map).
+  Since API\_MINOR 43 (`PARTICLE_FLIPBOOK_MINOR`; ignored before): the material's `map` is a sprite sheet, each particle showing one frame at a time (null: the whole map). GPU tiers only before API\_MINOR 72 (the CPU fallback drew the whole map); since then the CPU fallback draws the frames too, each particle's random start its own.
 
 - `stretch?: number | ParticleStretch | null;`
 
-  Since API\_MINOR 43: velocity-stretched billboards (sparks, rain, tracers in flight): each quad turned along its velocity on the screen and lengthened by its speed. A number is `{ speed }`; null or 0 none. GPU tiers only.
+  Since API\_MINOR 43: velocity-stretched billboards (sparks, rain, tracers in flight): each quad turned along its velocity on the screen and lengthened by its speed. A number is `{ speed }`; null or 0 none. GPU tiers only before API\_MINOR 72; since then the CPU fallback too.
 
 - `beam?: boolean | ParticleBeam | null;`
 
-  Since API\_MINOR 43: two-point particles (beams, laser and tracer streaks, lightning): each a quad facing the camera from where it spawned to its far end (true is `{}`; null none). GPU tiers only.
+  Since API\_MINOR 43: two-point particles (beams, laser and tracer streaks, lightning): each a quad facing the camera from where it spawned to its far end (true is `{}`; null none). GPU tiers only before API\_MINOR 72; since then the CPU fallback draws them too (see `ParticleBeam`).
+
+- `ribbon?: ParticleRibbon | null;`
+
+  Since API\_MINOR 72 (RIBBONS\_MINOR): its particles joined into ribbons in spawn order, drawn by its own program with no sort: each particle's quads span from it to the particle `count` spawns before it, read where it lies in the ring, so a rate's particles make `count` streamers behind a moving emitter (sparks' trails, magic ribbons, exhaust). Takes `ParticleRibbon`'s `count` (at most the capacity), `width` (times the particle's size: the material's `size` and its ramp), `facing` and `axis`, `uv`, `tessellation` (1 to 16 quads a span, or "adaptive": up to 8, as the span's turn needs) and `mitreLimit`, `twist` (radians a unit of length from the head), `uv2` and `maxSegments` (default 16,384: every span; past it pieces are taken back first, then the oldest spans left out); a grid is a TypeError, as are `beam`, `stretch` and `trail` beside it, and the capacity times the quads a span is at most 1,048,576. A span whose older particle died, or whose slot a newer spawn took, is not drawn. "stretch" and "tile" (and a twist) measure the ribbon's length from its head each frame its particles moved, by a scan of fragment passes (log2 of its links of them, on targets as large as its state in the atlas, two of the game's render targets for all ribbons; with half floats tiles and turns are kept modulo 4, so their fractions stay within 1/512); refused, those ribbons draw without lengths (a warning once). The second coordinate reads the map's alpha at `(uv2, v)` (the color from the first): a mask or fade along it. Burst colors and sizes do not reach the ribbon. On the CPU fallback its ParticleEmitter draws the same ribbon natively, every span of the particles it holds (`cpuCapacity`) within `maxSegments` as here, with a MeshBasicMaterial made from this material.
+
+- `trail?: ParticleTrail | null;`
+
+  Since API\_MINOR 72 (RIBBONS\_MINOR; null none): each particle draws a strip through the places it has been (tracers, sparks' and comets' tails, a magic missile's wake). See `ParticleTrail`.
 
 - `distortion?: ParticleDistortion | null;`
 
-  Since API\_MINOR 43 (`DISTORTION_MINOR`): the particles draw the scene behind them bent rather than their colour (heat haze over fire, shock rings): as `DistortionMaterial`, the push from `map`'s red and green (or a round bulge across each quad) times `strength`, their colour a tint and their opacity ramp and material map's alpha the coverage; unlit, transparent, not depth writing, no blended flipbook frames. GPU tiers only (the CPU fallback draws them as sprites).
+  Since API\_MINOR 43 (`DISTORTION_MINOR`): the particles draw the scene behind them bent rather than their colour (heat haze over fire, shock rings): as `DistortionMaterial`, the push from `map`'s red and green (or a round bulge across each quad) times `strength`, their colour a tint and their opacity ramp and material map's alpha the coverage; unlit, transparent, not depth writing, no blended flipbook frames. GPU tiers only before API\_MINOR 72 (the CPU fallback drew them as sprites); since then the CPU fallback too.
+
+### ParticleTrail
+
+*interface*
+
+Since API\_MINOR 72 (`RIBBONS_MINOR`): a GPU emitter's particles' trails. Every `interval` seconds (0: each step) the step's pass copies every particle's place into the next of `points` pages of a history target (a render target the emitter's state's size times `points`; with half floats twice as tall, offsets then cells; 8 or 16 bytes a point a particle) with the laps its ring slot has had, so a page's place is drawn only for the particle that left it. Each particle then draws `points` quads facing the camera, mitred, from its place now through its pages, newest first, its end cut where the oldest page's share of an interval runs out (no step at the end). A trail's points count against the game's GPU particle budget, two a particle (fewer points where the level's budget has not room; none: it draws nothing, with a warning once), and the graphics level allows `particles / 250` of them (4 to 64). After a lost device the steps run again write the pages again. On the CPU fallback its ParticleEmitter keeps each particle's places natively, one each `interval` seconds of its age, booked on the game's heap (none kept where it has not room, with a warning). Not beside `ribbon`, `beam` or `stretch`; the capacity times `points` is at most 1,048,576.
+
+```ts
+export interface ParticleTrail { … }
+```
+
+- `points?: number;`
+
+  Places kept a particle: 2 to 64 (default 16).
+
+- `interval?: number;`
+
+  Seconds between them: 0 to 60 (default 0, one a step).
+
+- `width?: number | readonly number[];`
+
+  Across it, times the particle's size: a number or 1 to 8 values from the particle to the end (0 to 1e6; default 1).
+
+- `opacity?: number | readonly number[];`
+
+  Times the particle's opacity: a number or 1 to 8 values from the particle to the end (0 to 1; default \[1, 0\]).
 
 ### ParticleDistortion
 
@@ -199,13 +235,33 @@ export interface ParticleStretch { … }
 
 *interface*
 
-Since API\_MINOR 43: a beam's far end is its burst's `to`, or for other spawns its spawn point plus its first velocity (velocity, speed, direction, spread) times one second; it is `size` × `scale.x` wide (the size ramp and twinkle apply over its life) and does not move (forces, colliders and depth collision are not applied). The map's u runs across it and its v from the start (the image's bottom) to the end once, or `uvPerUnit` times a world unit of its length for a repeating map (with `RepeatWrapping`).
+Since API\_MINOR 43: a beam's far end is its burst's `to`, or for other spawns its spawn point plus its first velocity (velocity, speed, direction, spread) times one second; it is `size` × `scale.x` wide (the size ramp and twinkle apply over its life) and does not move (forces, colliders and depth collision are not applied). The map's u runs across it and its v from the start (the image's bottom) to the end once, or `uvPerUnit` times a world unit of its length for a repeating map (with `RepeatWrapping`). Since API\_MINOR 72 (`RIBBONS_MINOR`) a beam may end at `to`, curve, narrow along its length, take several quads and jitter (lightning, tethers, arcs between moving ends); v then runs along the curve. The CPU fallback draws them since API\_MINOR 72 too: its ParticleEmitter's ribbon a beam a particle (its particles then take no forces, colliders, wind or sway: none of them move), from where each spawned to its far end, alike in all but the jitter's random numbers.
 
 ```ts
 export interface ParticleBeam { … }
 ```
 
 - `uvPerUnit?: number;`
+
+- `to?: Object3D | ParticleVector | null;`
+
+  Since API\_MINOR 72: every beam's far end, followed each frame: an Object3D's place in the world, or a point in the emitter's space (in place of the bursts' `to` and the velocity).
+
+- `tangents?: readonly [ParticleVector, ParticleVector] | null;`
+
+  Since API\_MINOR 72: the curve's direction at its start and at its end in the emitter's space, a whole curve's worth (a cubic Bezier whose inner control points are a third of each in from the ends); default straight.
+
+- `width?: number | readonly number[];`
+
+  Since API\_MINOR 72: the width along it times `size` × `scale.x`: a number, or 1 to 8 values from start to end.
+
+- `segments?: number;`
+
+  Since API\_MINOR 72: quads along it (1 to 64, default 1); the capacity times this is at most `MAX_GPU_CAPACITY`. Joins between them are shared, so a curve shows no gaps.
+
+- `jitter?: number | { amount?: number; frequency?: number } | null;`
+
+  Since API\_MINOR 72: the joins pushed off the curve at random, up to `amount` world units (0 to 1e6) at the middle and none at the ends, to new places `frequency` times a second (0 to 1,000, default 10), blended between. A number is `{ amount }`.
 
 ### GPUParticleBurstOptions
 
@@ -219,7 +275,7 @@ export interface GPUParticleBurstOptions extends ParticleBurstOptions { … }
 
 - `to?: ParticleVector;`
 
-  A beam's far end in the emitter's space (see `beam`).
+  A beam's far end in the emitter's space (see `beam`; a burst's `velocity` is not used beside it).
 
 ### GPUParticleEmitter
 
@@ -227,11 +283,13 @@ export interface GPUParticleBurstOptions extends ParticleBurstOptions { … }
 
 Since API\_MINOR 40: an emitter whose particles live on the GPU: their state in two float render targets of two textures each (position and age, velocity and life; four of the game's render targets), stepped once a frame by a fragment pass reading the last state and writing the next, before the scene's sync. New particles take the next slots of a ring; they draw as camera-facing quads (`lit`, `soft` as ParticleEmitter's), 64 an instance, as many instances as the ring's live span needs. It takes ParticleEmitter's options (rate, life, space, shape, extent, velocity, velocitySpread, speed, direction, spread, gravity, drag, size, color, colors, opacity, 1.38's twinkle, scale and scaleSpread (a quad's width and height: x and y) and burst options (`color`, `aged`), and 1.40's wind, curl, buoyancy, vortex, attract, floor, plane and heightfield colliders, sway, velocityMode, sizeSpread, lit, soft, phase, rotation, rotationSpread, spin and spinSpread: quads turn in the view as point sprites do, and `rotationAxis`, an instance's, is not used), `collision` and a glow (`temperature`), and 1.43's `flipbook`, `stretch` and `beam`. At most 16 colored bursts show their tint at once: past that the oldest's particles take the emitter's colors.
 
-NOT DETERMINISTIC and NOT READABLE: the GPU's arithmetic and random numbers are its own, and nothing comes back to script (`count` is what the CPU spawned within the longest life). Gameplay must not depend on them; use ParticleEmitter for particles that matter.
+Since API\_MINOR 72 (`PARTICLE_ATTRIBUTES_MINOR`) the game's GPU emitters keep their particles in one atlas of render targets (1,024 texels wide, as many rows as they need up to 4,096, doubled by a copy on the GPU, or grown by just what is needed where the game's image budget has no room for twice), each in its own rectangle, and all step in one pass a frame: many small emitters cost the targets and passes of one. The atlas takes 4 of the game's render targets (6 on the "half" tier), let go with the last emitter. A frame draws more passes only for a prewarm (its steps), an emitter back from a pause (one copy) and emitters catching up after a new graphics backend. Any number of bursts keep their own `color`, `size`, `velocity` and `life`; the first color or size makes one more target, written in one more pass in frames where an emitter that had such a burst spawns. A burst's particles go out from its own point with `velocityMode: "radial"`, as ParticleEmitter's (before, from the emitter's). A step whose images (a heightfield's heights, its bursts) wait to be sent (`usage().waitingUploads`) waits for them, and runs in a later frame.
 
-Where the device renders no float targets it is a ParticleEmitter child of `cpuCapacity` particles with the same settings (depth collision and the glow left out), and the game keeps working. One pass a frame each (a frame has 256), up to 64 for a prewarm. Its programs are checked on the game's thread as they are first used; the game's GPU emitters check at most one a frame between them, an emitter waiting for its own stepping and drawing nothing (its bursts kept).
+NOT DETERMINISTIC: the GPU's arithmetic and random numbers are its own (`count` is what the CPU spawned within the longest life), and until API\_MINOR 72 nothing comes back to script; from it `readAsync` reads the particles back two frames later, for looks only (sounds, UI, effects). Gameplay must not depend on them; use ParticleEmitter for particles that matter.
 
-After a new graphics backend (`engine.stats().deviceResets`), since API\_MINOR 51 (`PARTICLE_RESET_MINOR`): the emitter keeps its passes' inputs over its longest life and runs them again into the cleared state from its next step (paused or not), so its particles are those an uninterrupted run has. The game's emitters run 128 kept passes a frame between them (a frame draws into targets at most 256 times), an emitter drawing nothing until it has caught up (its new passes kept meanwhile): a few frames for lives of seconds. It keeps at most 2,048: past that its oldest passes that spawned nothing run merged, up to 4 s a pass (exact for still particles, close for moving ones), and past that again the oldest are let go (their particles lost); depth collision runs against the scene's depth of the replay's frame. Before 51 every live particle is lost (see `deviceResets`).
+Where the device renders no float targets it is a ParticleEmitter child of `cpuCapacity` particles with the same settings (depth collision and the glow left out), and the game keeps working. Since API\_MINOR 72 so is one the level's budget (`levelSettings().particles` × 16 for the game's GPU emitters together) leaves less than half of what it would hold there, and one whose rows the atlas has no room for (one console warning a game). Those that go there together share what the game's CPU emitters may still hold (32,768 particles): each what it asks for, or as much as the others where not all fit, down to none; bursts past what such an emitter takes waiting are left out, without an error. The game's own ParticleEmitters come first: one made later that would not fit takes the room back, those holding the most giving particles down to one level (the newest particles go) and the newest giving its place where the game has 256 emitters; one left with none draws nothing. So the graphics level never refuses a ParticleEmitter that fits beside the game's own; room given back is not taken again. One pass a frame each before API\_MINOR 72 (a frame has 256), up to 64 for a prewarm. Its programs are checked on the game's thread as they are first used; the game's GPU emitters check at most one a frame between them, an emitter waiting for its own stepping and drawing nothing (its bursts kept).
+
+After a new graphics backend (`engine.stats().deviceResets`), since API\_MINOR 51 (`PARTICLE_RESET_MINOR`): the emitter keeps its passes' inputs over its longest life and runs them again into the cleared state from its next step (paused or not), so its particles are those an uninterrupted run has. The game's emitters run 128 kept passes a frame between them (a frame draws into targets at most 256 times), an emitter drawing nothing until it has caught up (its new passes kept meanwhile): a few frames for lives of seconds. It keeps at most 2,048: past that its oldest passes that spawned nothing run merged, up to 4 s a pass (exact for still particles, close for moving ones), and past that again the oldest are let go (their particles lost). Since API\_MINOR 72 the game's emitters also keep at most about 16 MiB of passes together, the ones that keep the most merging and letting theirs go first: with many emitters of long lives, the oldest particles may not come back. Depth collision runs against the scene's depth of the replay's frame. Before 51 every live particle is lost (see `deviceResets`).
 
 ```ts
 export class GPUParticleEmitter extends Object3D { … }
@@ -265,6 +323,15 @@ export class GPUParticleEmitter extends Object3D { … }
   How much of the connected wind (`setParticleWind`) carries it (default 1; an effect's emitters take their `wind` module).
 
 - `paused: boolean;`
+
+- `timeScale: number;`
+
+  Since API\_MINOR 72 (`TIME_SCALE_MINOR`): its particles move at this many times the game's time (0 to 16; 1; RangeError otherwise), its CPU fallback's too.
+
+- `unscaled: boolean;`
+
+  Since API\_MINOR 72: its particles keep real time (`frame().unscaledDelta`, times `timeScale`), whatever the game's time scale.
+
 - `set(options: GPUParticleEmitterOptions): this;`
 
 - `burst(count?: number, at?: ParticleVector, options?: GPUParticleBurstOptions): this;`
@@ -277,6 +344,30 @@ export class GPUParticleEmitter extends Object3D { … }
 
 - `clear(): this;`
 - `dispose(): void;`
+
+- `readAsync(fields: readonly GPUParticleField[], out: Float32Array | Float64Array, options?: { first?: number; count?: number }): Promise<number>;`
+
+  Since API\_MINOR 72 (PARTICLE\_EVENTS\_MINOR; absent before): its live particles' `fields` (1 to 5, each once) one particle after another into `out`, as many as fit; resolves with how many. On the GPU tiers the slots `first` to `first + count` (default all of `heldCapacity`) are read back with `renderer.readRenderTargetPixelsAsync` (two or three of its reads, 32 bytes a slot on the "float" tier, 24 or 16 on "half"), so it settles as the second frame after the call begins, with the particles as the last step before the call left them, in slot order, and shares those reads' bounds: a frame reads at most 1 MiB and 16 wait at once (past them it rejects with a RangeError; one the GPU could not make with an Error). "id" is the particle's spawn number modulo 2,048 × `heldCapacity` (exact in a Float32Array up to 16,777,216); "position" is the world's, or the emitter's with `space: "local"`; "velocity" as it moves; "life" its whole life. On the "cpu" tier it is the fallback ParticleEmitter's `read` (its live particles oldest first, `first` on, `count` at most) at the call. Nothing comes back while the tier is "pending". Arguments that are not these throw at the call. Looks only: the GPU's particles differ between devices.
+
+### GPUParticleEmitter
+
+*interface*
+
+Since API\_MINOR 72 (`EFFECT_LIFECYCLE_MINOR`): its life cycle, as a ParticleEmitter's (its options among `GPUParticleEmitterOptions`). On the GPU tiers its timeline makes its steps (at most 64 passes a frame; time past them with a `fixedStep` is let go), and an idle one, nothing living and nothing to spawn, runs no pass.
+
+```ts
+export interface GPUParticleEmitter extends import("starhermit:scene").ParticleLifecycle { … }
+```
+
+### GPUParticleField
+
+*type*
+
+```ts
+export type GPUParticleField = "position" | "velocity" | "age" | "life" | "id";
+```
+
+Since API\_MINOR 72: a GPU particle's fields `readAsync` reads.
 
 ### ParticleWindSampler
 
@@ -333,6 +424,12 @@ export interface ParticleEffectData { … }
 - `params: [string, number][];`
 - `emitters: Record<string, unknown>[];`
 
+- `version?: number;`
+
+  Since API\_MINOR 72: 2 for a version 2 file, with its `cycle` (`{ duration, loops, delay, random, inactive }`, null for `forever`) and each emitter's `enabled`, `cycle` and `bursts`.
+
+- `cycle?: Record<string, unknown> | null;`
+
 ### parseParticleEffect
 
 *function*
@@ -343,36 +440,255 @@ export function parseParticleEffect(text: string): ParticleEffectData;
 
 Reads Solstice's `.particles` text (its docs/particles.md): `param NAME DEFAULT` lines, then `emitter NAME` and its modules, one a line (`budget`, `follow`, `spawn rate= burst= every= event= count=`, `shape point|sphere R [surface]|box X Y Z`, `offset`, `lifetime`, `velocity X Y Z cone= spread=`, `size`, `size life`, `color`, `color life`, `brightness`, `temperature`, `cooling`, `glow`, `gravity`, `wind`, `curl S scale= change=`, `buoyancy`, `attract`, `vortex`, `collide depth|field|water bounce|stick|kill restitution= friction= event=`, `drag`, `render sprite [solid] [sort] blend= soft= opacity= shading= phase=`, `lod`), `#` comments; a value may be a number, a parameter or a number times one (`14000*rain`); two values a range; curves `T=values` keys from 0 to 1. A SyntaxError names the line.
 
+Since API\_MINOR 72 (`EFFECT_LIFECYCLE_MINOR`) a first line `version 2` lets a file say more (a file without it reads as before): `use "base.particles"` right after it (`loadParticleEffect` only: the base's parameters and emitters first; a `param` of a base's name sets its default, an `emitter` of a base's name goes on from the base's, the first `burst` line in this file taking the place of the base's); `cycle duration= loops= delay= random= inactive=` before the first emitter (every emitter's) or in one (its own, over the effect's), `forever` for an endless duration or loops; and in an emitter `enabled true|false` and `burst COUNT [MAX] time= every= probability=`, as many keys as the file holds (counts may be parameters).
+
 ### ParticleEffect
 
 *class*
 
-One of Solstice's effects as GPU emitters (CPU fallbacks where float targets are missing), one child each, named as in the file and placed at its `offset`, driven by its parameters. `budget` is the capacity; sizes (radii in metres) the material's size and `sizeSpread`; `size life` and `color life` eight-value ramps; velocity's cone and spread a direction, speed range and spread; `buoyancy` times 9.81, fading over life; `temperature`, `cooling` and `glow` the emitter's black body's glow (GPU tiers only); `wind` times the effect's `wind` plus the wind hook's; `collide depth` depth collision; `render` the look; `follow camera` the emitter's place each frame; `burst=` spawns at the first frame and every `every=` seconds. Read but not used: field and water collisions, solid, sort and lod, and events (`collide … event=`, `spawn event= count=`): a collision's spawns need the GPU's particles read back, so no emitter spawns on an event, on either tier.
+One of Solstice's effects as GPU emitters (CPU fallbacks where float targets are missing), one child each, named as in the file and placed at its `offset`, driven by its parameters. `budget` is the capacity; sizes (radii in metres) the material's size and `sizeSpread`; `size life` and `color life` eight-value ramps; velocity's cone and spread a direction, speed range and spread; `buoyancy` times 9.81, fading over life; `temperature`, `cooling` and `glow` the emitter's black body's glow (GPU tiers only); `wind` times the effect's `wind` plus the wind hook's; `collide depth` depth collision; `render` the look; `follow camera` the emitter's place each frame; `burst=` spawns at the first frame and every `every=` seconds. Read but not used: field and water collisions, solid, sort and lod, and events (`collide … event=`, `spawn event= count=`): a collision's spawns need the GPU's particles read back, so no emitter spawns on an event, on either tier. Since API\_MINOR 72 (PARTICLE\_EVENTS\_MINOR) the events spawn while both emitters run on the "cpu" tier, where the colliding emitter meets the `floor` or `colliders` the game gives it (`emitters.NAME.set({ floor: 0 })`): the CPU tier has no scene depth, so the file's `collide depth` alone hits nothing there. The GPU tiers still spawn on no event.
 
 ```ts
 export class ParticleEffect extends Group { … }
 ```
 
-- `constructor(source: string | ParticleEffectData, params?: Record<string, number>);`
+- `constructor(source: string | ParticleEffectData, params?: Record<string, number>, options?: ParticleEffectOptions);`
 - `readonly isParticleEffect: true;`
 - `readonly data: ParticleEffectData;`
 - `readonly emitters: Readonly<Record<string, GPUParticleEmitter>>;`
 - `readonly wind: Vector3;`
+
+- `timeScale: number;`
+
+  Since API\_MINOR 72 (`TIME_SCALE_MINOR`): its emitters and repeating bursts move at this many times the game's time (0 to 16; 1); it sets each emitter's `timeScale`.
+
+- `unscaled: boolean;`
+
+  Since API\_MINOR 72: its emitters and repeating bursts keep real time, whatever the game's time scale; it sets each emitter's `unscaled`.
+
 - `getParam(name: string): number;`
 
 - `setParam(name: string, value: number): this;`
 
   Its emitters take what the parameter drives from the next step (a RangeError for a name it has not).
 
+- `readonly params: Record<string, number>;`
+
+  Since API\_MINOR 72: each parameter as a property, as `getParam` and `setParam` (an AnimationMixer's `NumberKeyframeTrack( "fx.params[heat]", …)` keys it, `fx` the effect's name: three.js's PropertyBinding reads `fx.params.heat` as a node named "fx.params").
+
+- `parameters: ParticleParameters | null;`
+
+  Since API\_MINOR 72: the shared parameters it follows (null: none): its parameters of their names take their values now and each time one is set (a `setParam` of its own holds until then).
+
 - `dispose(): void;`
+
+### ParticleEffect
+
+*interface*
+
+Since API\_MINOR 72 (`EFFECT_LIFECYCLE_MINOR`): its life cycle, its emitters': each member set is set on all of them (`onFinished` and `autoDispose` are the effect's), its `state` theirs together ("active" while one is, "complete" once all are), `age`, `loop` and the other members its first emitter's (what the game set, else its file's). A version 2 file's emitters take their file's `cycle` and burst keys (`burst=` and `every=` a key at 0) until a game sets `bursts`; a version 1 effect first given a life cycle once playing (it or one of its emitters: all its emitters then) goes on from the age it has played (its `burst=` not fired again, its `every=` repeats on the frames they were, but for one that falls exactly on a frame's end, which may come a frame earlier or later); its `enabled false` emitters are not made; its sprites are a soft disc made in code (64 × 64) unless the game gives a map. Its `onFinished` runs the frame after its last emitter completes.
+
+```ts
+export interface ParticleEffect extends import("starhermit:scene").ParticleLifecycle { … }
+```
+
+### ParticleEffectOptions
+
+*interface*
+
+Since API\_MINOR 72: a ParticleEffect's options.
+
+```ts
+export interface ParticleEffectOptions extends import("starhermit:scene").ParticleLifecycleOptions { … }
+```
+
+- `parameters?: ParticleParameters | null;`
+
+### ParticleParameters
+
+*class*
+
+Since API\_MINOR 72 (`EFFECT_LIFECYCLE_MINOR`): named numbers many effects follow (`effect.parameters`): each effect takes the values of its parameters of the same names, its emitters at the frame's step (once however many change). Up to 256, named when made.
+
+```ts
+export class ParticleParameters { … }
+```
+
+- `constructor(values: Record<string, number>);`
+
+- `readonly params: Record<string, number>;`
+
+  Each value as a property (keyable, as an effect's `params`).
+
+- `readonly names: string[];`
+- `get(name: string): number;`
+
+- `set(name: string, value: number): this;`
+
+  A RangeError for a name it has not, a TypeError for a value not finite.
 
 ### loadParticleEffect
 
 *function*
 
 ```ts
-export function loadParticleEffect(path: string, params?: Record<string, number>): ParticleEffect;
+export function loadParticleEffect(path: string, params?: Record<string, number>, options?: ParticleEffectOptions): ParticleEffect;
 ```
 
-A `.particles` file of the game's package as a ParticleEffect.
+A `.particles` file of the game's package as a ParticleEffect. Since API\_MINOR 72 with a ParticleEffect's options; a version 2 file reads the files it `use`s, relative to its own folder, up to 8 files one using the next (a file using itself is a SyntaxError, as is a used file's error, which names the file).
+
+### ParticlePresetName
+
+*type*
+
+```ts
+export type ParticlePresetName = "sparks" | "smoke" | "fire" | "dust" | "debris" | "muzzleFlash" | "explosion" | "splash" | "magic";
+```
+
+Since API\_MINOR 72: the stock effects' names.
+
+### particlePresets
+
+*const*
+
+```ts
+export const particlePresets: Readonly<Record<ParticlePresetName, string>>;
+```
+
+Since API\_MINOR 72 (`EFFECT_LIFECYCLE_MINOR`): stock effects as version 2 `.particles` texts (`new ParticleEffect(particlePresets. fire)`, or a starting point copied into the game's files), sizes in metres, each with an `intensity` parameter (how many spawn) and a `scale` one (their size and speed). sparks, debris, muzzleFlash, explosion and splash run once and complete; smoke, fire, dust and magic loop until stopped. Their sprites are the soft disc; nothing is read from files.
+
+### RibbonUv
+
+*interface*
+
+Since API\_MINOR 72 (`RIBBONS_MINOR`): a texture coordinate along a ribbon. "stretch": 0 at the head to 1 at the end, over the strip as it is; "tile": `perUnit` repeats a unit of the length the trail has come (each point keeps its own, so the map stays where it was laid and never restarts); "age": `perUnit` a second of each point's age (0 at the head: the map flows back from the target).
+
+```ts
+export interface RibbonUv { … }
+```
+
+- `mode?: "stretch" | "tile" | "age";`
+
+- `perUnit?: number;`
+
+  Default 1.
+
+### TrailOptions
+
+*interface*
+
+Since API\_MINOR 72: see `Trail`.
+
+```ts
+export interface TrailOptions { … }
+```
+
+- `points?: number;`
+
+  The most points kept (2 to 1,024, default 32); past it the oldest go.
+
+- `life?: number;`
+
+  Seconds a point lasts (0.001 to 3,600, default 0.5); the end is cut where it reaches it, so the strip shrinks smoothly.
+
+- `interval?: number;`
+
+  Seconds between points kept at least (0 to 60, default 0: one a frame while the target moves).
+
+- `minDistance?: number;`
+
+  How far the target moves from the last point before another is kept (default 0).
+
+- `width?: number | readonly number[];`
+
+  Across the strip in world units: a number, or 1 to 8 values from the head (age 0) to the end (age `life`). Default 0.2.
+
+- `color?: unknown;`
+
+  Its color, or `colors` (1 to 8, head to end). Default white.
+
+- `colors?: readonly unknown[];`
+
+- `opacity?: number | readonly number[];`
+
+  1 to 8 values from the head to the end (default \[1, 0\]).
+
+- `facing?: "camera" | "normal" | "custom";`
+
+  What the strip's flat side faces: "camera" (default, the renderer's camera), "normal" (the target's `axis` when each point was kept: a blade's plane) or "custom" (`axis` in the world).
+
+- `axis?: ParticleVector;`
+
+  The target's own axis ("normal", default \[0, 0, 1\]) or a world direction ("custom").
+
+- `twist?: number;`
+
+  Radians the strip turns about its length a unit of the length the trail has come (default 0).
+
+- `uv?: "stretch" | "tile" | "age" | RibbonUv;`
+
+  The map's u along the strip (v runs across it, 0 to 1). Default "stretch".
+
+- `uv2?: "stretch" | "tile" | "age" | RibbonUv;`
+
+  A second u, in a surface hook's `s.v0.x` (and v in `s.v0.y`). Default `{ mode: "age", perUnit: 1 }`.
+
+- `tessellation?: "adaptive" | number;`
+
+  Each span between points cut along a Catmull-Rom curve: "adaptive" (as many pieces as keep each turn under about 0.1 radians, up to 16) or 1 to 16 pieces a span. Default 1.
+
+- `maxSegments?: number;`
+
+  The most segments drawn (1 to 16,384, default 1,024): pieces are taken back first, then the end's spans.
+
+- `mitreLimit?: number;`
+
+  The most a sharp turn's corner lengthens the strip's side (1 to 1,000, default 4): a hairpin is cut flat there.
+
+- `material?: import("starhermit:scene").Material;`
+
+  A MeshBasicMaterial (default: a new transparent one that does not write depth), MeshLambertMaterial, MeshPhongMaterial or MeshStandardMaterial. The trail gives it a vertex hook (a TypeError if it has one of its own; its surface, light and fog hooks stay) and makes it double-sided; share it between trails, not with meshes.
+
+### Trail
+
+*class*
+
+Since API\_MINOR 72 (`RIBBONS_MINOR`), ENGINE EXTENSION (Niagara's ribbon renderer, three.js has none): a strip behind `target`, kept and drawn by the runtime. Each frame after the scene's sync the runtime reads the target's place, keeps a point when it moved (`interval`, `minDistance`), lets points older than `life` go and draws the strip from the target through them as mitred quads, one draw a trail. No script of its own runs a frame: the scene's sync reads it as it does a Mesh (in a browser, sending its material only when it changed) and the runtime's step costs a unit of fuel a trail and one each 16 points and segments. The strip is in the world whatever the Trail's own transform (add it to the scene; its place only anchors the draw). With `target = null`, or once the target is collected, its points fade out. A RangeError for numbers out of range or past 4,096 trails, when the game's memory limit has no room for its points, past its instanced meshes (a trail is one: `engine.limits.instanced_meshes`, default 1,024, raises them), or where the first trail's quad (a mesh, shared with sprites) finds `engine.limits.meshes` full; a TypeError for other bad options. A strip that grows past the mesh instances the game has left is cut to them from its end, and a trail whose first draw finds the instanced meshes full (InstancedMeshes made after it) draws nothing until there is room; each is a warning once, not an error, and the trails cut in one frame share a line. Older games have no Trail and the natives refuse them. Transparent strips that cross themselves blend in no particular order.
+
+```ts
+export class Trail extends Object3D { … }
+```
+
+- `constructor(target?: Object3D | null, options?: TrailOptions);`
+- `readonly isTrail: true;`
+
+- `target: Object3D | null;`
+
+  What it follows (null: nothing; its points fade out).
+
+- `material: import("starhermit:scene").Material;`
+
+- `readonly options: TrailOptions;`
+
+  A copy of its options.
+
+- `set(options: TrailOptions): this;`
+
+  Changes options (`points`, `life` and the rest) from the next frame; its points are kept.
+
+- `readonly count: number;`
+
+  Points kept.
+
+- `paused: boolean;`
+
+  A paused trail keeps no points and lets none go (it still draws).
+
+- `clear(): this;`
+
+  Lets every point go.
+
+- `dispose(): void;`
+
+  Frees its points; the trail draws nothing more.
 {% endraw %}

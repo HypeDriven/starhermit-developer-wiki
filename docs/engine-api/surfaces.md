@@ -7,11 +7,13 @@ english_only: true
 
 # `starhermit:surfaces`
 
-Engine **1.72.0** (host API 1.71), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.73.0** (host API 1.72), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:surfaces";
 ```
+
+Procedural surfaces and grass (since API\_MINOR 40, `SURFACES_MINOR`; for a game declaring an older `engine.minor` the import throws a TypeError as the module evaluates). An engine extension: three.js has no generators. Ported from Solstice's procgen (MIT, licenses/LICENSE-solstice): tiling PBR maps of a library of surfaces by name and seed, built from their real shape in metres (stones, blades, cracks grown as drying mud cracks); meadows of folded, tapering, arching grass blades with rosette and clover weeds and flowers, from `.grass` text; and Solstice's three-kind ground blend and hide-tiling as material hooks. Generated natively (the same Rust in browsers, wasm32): a name, seed and size give the same bytes on every runtime. The work is charged to the call's fuel by what it takes (a 256 map takes from under a second to several natively, by surface, and each doubling of the size four times that): make surfaces while loading or inside `engine.setBusy`.
 
 ### SURFACE\_NAMES
 
@@ -80,7 +82,51 @@ export class SurfaceMaps { … }
 
   The mean linear colour.
 
+- `readonly layer?: number;`
+
+  Since API\_MINOR 72: for maps `SurfaceMaps.from` made of an array texture's layer, that layer (`map` is then the array, `normalMap` its `detailMap` or null, `materialMap` null and the byte arrays empty); undefined otherwise. Only `createTerrainMaterial` draws such maps (`createSurfaceMaterial` and `hideTilingHooks` throw a TypeError).
+
+- `static from(source: SurfaceMapsSource): SurfaceMaps;`
+
+  Since API\_MINOR 72 (`TERRAIN_LAYERS_MINOR`): the game's own maps as a surface, packed natively into the library's channels: `map`'s sRGB colour with `aoMap`'s red as the cavity in alpha, `normalMap`'s normals with `heightMap`'s red as the height, and `roughnessMap`'s green (glTF's channel) as the roughness; a missing ambient occlusion is 255, a missing normal map flat, a missing roughness 1 and a missing height 128 (half way). The maps are DataTextures of RGBA bytes (or ImageData: a package image's pixels through `createImageBitmap` and an OffscreenCanvas's `getImageData`), square, one size, a power of two from 4 to 2048 (RangeError). Charged to the call's fuel by its texels. With an array texture as `map` (a `DataArrayTexture` or a `CompressedArrayTexture`: a KTX2 or BC array the game loaded), the maps are its layer `layer`, sampled where they are: `map`'s layer holds the colour (its alpha the cavity) and `detailMap`'s, an array of the same depth, the normal's x and y, the roughness and the height (flat, 1 and 0.5 without one); `meanColor` gives the layer's mean linear colour for hide-tiling and the minimal tier (without it the layer has no hide-tiling and a mean of 0.2). The arrays repeat as the game set them: `createTerrainMaterial` throws a TypeError unless their wrapS and wrapT are RepeatWrapping (it leaves the game's textures as they are). The textures of byte maps are made when first read, so maps only a terrain material stacks take no images of the budget.
+
 - `dispose(): void;`
+
+### SurfaceMapsSource
+
+*interface*
+
+What `SurfaceMaps.from` takes (since API\_MINOR 72).
+
+```ts
+export interface SurfaceMapsSource { … }
+```
+
+- `map: DataTexture | CanvasImageData | DataArrayTexture | CompressedArrayTexture;`
+- `normalMap?: DataTexture | CanvasImageData | null;`
+- `roughnessMap?: DataTexture | CanvasImageData | null;`
+- `aoMap?: DataTexture | CanvasImageData | null;`
+- `heightMap?: DataTexture | CanvasImageData | null;`
+
+- `detailMap?: DataArrayTexture | CompressedArrayTexture | null;`
+
+  With an array `map`: an array of its depth holding each layer's normal x and y, roughness and height.
+
+- `layer?: number;`
+
+  With an array `map`: its layer (default 0).
+
+- `tileMetres?: number;`
+
+  Metres one repeat covers (default 4).
+
+- `name?: string;`
+
+  Default "own".
+
+- `meanColor?: Color;`
+
+  With an array `map`: the layer's mean linear colour.
 
 ### SurfaceOptions
 
@@ -235,6 +281,58 @@ Grows a patch: lay it as an InstancedMesh every `size` metres and give it levels
 export type TerrainLayer = string | SurfaceMaps;
 ```
 
+### TerrainLayerOptions
+
+*interface*
+
+A layer with its own laying and blend (since API\_MINOR 72).
+
+```ts
+export interface TerrainLayerOptions { … }
+```
+
+- `surface?: string;`
+
+  A library surface's name (generated with the material's `seed` and `size`), or
+
+- `maps?: SurfaceMaps;`
+
+  maps: one of the two.
+
+- `scale?: number;`
+
+  Repeats a metre (default `scales[k]`, else 1 / tileMetres).
+
+- `rotation?: number;`
+
+  Turns the layer's texture about the vertical (radians, default 0).
+
+- `offset?: readonly [number, number];`
+
+  Shifts it, in repeats (default \[0, 0\]).
+
+- `projection?: "top" | "triplanar";`
+
+  "top" (default): laid by the world's x and z, which stretches on steep slopes; "triplanar": laid on the three axis planes and blended by the normal (`sharpness`), for cliffs.
+
+- `blend?: "weight" | "height" | "alpha";`
+
+  "height" (default): its weight plus its height times `relief`, those within `depth` of the best showing, borders broken up by `breakup` (what stands proud shows first); "weight": its weight as it is (a smooth mix); "alpha": laid over the layers before it, its weight (0 to 1, not normalized) as its opacity. Layer 0 is not an alpha layer (TypeError).
+
+- `tint?: ColorInput;`
+
+  Multiplies its colour (default white; a ColorInput, sRGB as Color's).
+
+### TerrainWeightSource
+
+*type*
+
+```ts
+export type TerrainWeightSource = "custom" | "color" | Texture | DataArrayTexture | FlowTexture;
+```
+
+Where a terrain material's weights come from (since API\_MINOR 72): the mesh's `custom` (four layers) or `color` attribute (four layers, the attribute as it is: give it 4 components), a Texture (four layers: its red, green, blue and alpha), an array texture (four layers a layer of it) or a FlowTexture (a layer a field).
+
 ### TerrainMaterialOptions
 
 *interface*
@@ -243,16 +341,19 @@ export type TerrainLayer = string | SurfaceMaps;
 export interface TerrainMaterialOptions { … }
 ```
 
-- `layers: readonly [TerrainLayer, TerrainLayer, TerrainLayer];`
+- `layers: readonly [TerrainLayer, TerrainLayer, TerrainLayer] | readonly (TerrainLayer | TerrainLayerOptions)[];`
+
+  Three layers before API\_MINOR 72; from 72 one to sixteen, each a name, SurfaceMaps or `TerrainLayerOptions`.
+
 - `seed?: number;`
 
 - `size?: number;`
 
-  Texels a side of named layers (default 256, at most 1024).
+  Texels a side of named layers (default 256, at most 1024 before 72; from 72 a power of two to 2048).
 
-- `scales?: readonly [number, number, number];`
+- `scales?: readonly number[];`
 
-  Repeats a metre of each (default 1 / tileMetres).
+  Repeats a metre of each (default 1 / tileMetres); from 72 one a layer.
 
 - `hideTiling?: number;`
 
@@ -270,9 +371,63 @@ export interface TerrainMaterialOptions { … }
 
   How far noise breaks borders up (0.6).
 
-- `quality?: "full" | "reduced" | "minimal";`
+- `quality?: "auto" | "full" | "reduced" | "minimal";`
 
-  "full" (default), "reduced" (no hide-tiling taps) or "minimal" (each kind's mean colour, no textures).
+  "full" (default before 72), "reduced" (no hide-tiling taps; from 72 triplanar layers on their dominant plane alone) or "minimal" (each kind's mean colour, no textures). Since API\_MINOR 72 also "auto" (the default of a call that is not 1.71's): chosen by the graphics level when the material is made: quantum minimal, atomic to cellular reduced, terrestrial and up full (make it again to follow a changed level).
+
+- `weights?: TerrainWeightSource | readonly TerrainWeightSource[];`
+
+  Since API\_MINOR 72: the weights, one source or a list whose channels give layers 0, 1, ... in order (default "custom" for up to four layers, \["custom", "color"\] for up to eight; more layers need textures: TypeError). Fewer channels than layers is a RangeError; channels past the last layer are left unread. A weight texture is read by the mesh's uv, or by `weightArea`; a FlowTexture over its grid. Within each pixel the weights of the weight and height layers are normalized together (all zero: the first layer); an alpha layer's is its opacity.
+
+- `weightArea?: readonly [number, number, number, number];`
+
+  Since API\_MINOR 72: weight textures (not FlowTextures) lie over \[minX, minZ, maxX, maxZ\] of the world, their first row at minZ, rather than by the mesh's uv.
+
+- `sharpness?: number;`
+
+  Since API\_MINOR 72: how sharply triplanar layers turn from one plane to the next (1 to 64, default 4).
+
+- `debug?: "dominant" | "count" | "weights" | null;`
+
+  Since API\_MINOR 72: draws in place of the ground (unlit, as emissive colour shaded by the slope) "dominant": each pixel's strongest layer's colour, "count": the layers with weight in it (green one, yellow two, orange three, red four, magenta more: past the four the program blends), or "weights": the layers' colours mixed by their weights. The colours are `tb_palette(k)`'s.
+
+### TERRAIN\_BLEND\_WGSL
+
+*const*
+
+```ts
+export const TERRAIN_BLEND_WGSL: string;
+```
+
+Since API\_MINOR 72 (`TERRAIN_LAYERS_MINOR`): the terrain blend's WGSL helpers, which `createTerrainMaterial`'s programs start with, for a game's own hooks (they read no uniforms or textures):
+
+```text
+struct TbPick { layer: vec4i, weight: vec4f }
+fn tb_none() -> TbPick                   none kept (layers -1)
+fn tb_pick(b: TbPick, k: i32, w: f32) -> TbPick
+                                         keeps layer k among the four
+                                         strongest, strongest first
+                                         (an earlier layer on a tie;
+                                         weight 0 never)
+fn tb_order(p: TbPick) -> TbPick         the same four by layer index
+fn tb_luminance(c: vec3f) -> f32
+const TB_TURN: mat2x2f                   hide-tiling's turn
+fn tb_noise(p: vec2f, seed: u32) -> f32  smooth value noise, -1..1
+fn tb_breakup(p: vec2f, k: i32) -> f32   layer k's border noise at
+                                         world (x, z)
+fn tb_tangent(n: vec3f, tu: vec3f) -> vec3f
+                                         the direction u runs along on
+                                         a surface of normal n
+fn tb_frame_normal(n: vec3f, t: vec3f, xy: vec2f) -> vec3f
+                                         a tangent-space normal's x
+                                         and y (green up) in the world
+fn tb_triplanar_weights(n: vec3f, sharpness: f32, planes: i32) -> vec3f
+                                         the x, y and z planes'
+                                         weights (planes 1: the
+                                         dominant alone)
+fn tb_palette(k: i32) -> vec3f           the debug views' colours
+fn tb_count_color(count: f32) -> vec3f   "count"'s colours
+```
 
 ### createTerrainMaterial
 
@@ -283,4 +438,6 @@ export function createTerrainMaterial(options: TerrainMaterialOptions): MeshStan
 ```
 
 ENGINE EXTENSION: ground of three kinds blended (Solstice's `MATERIAL_BLENDS`): a MeshStandardMaterial with hooks reading each vertex's shares of the kinds from the geometry's `custom` attribute (x, y, z, normalized; zeros mean the first). Every kind is laid by the world's x and z; where kinds meet noise breaks the border into tongues and islands a metre or two across, and what stands proud (by its cavity) shows first. Two array textures (the layers stacked), within WebGL2's limits on every backend. `userData.surfacesTier` is the quality drawn: when the image budget refuses the textures it is "minimal".
+
+Since API\_MINOR 72 (`TERRAIN_LAYERS_MINOR`; older games' material takes three layers and these options do nothing): one to sixteen layers, each laid and blended as `TerrainLayerOptions` says, weighted as `weights` says. A call of three layers (names, or generated maps of up to 1024) with only the options older games have keeps their program, byte for byte; `SurfaceMaps.from`'s maps take the new one. Otherwise the program is written for the layers and their weights: each pixel keeps its four strongest layers (with alpha layers, the strongest weight or height layer always among them) and samples only those with weight (textureSampleGrad), so a pixel of one layer samples one layer's textures whatever the count. The byte maps are stacked in DataArrayTextures of up to 4,096 rows (16 layers of 256, 8 of 512, 4 of 1024, 2 of 2048: the same maps once), each such page taking two textures (colour and detail); an array layer's arrays one or two; each weight texture one. A hooked material binds at most five (a RangeError says what it took; at "minimal" and in the debug views the layers bind none): eight layers of up to 1024 weighted by `custom` and `color` take two pages (four), sixteen of 512 with an array texture of weights the same plus one, sixteen of 1024 do not fit as bytes; a `Terrain` (starhermit:terrain) takes two of the five (it throws a RangeError for a material past them). Sixteen layers of 1024 as RGBA8 are about 180 MB of image memory with their levels: give such layers as BC array textures (`SurfaceMaps.from` of a KTX2 array), which the image budget counts as held; when the budget refuses a page the material draws at "minimal". Layers laid from the top hide their tiling at "full"; triplanar ones on their top plane alone. A Terrain's layer weights (up to four) feed a material weighted by "custom", a pixel at a time.
 {% endraw %}

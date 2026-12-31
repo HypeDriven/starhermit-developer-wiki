@@ -4,26 +4,28 @@ lang: "fr"
 title: "Caractéristiques du moteur"
 source_url: "/docs/engine-features.html"
 source_path: "docs/engine-features.md"
-source_hash: "e1b817d95b5d817f7ad2c4825124ec7e2e45c24284de41377e9fc27b08eef20d"
+source_hash: "778f707ce0812c8bc20adeea7fb1b8827f757e97a0bf6e1feb28f056c1d592be"
 translation: "machine"
 permalink: "/fr/docs/engine-features.html"
 ---
 {% raw %}
 <h1 id="engine-features">Caractéristiques du moteur</h1>
-<p>Moteur <strong>1.72.0</strong> (API hôte 1.71) fournit une simulation, un rendu, un post-traitement, un audio, une interface utilisateur,
-et fonctionnalités de plate-forme pour les jeux de script. Cette page donne un aperçu de chaque domaine et à quoi s'attendre
+<p>Moteur <strong>1.73.0</strong> (API hôte 1.72) fournit une simulation intégrée, la construction du monde, l'IA, l'animation, le rendu,
+fonctionnalités de post-traitement, audio, interface utilisateur et plate-forme pour les jeux de script. Cette page donne un aperçu de chaque domaine et à quoi s'attendre
 de là. Chaque module, membre, option, unité et limite est documenté dans le
 <a href="/docs/engine-api/index.html">référence de l'API du moteur</a> et dans ton jeu <code>.starhermit/starhermit.d.ts</code>
 (<code>starhermit types</code> l'écrit); cette page ne les répète pas.</p>
 <h2 id="turning-them-on">Les allumer</h2>
 <p>Déclarez la version actuelle et l'API hôte mineures dans <code>starhermit.txt</code>:</p>
 <pre><code class="language-text">engine.api=1
-engine.version=1.72.0
-engine.minor=71
+engine.version=1.73.0
+engine.minor=72
 </code></pre>
-<p>Élevage <code>engine.minor</code> active votre jeu dans les modules et le comportement de l'API hôte 1.71&#160;; tester sur le nouveau
+<p>Élevage <code>engine.minor</code> active votre jeu dans les modules et le comportement de l'API hôte 1.72. Un jeu qui déclare
+un mineur plus âgé conserve son comportement, et l'importation d'un module plus récent génère un <code>TypeError</code>. Test sur le nouveau
 runtime avant la publication (voir
-<a href="/fr/docs/tutorials/starhermit-engine.html#9-move-to-a-newer-engine">passer à un moteur plus récent</a>).</p>
+<a href="/fr/docs/tutorials/starhermit-engine.html#9-move-to-a-newer-engine">passer à un moteur plus récent</a>, qui énumère ce que
+modifications pour un jeu existant).</p>
 <p>Certaines API suivent three.js r185 et conservent ses noms et son comportement. D'autres sont <strong>extensions de moteur</strong>,
 marqués comme tels dans les déclarations : ils n'ont pas d'équivalent three.js et ne s'exécutent pas sur three.js simple.</p>
 <h2 id="what-to-expect-on-every-device">À quoi s'attendre sur chaque appareil</h2>
@@ -33,10 +35,12 @@ natif et navigateur. Lorsque l'appareil ou les paramètres graphiques du lecteur
 descend et enregistre une note dans <strong>Options → Graphiques</strong> dire ce qui a été abaissé. Vous n'avez pas besoin de
 cependant, détectez les capacités vous-même <code>renderer.capabilities</code> et des propriétés telles que <code>ocean.tier</code>
 rapporter ce qui a été choisi.</li>
-<li><strong>La simulation est déterministe.</strong> Physique, véhicules, navigation, voxels destructibles, grille
-simulation (<code>starhermit:flow</code>, sans <code>timeCapMs</code>), le champ de vagues de l'eau (<code>heightAt</code>, <code>sampleAt</code>, <code>buoyancy</code>), le vent <code>velocityAt</code>, surfaces procédurales, et
-Les particules de processeur donnent des résultats identiques en bits de manière native et dans les navigateurs, le mode multijoueur verrouillé peut donc s'appuyer sur
-eux. Les particules GPU et tout ce qui est dessiné ne sont pas déterministes et ne peuvent pas être lus par le gameplay.</li>
+<li><strong>La simulation est déterministe.</strong> Physique, véhicules, trafic, navigation, perception, destruction,
+voxels destructibles, génération procédurale, animation native, simulation de grille (<code>starhermit:flow</code>,
+sans <code>timeCapMs</code>), le champ de vagues de l'eau (<code>heightAt</code>, <code>sampleAt</code>, <code>buoyancy</code>), le vent
+<code>velocityAt</code>, les surfaces procédurales et les particules CPU donnent des résultats identiques en bits, de manière native et dans
+navigateurs, afin que le multijoueur lockstep puisse compter sur eux. Les particules GPU et tout ce qui est dessiné ne le sont pas
+déterministe et ne peut pas être lu par le gameplay.</li>
 <li><strong>Le travail natif est facturé avant son exécution.</strong> Les appels vers les sous-systèmes natifs sont facturés
 <a href="/fr/docs/tutorials/starhermit-engine.html#10-limits-and-the-licence">carburant</a> à l'avance proportionnellement à leur
 travail, avec des limites strictes donc un appel surdimensionné jette un <code>RangeError</code> au lieu de caler le cadre.
@@ -56,7 +60,23 @@ et triangle. Les mailles et les coques peuvent être construites directement à 
 et la rupture.</li>
 <li><strong>Requêtes&#160;:</strong> projections de rayons, projections de formes, chevauchements et événements tactiles.</li>
 <li><strong>Personnages&#160;:</strong> une cinématique <code>CharacterController</code> avec glissement, limites de pente, autostep et sol
-claquer.</li>
+claquer. Pour le mouvement complet, voir <code>CharacterMover</code> <a href="#controls-and-cameras-starhermitcontrols">ci-dessous</a>.</li>
+</ul>
+<p>À partir de l'API hôte 1.72&#160;:</p>
+<ul>
+<li><strong>Matériaux et paramètres live&#160;:</strong> <code>PhysicalMaterial</code> (frottement, restitution, densité, type de surface),
+matériaux par triangle et par cellule, plates-formes unidirectionnelles, convoyeur <code>surfaceVelocity</code>, nommé collision
+profils, et verrouillages de masse, d'amortissement, d'échelle de gravité, CCD et d'axe sur des corps vivants.</li>
+<li><strong>Contacts et requêtes&#160;:</strong> <code>world.contacts</code> avec des points, des impulsions et des matériaux, <code>castRayAll</code>,
+<code>castShapeAll</code>, par lots <code>castRays</code>, et <code>sweepNextKinematicPose</code>.</li>
+<li><strong>Articulations&#160;:</strong> assemblages à six degrés de liberté, entraînements, limites souples, profils d'assemblage, <code>substeps</code>, et
+<code>PhysicsHandle</code> pour attraper les corps.</li>
+<li><strong>Poupées de chiffon&#160;:</strong> <code>PhysicsAsset.fromSkeleton</code> adapte les corps et les articulations à un maillage écorché et <code>Ragdoll</code> mélanges
+entre animation et simulation. <code>starhermit-tools physics-asset</code> en convient un au moment de la construction.</li>
+<li><strong>Aides au gameplay&#160;:</strong> <code>ProjectilePool</code> (jusqu'à 65 536 coups par poule), <code>GameplayVolume</code> déclenche avec leur
+propre gravité et friction, et <code>world.killY</code>.</li>
+<li><strong>Sol:</strong> <code>createHeightfieldTiles</code> transforme un <code>FlowGrid</code> en collisionneurs carrelés qui se reconstruisent uniquement là où le
+sol changé, avec des trous et un matériau par couche.</li>
 </ul>
 <p>Les unités sont les mètres, les kilogrammes et les secondes, à 1 000 000 m près de l'origine. Étape de <code>onFixedUpdate</code>
 et interpoler les visuels dans <code>onRender</code>:</p>
@@ -75,7 +95,7 @@ onRender((alpha) =&gt; world.sync(alpha));
 suspension, transmission (moteur, embrayage, boîte de vitesses, différentiel, freins), aérodynamique, ABS, traction
 contrôle et contrôle de stabilité. Les véhicules circulent sur un terrain plat, un <code>Heightfield</code>, ou un <code>PhysicsWorld</code>.
 <code>Track</code>, <code>LapTimer</code>, <code>Autopilot</code>, et <code>formatLapTime</code> fournir des circuits, un chronométrage des tours/secteurs et une IA
-conducteurs.</p>
+conducteurs. <code>RouteAutopilot</code> conduit une voiture le long de l'itinéraire d'un graphique de voie (voir <a href="#roads-and-traffic-starhermitlanes">Routes et trafic</a>).</p>
 <h2 id="controls-and-cameras-starhermitcontrols">Contrôles et caméras&#160;: <code>starhermit:controls</code></h2>
 <ul>
 <li><strong>Commandes de caméra three.js&#160;:</strong> <code>OrbitControls</code>, <code>MapControls</code>, <code>PointerLockControls</code>,
@@ -86,8 +106,37 @@ conducteurs.</p>
 <li><strong>Mouvement du joueur&#160;:</strong> <code>PlayerController</code>, ainsi que des actions de mouvement intégrées (<code>engine.movement=walk</code>,
 <code>fly</code>, ou des noms d'action spécifiques dans <code>starhermit.txt</code>) lire via <code>readMovement</code>, <code>MOVEMENT_ACTIONS</code>,
 et <code>WALK_ACTIONS</code>.</li>
+<li><strong><code>CharacterMover</code> (API hôte 1.72)&#160;:</strong> personnages autochtones qui marchent, tombent, nagent, volent, s'accroupissent et se déplacent
+plates-formes, avec n'importe quel <code>up</code> direction (murs, planètes) et vos propres modes. <code>stepMovers</code> étapes plusieurs en une
+appeler, et <code>readState</code> / <code>writeState</code> conserver l'état complet d'un déménageur pour la prédiction et la restauration.</li>
+<li><strong>Tremblements de caméra et calques (API hôte 1.72)&#160;:</strong> <code>defineShake</code>, <code>CameraDirector.shake</code>, <code>ShakeSource</code>,
+plates-formes lestées avec <code>push</code>, et les modificateurs (<code>PoseFilter</code>, <code>LookAt</code>, <code>AxisLock</code>). Les bardeaux rétrécissent sous le
+réglage de mouvement réduit du joueur.</li>
 <li><strong>Montage de scène&#160;:</strong> <code>TransformGizmo</code> dessine des poignées interactives sur un objet pour la souris ou le toucher
 traduire, faire pivoter et manipuler l'échelle.</li>
+</ul>
+<h2 id="input-starhermitinput">Saisir: <code>starhermit:input</code></h2>
+<p>Les actions viennent de <code>control.*</code> lignes dans <code>starhermit.txt</code>, et les joueurs les relient dans Options. Depuis l'API hôte
+1.72, le manifeste déclare également les paramètres par défaut de la souris, les actions maintenues, les axes et les contextes&#160;:</p>
+<pre><code class="language-text">control.fire=KeyF | Fire
+control.aim=KeyV | Aim
+engine.mouse.fire=MouseLeft
+engine.mouse.aim=MouseRight
+engine.hold=aim
+engine.axis.look=2d look | MouseDelta:scale(0.1) RightStick:deadzone(0.15),curve(1.6),rate(180)
+engine.axis.move=2d | Keys(KeyW,KeyS,KeyA,KeyD) LeftStick | Walk
+engine.context.vehicle=Vehicle
+control.fire@vehicle=KeyG | Fire the cannon
+</code></pre>
+<ul>
+<li><strong>Actions de l'Axe&#160;:</strong> <code>input.axis(name)</code> et <code>input.vector(name)</code> lire une valeur 1D, 2D ou 3D après son modificateur
+chaîne (zone morte, courbe, échelle, lissage, vitesse, lacet). UN <code>look</code> l'axe suit le pointeur du joueur
+sensibilité et regard inversé.</li>
+<li><strong>Contextes de cartographie&#160;:</strong> <code>input.contexts.add("vehicle")</code> superpose d'autres liaisons par rapport aux habituelles, pour chaque
+emplacement de joueur. <code>engine.context.&lt;id&gt;.when=</code> sélectionne les variantes par appareil.</li>
+<li><strong>Actions menées&#160;:</strong> <code>engine.hold</code> nomme les actions que le joueur "Actions suspendues&#160;: basculer" réglage des loquets.</li>
+<li><strong>Préférences&#160;:</strong> <code>input.preferences()</code> renvoie la sensibilité, l'inversion, la zone morte et le maintien du joueur
+réglage.</li>
 </ul>
 <h2 id="navigation-starhermitnav">Navigation: <code>starhermit:nav</code></h2>
 <p>Orientation native déterministe et pilotage de foule (une extension du moteur)&#160;:</p>
@@ -100,11 +149,51 @@ points.</li>
 <li><strong><code>Crowd</code>:</strong> pilotage local pour jusqu'à 256 agents par foule avec arrivée, séparation, collision et
 traversée de liens hors maillage.</li>
 </ul>
+<p>À partir de l'API hôte 1.72&#160;:</p>
+<ul>
+<li><strong><code>TiledNavMesh</code>:</strong> un maillage de navigation en tuiles pour les mondes qui diffusent. Les tuiles sont cuites, ajoutées et supprimées
+pendant que le jeu tourne, <code>findRoute</code> plans sur les tuiles qui ne sont pas chargées, et le maillage peut se reconstruire
+autour des obstacles en mouvement et des modificateurs de zone à proximité de ses invocateurs.</li>
+<li><strong><code>NavGrid</code> à l'échelle&#160;:</strong> jusqu'à 8 192 cellules par côté, recherche hiérarchique, classes de coûts par type d'unité, mise en file d'attente
+les demandes de chemin, et <code>flowField</code> direction pour des milliers d’unités.</li>
+<li><strong>Des foules plus nombreuses&#160;:</strong> <code>new Crowd(nav, { max: 4096, avoidance: "adaptive" })</code> ajoute un évitement réciproque,
+priorités, groupes et obstacles mobiles. <code>LocalAvoidance</code> propose le solveur seul.</li>
+<li><strong><code>EnvironmentQuery</code>:</strong> génère, filtre et marque les lieux (couverture, flancs, points d'apparition) et sélectionne les
+le meilleur.</li>
+</ul>
+<h2 id="ai-starhermitbehavior-starhermitperception">IA&#160;: <code>starhermit:behavior</code>, <code>starhermit:perception</code></h2>
+<p>Les deux modules nécessitent l'API hôte 1.72.</p>
+<ul>
+<li><strong><code>starhermit:behavior</code></strong> exécute des arbres de comportement, des machines à états et des règles écrites au format JSON. <code>BehaviorHost</code>
+prend vos conditions, actions et tâches, et <code>BehaviorPool</code> étapes de nombreux agents avec des tableaux dactylographiés,
+saisir le script uniquement lorsqu'un graphique demande quelque chose à votre jeu. Les agents inactifs dorment jusqu'à ce qu'un événement les réveille.</li>
+<li><strong><code>starhermit:perception</code></strong> indique aux agents ce qu'ils voient, entendent, ce qui les blesse et ce qu'on leur dit. La vue a un cône et
+portée et est bloqué par la physique, le terrain ou les champs de grille. <code>known</code>, <code>threats</code> et <code>target</code> donner le nom de chaque agent
+mémoire.</li>
+</ul>
+<h2 id="roads-and-traffic-starhermitlanes">Routes et circulation&#160;: <code>starhermit:lanes</code></h2>
+<p><code>LaneGraph</code> (API hôte 1.72) construit des voies, des carrefours, des trottoirs et des passages à niveau étiquetés à partir des lignes routières, trouve
+achemine et déplace des milliers d'abonnés en un seul appel. <code>Traffic</code> fait circuler les voitures, les signaux, le stationnement et les piétons
+ça : les voitures suivent, changent de voie et cèdent le passage, et <code>density</code> garde les rues pleines autour des caméras mais hors de
+vue. <code>promote</code> remet une voiture au complet <code>Vehicle</code> près du joueur.</p>
 <h2 id="destructible-voxels-starhermitvoxel">Voxels destructibles&#160;: <code>starhermit:voxel</code></h2>
 <p><code>VoxelWorld</code> et <code>VoxelDebris</code> fournir des niveaux de voxels déterministes destructibles avec des matériaux de palette
 (<code>hardness</code>, <code>density</code>, <code>anchor</code>, <code>indestructible</code>), les modifications boîte/sphère/coupe, les explosions qui se détachent
 îlots non pris en charge dans les débris à corps rigide et crochets facultatifs dans <code>ParticleEmitter</code> et
-<code>VolumeEffects</code> pour la poussière d'explosion, la fumée et le feu.</p>
+<code>VolumeEffects</code> pour la poussière d'explosion, la fumée et le feu. À partir de l'API hôte 1.72 a <code>break</code> l'événement rapporte chaque île
+ça se détache.</p>
+<h2 id="destruction-and-mesh-editing-starhermitfracture-starhermitdestruction-starhermitmesh-ops">Destruction et édition de maillage&#160;: <code>starhermit:fracture</code>, <code>starhermit:destruction</code>, <code>starhermit:mesh-ops</code></h2>
+<p>Ces modules nécessitent l'API hôte 1.72.</p>
+<ul>
+<li><strong><code>starhermit:fracture</code></strong> coupe un maillage en morceaux fermés (Voronoi, avions, tranches, briques) avec intérieur
+matériaux et niveaux de rupture, pendant que le jeu se déroule ou à l'avance avec <code>starhermit-tools fracture</code>.</li>
+<li><strong><code>starhermit:destruction</code></strong>: a <code>GeometryCollection</code> est un corps et une maille jusqu'aux impacts, déformations ou
+les explosions le brisent niveau par niveau. Les pièces non ancrées tombent, <code>effects</code> ajouter des particules et du son, et
+<code>takeDelta</code> / <code>applyDelta</code> conserver des copies en continu sur un réseau.</li>
+<li><strong><code>starhermit:mesh-ops</code></strong>: <code>boolean</code>, <code>planeCut</code>, <code>remesh</code>, <code>bevelEdges</code>, <code>voxelMesh</code>, <code>offset</code>,
+<code>splitParts</code>, requêtes à distance avec <code>MeshBvh</code>, et <code>LiveBoolean</code> pour des formes qui ne cessent de bouger. Le
+<code>…Async</code> les versions fonctionnent à partir du fil du jeu.</li>
+</ul>
 <h2 id="grid-simulation-starhermitflow">Simulation de grille&#160;: <code>starhermit:flow</code></h2>
 <p>Une extension de moteur (API hôte 1.71) pour tout ce qu'un jeu bouclerait autrement sur une grille de cellules 2D
 chaque image, exécutée de manière native sur le pool de tâches plutôt que dans un script&#160;:</p>
@@ -116,12 +205,87 @@ décrit le sol comme des couches de matériaux recouvrant le substrat rocheux (�
 traceurs et sortie de vitesse), <code>erode</code>, <code>thermal</code> des diapositives, <code>seep</code>, <code>diffuse</code>, <code>advect</code>, <code>source</code>
 pinceaux et déclaratif par cellule <code>stencil</code> formules avec déterministe <code>rand()</code>. Calme 16 × 16
 les tuiles dorment avec exactement les résultats de leur exécution.</li>
+<li><strong>Cartes de hauteur (API hôte 1.72)&#160;:</strong> <code>loadHeightmap</code>, <code>loadWeights</code>, <code>encodeHeightmap</code> et <code>encodeWeights</code> bouger
+Fichiers PNG, bruts et EXR dans et hors d’une grille, ensembles en mosaïque inclus. <code>starhermit-tools terrain convert</code>
+fait la même chose sur la ligne de commande.</li>
+<li><strong><code>TerrainLayers</code> (API hôte 1.72)</strong> compose du bruit, des tuiles sculptées, des patchs et des splines (routes, rivières,
+crêtes) dans les champs de hauteur et de poids sans détruire ce qui se trouve en dessous, en recalculant uniquement les tuiles modifiées.</li>
 <li><strong><code>FlowTexture</code></strong> et <strong><code>FlowMesh</code></strong> dessiner des champs sans relecture par image&#160;:&#160;a <code>DataTexture</code> dont
 les tuiles modifiées seules sont téléchargées, et le terrain fragmenté ou les mailles d'eau avec des foulées de distance, des jupes
 et un masque à cellules sèches.</li>
 </ul>
 <p>Les résultats sont identiques en bits, nativement et dans les navigateurs, quel que soit le nombre de threads (les navigateurs en utilisent un). Partir
 <code>timeCapMs</code> hors des jeux verrouillés, et ne branchez pas sur <code>threads</code>.</p>
+<p>Pour les boucles sur les cartes de tuiles dans vos propres tableaux typés, <code>grid.kernel</code> dans <code>starhermit:world</code> (API hôte 1.72)
+compile une fonction d'une cellule et de ses voisines et l'exécute nativement sur un rectangle.</p>
+<h2 id="terrain-starhermitterrain-starhermitvirtualtexture">Terrain: <code>starhermit:terrain</code>, <code>starhermit:virtualtexture</code></h2>
+<p>Les deux modules nécessitent l'API hôte 1.72.</p>
+<ul>
+<li><strong><code>Terrain</code></strong> dessine un <code>FlowGrid</code>sur le GPU avec des niveaux de détails qui changent sans pops ou
+fissures, trous, couches par pixel, <code>heightAt</code>, <code>raycast</code>, et les ombres. Les modifications apportées à la grille affichent le même cadre.</li>
+<li><strong>Packs terrain&#160;:</strong> <code>starhermit-tools terrain build</code> rassemble les hauteurs, les trous et les couches dans un seul fichier, et
+<code>Terrain.open</code> diffuse ses tuiles autour des caméras. Les navigateurs récupèrent le pack entier.</li>
+<li><strong><code>createTerrainMaterial</code></strong> (<code>starhermit:surfaces</code>) mélange 1 à 16 couches en poids, taille ou alpha, avec
+projection triplanaire.</li>
+<li><strong><code>RuntimeVirtualTexture</code></strong> dessine le fond mélangé en pages une fois et les réutilise, et mélange les objets
+dans le sol à leurs pieds.</li>
+</ul>
+<pre><code class="language-ts">import { onRender } from "starhermit:engine";
+import { FlowGrid } from "starhermit:flow";
+import { renderer, scene } from "starhermit:scene";
+import { Terrain } from "starhermit:terrain";
+
+const grid = new FlowGrid({ width: 512, depth: 512 }).addField("ground");
+grid.write("ground", heights); // a Float32Array of 512 × 512 heights in metres
+const terrain = new Terrain(grid);
+scene.add(terrain);
+onRender(() =&gt; terrain.update(renderer.camera!));
+</code></pre>
+<h2 id="levels-and-large-worlds-starhermitlevel">Niveaux et grands mondes&#160;: <code>starhermit:level</code></h2>
+<p>Ces fonctionnalités nécessitent l'API hôte 1.72.</p>
+<ul>
+<li><strong>Niveaux de glTF&#160;:</strong> Les propriétés personnalisées de Blender placent d'autres fichiers, collisionneurs, points de départ, navigation et données
+couches. <code>loadLevel(url)</code> vérifie tout le graphique, et <code>level.spawn({ scene, physics, nav })</code> en fait un
+exemple que <code>dispose()</code> reprend. <code>starhermit check</code> valide les niveaux d'un package.</li>
+<li><strong><code>StreamedLevel</code> et <code>openLevel</code>:</strong> charger, afficher, masquer et décharger des niveaux en tranches, par requête ou par volume,
+et les déplacements entre les niveaux déclarés auprès <code>engine.level.&lt;name&gt;</code>.</li>
+<li><strong><code>WorldPartition</code>:</strong> diffuse les cellules d'un monde autour de ses sources, avec des grilles, des priorités et des budgets.</li>
+<li><strong>Modèles loués&#160;:</strong> <code>assets.acquire(url)</code> dans <code>starhermit:scene</code> partage une charge entre les utilisateurs et libère le
+modèle à la fin du dernier bail.</li>
+<li><strong>Grandes coordonnées&#160;:</strong> les scènes s'affichent correctement à des milliers de kilomètres de l'origine.
+<code>shiftWorldOrigin</code> et <code>setAutoOrigin</code> déplacez l'origine elle-même, afin que la physique reste précise au loin.</li>
+<li><strong><code>starhermit:proxy</code>:</strong> <code>buildProxy</code> cuit plusieurs maillages en un seul maillage et un seul matériau pour les vues distantes.</li>
+</ul>
+<h2 id="procedural-content-starhermitprocgen-starhermitpolygon-starhermitbuildings-starhermitsplines">Contenu procédural&#160;: <code>starhermit:procgen</code>, <code>starhermit:polygon</code>, <code>starhermit:buildings</code>, <code>starhermit:splines</code></h2>
+<p>Ces modules nécessitent l'API hôte 1.72.</p>
+<ul>
+<li><strong><code>starhermit:procgen</code>:</strong> bruit ensemencé, <code>PointSet</code> (jusqu'à 1 048 576 points attribués échantillonnés, filtrés et
+projeté nativement), <code>BiomeScatter</code> pour le feuillage et les accessoires par règle, <code>CellGenerator</code> pour des mondes créés autour
+le joueur, et <code>DetailScatter</code> pour l'herbe et les détritus autour de la caméra.</li>
+<li><strong><code>starhermit:polygon</code>:</strong> <code>Polygon2</code> unions, différences, décalages, coupes et triangulation, aides aux courbes et
+densité <code>Region</code>s.</li>
+<li><strong><code>starhermit:buildings</code>:</strong> <code>createBuildings</code> transforme les empreintes et un style JSON en bâtiments avec toits,
+façades modulaires et niveaux de détail.</li>
+<li><strong><code>starhermit:splines</code>:</strong> <code>SplineMesh</code>, <code>sweep</code>, <code>bend</code> et <code>taper</code> le long d'un <code>SplineCurve3</code>, pour route, rail
+et des tuyaux.</li>
+</ul>
+<h2 id="tile-maps-starhermittilemap">Cartes de tuiles&#160;: <code>starhermit:tilemap</code></h2>
+<p><code>TileMap</code> (API hôte 1.72) contient des cartes orthogonales, isométriques, décalées et hexagonales contenant jusqu'à 16 384 cellules par côté
+et 64 couches. <code>createTileMapObject</code> en dessine un avec n'importe quel matériau, en construisant uniquement ce que la caméra voit.
+<code>TileMapLoader</code> lit Carrelé (<code>.tmx</code>, <code>.tmj</code>) et LDtk (<code>.ldtk</code>) des cartes avec leurs objets et propriétés, et
+<code>paintTerrain</code> est la brosse de terrain de Tiled.</p>
+<h2 id="gameplay-data-and-sequences-starhermitgameplay-starhermitcinematics">Données et séquences de jeu&#160;: <code>starhermit:gameplay</code>, <code>starhermit:cinematics</code></h2>
+<p>Les deux modules nécessitent l'API hôte 1.72.</p>
+<ul>
+<li><strong><code>starhermit:gameplay</code>:</strong> des balises de gameplay en pointillés avec des requêtes et des décomptes, un bus de messages adressé par balise et
+tapé <code>dataTable</code>sable <code>curveTable</code>s à partir de CSV ou JSON, vérifiés par rapport à un schéma JSON par <code>starhermit check</code>.
+<code>starhermit types</code> écrit également <code>.starhermit/starhermit-gameplay.js</code>, la même logique de balise à ajouter à un
+script du serveur.</li>
+<li><strong><code>starhermit:cinematics</code>:</strong> <code>Sequence</code> contient les traces des sections à clé et des marqueurs, et <code>SequencePlayer</code> joue,
+le cherche et le boucle sur des objets, des matériaux et des décors.</li>
+<li><strong>Échelle de temps&#160;:</strong> <code>setTimeScale</code>, <code>hitStop</code> et <code>createTimeDomain</code> dans <code>starhermit:engine</code> ralentir ou arrêter le
+l'horloge du jeu tandis que l'entrée, l'interface utilisateur et l'audio restent en temps réel.</li>
+</ul>
 <h2 id="sky-weather-and-volumes-starhermitsky-starhermitweather-starhermitvolume">Ciel, météo et volumes&#160;: <code>starhermit:sky</code>, <code>starhermit:weather</code>, <code>starhermit:volume</code></h2>
 <ul>
 <li><strong><code>SkyAtmosphere</code></strong> restitue un ciel physique avec le soleil, la lune (avec phase), procédural
@@ -178,13 +342,25 @@ panneaux d'affichage, faisceaux à deux points, particules de distorsion, Solsti
 (<code>loadParticleEffect</code>), et la préservation automatique de l'état dans <code>deviceResets</code>. Revient au processeur
 (jusqu'à 4&#160;096 particules) lorsque les cibles GPU ne sont pas disponibles.</li>
 </ul>
+<p>À partir de l'API hôte 1.72&#160;:</p>
+<ul>
+<li><strong>Frai et mouvement&#160;:</strong> plus de formes, apparaissant sur des maillages, des os et des courbes, forcer et tuer des volumes, des courbes
+au cours de la vie, du tri et du frai en fonction de la distance parcourue.</li>
+<li><strong>On dirait :</strong> rubans, traînées de particules, faisceaux façonnés, modes d'orientation et particules qui éclairent la scène.
+<code>Trail</code> dessine une bande derrière n'importe quel objet.</li>
+<li><strong>Cycles de vie et événements&#160;:</strong> <code>duration</code>, <code>loops</code>, <code>play</code>, <code>stop</code> et <code>seek</code>, apparitions, morts et collisions
+qui démarrent d'autres émetteurs, et <code>read</code> / <code>readAsync</code> pour les données de particules. <code>particlePresets</code> a du prêt à l'emploi
+des étincelles, de la fumée, du feu et bien plus encore.</li>
+</ul>
 <h2 id="building-games-starhermitrooms-starhermitruns">Jeux de construction : <code>starhermit:rooms</code>, <code>starhermit:runs</code></h2>
 <ul>
 <li><strong><code>starhermit:rooms</code></strong> trouve des pièces fermées dans une grille avec des identifiants stables, note les thèmes de meubles et
 règles de conflit chargées à partir de JSON, rapporte le meilleur thème et niveau de chaque salle et émet les événements
 entre deux classifications (API hôte 1.60).</li>
 <li><strong><code>starhermit:runs</code></strong>: <code>buildRun</code> pose un maillage continu (murs, clôtures, haies, bordures, tuyaux) le long
-des polylignes ou des cellules de grille occupées, à partir d'une section transversale ou d'un maillage de sections répétées (hôte API 1.60).</li>
+des polylignes ou des cellules de grille occupées, à partir d'une section transversale ou d'un maillage de sections répétées (API hôte 1.60). De
+les chemins de l'API hôte 1.72 peuvent être des courbes, et <code>parseGrammar</code>, <code>subdivide</code> et <code>facade</code> adapter des modules de longueurs définies
+le long d'eux.</li>
 </ul>
 <h2 id="rendering-shadows-and-post-processing">Rendu, ombres et post-traitement</h2>
 <table>
@@ -242,6 +418,41 @@ des polylignes ou des cellules de grille occupées, à partir d'une section tran
 <td>Les publications WGSL chaînables passent avec des shaders intégrés de style three.js (<code>CopyShader</code>, <code>DotScreenPass</code>, <code>HalftonePass</code>, <code>RGBShiftShader</code>, <code>SepiaShader</code>, <code>VignetteShader</code>, <code>LuminosityShader</code>, <code>ColorifyShader</code>) et en pleine précision <code>renderer.sceneDepth</code></td>
 </tr>
 <tr>
+<td>Brouillard (API hôte 1.72)</td>
+<td><code>HeightFog</code>, <code>volumetric</code>, <code>LocalFogVolume</code></td>
+<td>Brouillard à hauteur exponentielle en une ou deux couches, brouillard volumétrique avec puits de lumière et volumes de brouillard locaux</td>
+</tr>
+<tr>
+<td>Lumières (API hôte 1.72)</td>
+<td><code>maxDrawDistance</code>, <code>setTemperature</code>, <code>LightUnits</code>, <code>renderer.lightCutoff</code>, <code>shadow.cascades.fade</code> / <code>.far</code></td>
+<td>Fondus de distance, unités physiques, cascades mélangées et cartes d'ombres lointaines pour les roulettes marquées</td>
+</tr>
+<tr>
+<td>Lumière capturée (API hôte 1.72)</td>
+<td><code>LightProbeGrid</code>, <code>CubeCamera</code>, <code>Reflector</code>, <code>GroundedSkybox</code></td>
+<td>Sondes diffuses cuites au four de three.js r185, captures de cubes en direct et miroirs planaires</td>
+</tr>
+<tr>
+<td>Sélection et traitement par lots (API hôte 1.72)</td>
+<td><code>renderer.occlusionCulling</code>, <code>BatchedMesh</code>, <code>renderer.batchObjects</code>, <code>instantiateRepeats</code></td>
+<td>Correction de l'occlusion du processeur (activée par défaut), maillages par lots de three.js r185 et instanciation de maillages répétés</td>
+</tr>
+<tr>
+<td>Détails du cluster (API hôte 1.72)</td>
+<td><code>buildClusterGeometry</code>, <code>renderer.clusterLod</code></td>
+<td>Niveaux de détail par cluster sans fissures, pour des maillages denses</td>
+</tr>
+<tr>
+<td>Profondeur et pochoir personnalisés (API hôte 1.72)</td>
+<td><code>object.customDepth</code>, <code>object.customStencil</code></td>
+<td>Maillages marqués dans une cible séparée, pour les contours et les vues radiographiques</td>
+</tr>
+<tr>
+<td>Bibliothèque de shaders (API hôte 1.72)</td>
+<td>Fonctions WGSL dans les hooks, <code>starhermit:materials</code></td>
+<td>Aides au bruit, au mélange, aux triplans, au flux et à la vue, l'éclairage du moteur (<code>engine_brdf</code>, <code>environment_light</code>), des crochets prêts à l'emploi et <code>composeHooks</code></td>
+</tr>
+<tr>
 <td>Pipelines asynchrones &amp; résolution dynamique</td>
 <td><code>engine.pipelines=async</code>, <code>renderer.compileAsync</code>, <code>asyncPipelines</code>, <code>setTargetFps</code>, <code>stats().auto</code></td>
 <td>Compilation de pipelines hors cadre dans les navigateurs, sur Direct3D 12 et (API hôte 1.71) sur Vulkan, programmes de matériaux personnalisés générés sur un thread d'arrière-plan, gestion dynamique de l'échelle de rendu et limites de fréquence d'images par jeu</td>
@@ -256,6 +467,21 @@ images, glTF <code>KHR_texture_basisu</code>, <code>Texture.preserveCoverage</co
 <code>engine.textures.compress=bc</code> emballage automatique. Inspectez les allocations GPU avec <code>imageUsage()</code>.</li>
 <li><strong>Textures vidéo&#160;:</strong> <code>VideoTexture</code> lit la vidéo WebM (VP8 et VP9) avec l'audio Opus ou Vorbis sur n'importe quel
 texture de scène.</li>
+<li><strong>Formats de texture et streaming (API hôte 1.72)&#160;:</strong> <code>KTX2Loader</code> lit UASTC, ETC1S, ASTC, ETC2 et BC6H, et
+<code>engine.textures.compress=universal</code> contient un fichier pour chaque appareil, téléphones inclus.
+<code>engine.textures.stream=true</code> charge les niveaux fins uniquement lorsque les caméras en ont besoin, dans les limites
+<code>renderer.textureStreaming</code>la piscine.</li>
+<li><strong>Modèles (API hôte 1.72)&#160;:</strong> <code>OBJLoader</code>, <code>STLLoader</code>, <code>PLYLoader</code>, exportateurs glTF, OBJ, STL, PLY, EXR et KTX2,
+Ensembles UV <code>uv1</code> à <code>uv3</code>, et compression glTF meshopt. <code>engine.meshes.build</code> quantifie et compresse <code>.glb</code>
+classe et ajoute des niveaux de détails et des formes de collision lors de l'emballage&#160;; <code>starhermit import</code> convertit OBJ, STL,
+PLY et formats d'image courants.</li>
+<li><strong>Caractères natifs&#160;: <code>starhermit:animation</code> (API hôte 1.72).</strong> <code>Animator</code> et <code>updateAnimators</code> pose beaucoup
+caractères de manière native, en échantillonnant les petits moins souvent dans un budget de temps. Il couvre les fondus enchaînés et l'inertie
+mélanges, masques, clips additifs, espaces de fusion, montages et notifications, mouvement racine avec déformation, mouvements appariés,
+<code>AnimatorGraph</code> machines à états, et <code>Rig</code> (IK, objectif, contraintes, corps entier). <code>AnimationMixer</code> reste comme ça
+était.</li>
+<li><strong>Foules (API hôte 1.72)&#160;:</strong> <code>InstancedSkinnedMesh.setLevels</code> ajoute des niveaux de détail, et <code>playAt</code> lit un clip sur
+une instance sans script par image.</li>
 <li><strong>Animation:</strong> cibles de morphing (y compris glTF), <code>AnimationGraph</code> (machines à états en couches, mélange
 espaces, masques d'os, calques additifs), <code>SkeletonUtils.retarget</code> / <code>retargetClip</code> / <code>clone</code>,
 <code>compressClip</code>, <code>setUpdateIntervals</code>, partagé <code>AlembicCache</code> (<code>clone()</code>, <code>timeOffset</code>), et
@@ -269,12 +495,18 @@ espaces, masques d'os, calques additifs), <code>SkeletonUtils.retarget</code> / 
 <li><strong>Audio (<code>starhermit:audio</code>):</strong> Graphique Web Audio avec <code>audio.stream(path)</code> pour la musique Ogg Opus/Vorbis,
 par clip et par flux <code>filters</code>, <code>WaveShaperNode</code>, <code>ConvolverNode</code>, <code>DynamicsCompressorNode</code>,
 <code>AnalyserNode</code>, les séparateurs de canaux et les fusions de canaux.</li>
+<li><strong>Mixage (API hôte 1.72)&#160;:</strong> <code>AudioBus</code> avec des chaînes d'effets et des départs, <code>SoundAttenuation</code> (formes d'atténuation, air
+absorption, Doppler, mise au point), <code>AudioOcclusion</code> derrière les murs, <code>SoundConcurrency</code> groupes et voix choisis par
+volume et priorité.</li>
+<li><strong>Discours (<code>starhermit:speech</code>, hébergez l'API 1.72)&#160;:</strong> <code>speak(text)</code> lit le texte anglais à haute voix sur l'appareil du joueur,
+avec des légendes, une position et huit voix. <code>prepare()</code> charge ses fichiers sur un écran de chargement.</li>
 <li><strong>Toile 2D (<code>starhermit:canvas</code>):</strong> Hors écran <code>CanvasRenderingContext2D</code> avec CSS <code>filter</code>
 (<code>blur()</code>, <code>drop-shadow()</code>, filtres de couleur), <code>imageSmoothingQuality</code>, propriétés de police étendues et
 couleurs à large gamme (<code>lab()</code>, <code>lch()</code>, <code>oklab()</code>, <code>oklch()</code>, <code>color()</code>).</li>
 <li><strong>Interface utilisateur &amp; Options (<code>starhermit:ui</code>, <code>starhermit:storage</code>):</strong> Widgets en mode immédiat avec type CSS
 styles, touchez l'élan dans <code>scrollArea</code>, requêtes de mise en page (<code>rectOf</code>, <code>hitTest</code>, <code>focusedId</code>),
-<code>openMenu({ tab })</code>, et les paramètres déclarés par le jeu dans le menu Options du runtime (<code>engine.option.*</code>
+<code>openMenu({ tab })</code>, <code>ui.richText</code> pour les exécutions stylisées, les images en ligne et les widgets dans un seul paragraphe (API hôte
+1.72) et les paramètres déclarés par le jeu dans le menu Options du runtime (<code>engine.option.*</code>
 localisé à travers <code>engine.strings</code>).</li>
 <li><strong>Équipage allié et IA (<code>starhermit:platform</code>):</strong> Inscrivez-vous avec <code>engine.drop_in=allies</code> et
 <code>engine.agents=allies</code> (<code>engine.agents.max</code>) afin que les alliés des joueurs et l'équipe d'IA locale/hébergée puissent se joindre
@@ -295,9 +527,22 @@ jeu, backend, GPU et taille de la fenêtre. Les navigateurs chevauchent le dessi
 de nombreuses étapes fixes qu'une image lente rattrape (1 à 5), donc un appareil faible perd du temps au lieu de tomber
 plus loin derrière ; nativement, le collectionneur se dirige vers <code>budgets().heapTargetBytes</code> quand <code>heap_mib</code> demande
 pour plus que ce que l'appareil donnerait.</li>
+<li><strong>Noyaux du moteur (API hôte 1.72)&#160;:</strong> <code>engine.kernels=volume@2</code> nomme l'un des noyaux WebAssembly du moteur, et
+<code>engineKernel("volume")</code> le renvoie, donc le jeu n'expédie aucune copie. Runtimes natifs, versions de Google&#160;Play
+inclus, exécutez-le compilé dès le premier lancement.</li>
 <li><strong>Modules d'entrée WebAssembly&#160;:</strong> Les jeux peuvent exécuter des modules WebAssembly compilés par AOT à vitesse native dans le
 domaine principal ou en multithread <code>starhermit:script</code> travailleurs (voir
 <a href="/fr/docs/native-performance.html">Performances natives</a>).</li>
+</ul>
+<h2 id="developing-and-debugging">Développement et débogage</h2>
+<p>Ceux-ci fonctionnent dans les phases de développement (<code>--dev</code>) ou des chèques uniquement et ne parviennent jamais aux joueurs. Le
+<a href="/fr/docs/tutorials/starhermit-engine.html#development-tools">tutoriel</a> a les commandes.</p>
+<ul>
+<li><strong><code>starhermit:dev</code>:</strong> commandes et variables de console saisies, ainsi que outils et valeurs proposés à un agent de codage.</li>
+<li><strong><code>starhermit:debug</code>:</strong> <code>debugDraw</code>, <code>PhysicsHelper</code>, et des vues de la physique, de la navigation et des squelettes qui ont besoin
+pas de code de jeu.</li>
+<li><strong>Rechargement, débogueur de script, traces et lien agent&#160;:</strong> les fichiers enregistrés rechargent dans le jeu en cours, Chrome
+DevTools ou VS Code peuvent s'attacher, une exécution peut être enregistrée sous forme de chronologie et un client MCP peut piloter le jeu.</li>
 </ul>
 <h2 id="where-to-read-more">Où lire la suite</h2>
 <ul>

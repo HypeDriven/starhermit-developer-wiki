@@ -4,7 +4,7 @@ The **StarHermit engine is the recommended way to create games for publishing on
 You build the game once, and the same package is automatically playable in a browser and natively
 across all platforms supported by the engine. Native play offers additional performance and features.
 Each release has a web runtime and native runtimes for Windows, Linux and macOS (Intel and Apple
-Silicon), with Android as a preview. This page describes engine **1.72.0**; the
+Silicon), with Android as a preview. This page describes engine **1.73.0**; the
 [engine API](../api/engine.md) lists every release.
 
 The StarHermit engine runs **script games**: a whole game written in TypeScript (or JavaScript) and
@@ -37,7 +37,7 @@ root, your TypeScript modules and your assets. Three `engine.*` lines in the man
 ```ini
 engine.api=1
 engine.entry=src/main.ts
-engine.version=1.72.0
+engine.version=1.73.0
 ```
 
 `engine.api` is the major version of the host API your code is written against, `engine.entry` the
@@ -66,7 +66,7 @@ published hashes and starts it.
 **Developers** download a release's runtime through the platform API. Ask it for the release:
 
 ```sh
-curl -s https://api.starhermit.com/api/v1/engine/releases/1.72.0
+curl -s https://api.starhermit.com/api/v1/engine/releases/1.73.0
 ```
 
 Its `native` object has one entry per platform with the URL of that platform's `native.json` and
@@ -75,28 +75,28 @@ SHA-256, and the archive sits beside it: replace `native.json` at the end of the
 archive's name. [Download the engine](../api/engine.md#download-the-engine) has a script that
 fetches and checks both. The platforms:
 
-- `windows-x86_64`: `starhermit-1.72.0-windows-x86_64.zip` (Windows 10 or 11, 64-bit).
-- `linux-x86_64`: `starhermit-1.72.0-linux-x86_64.tar.gz` (64-bit Linux with glibc 2.35 or newer:
+- `windows-x86_64`: `starhermit-1.73.0-windows-x86_64.zip` (Windows 10 or 11, 64-bit).
+- `linux-x86_64`: `starhermit-1.73.0-linux-x86_64.tar.gz` (64-bit Linux with glibc 2.35 or newer:
   Ubuntu 22.04, Debian 12 or later).
-- `macos-x86_64` and `macos-aarch64`: `starhermit-1.72.0-macos-x86_64.tar.gz` (macOS 11 or later on
-  Intel) and `starhermit-1.72.0-macos-aarch64.tar.gz` (macOS 11 or later on Apple Silicon). These are signed ad hoc and not notarized: the StarHermit
+- `macos-x86_64` and `macos-aarch64`: `starhermit-1.73.0-macos-x86_64.tar.gz` (macOS 11 or later on
+  Intel) and `starhermit-1.73.0-macos-aarch64.tar.gz` (macOS 11 or later on Apple Silicon). These are signed ad hoc and not notarized: the StarHermit
   macOS client installs them without trouble, but a tarball downloaded in a browser is quarantined and
   Gatekeeper blocks it (clear it with `xattr -dr com.apple.quarantine` on the unpacked folder). They have
   not yet been tested on real Apple hardware or with a GPU.
-- `android-aarch64` and `android-x86_64` (a preview): `starhermit-1.72.0-android-aarch64.zip`
-  and `starhermit-1.72.0-android-x86_64.zip`, the runtime library `libstarhermit_runtime.so` for
+- `android-aarch64` and `android-x86_64` (a preview): `starhermit-1.73.0-android-aarch64.zip`
+  and `starhermit-1.73.0-android-x86_64.zip`, the runtime library `libstarhermit_runtime.so` for
   Android 9 (API 28) or later on arm64-v8a devices and x86_64 emulators, for the StarHermit Android
   client to bundle or load. It has run only on the Android emulator, never on a real device, so treat
   it as a preview.
 
-The archive holds one folder, `starhermit-1.72.0-windows-x86_64`, with `starhermit.exe`, the
+The archive holds one folder, `starhermit-1.73.0-windows-x86_64`, with `starhermit.exe`, the
 `release.json` that tells the runtime which release it is, the release's `web-manifest.json`,
 `LICENSE-engine` and the third-party notices. It is the same engine the client installs, and it
 packages games for the release's web runtime without a network. Its size and SHA-256 are listed under
 `downloads` in the release's `native.json`; to check your copy in PowerShell, compare that `sha256` with:
 
 ```powershell
-Get-FileHash .\starhermit-1.72.0-windows-x86_64.zip -Algorithm SHA256
+Get-FileHash .\starhermit-1.73.0-windows-x86_64.zip -Algorithm SHA256
 ```
 
 Unpack the archive and open a terminal in the unpacked folder:
@@ -106,15 +106,15 @@ Unpack the archive and open a terminal in the unpacked folder:
 ```
 
 ```text
-starhermit 1.72.0 (host API 1.71, launcher 1; engine release 1.72.0)
+starhermit 1.73.0 (host API 1.72, launcher 1; engine release 1.73.0)
 ```
 
 On Linux, unpack the archive and run `starhermit` from its folder (its `native.json` lists the
 archive's SHA-256 the same way; check it with `sha256sum`):
 
 ```sh
-tar -xzf starhermit-1.72.0-linux-x86_64.tar.gz
-./starhermit-1.72.0-linux-x86_64/starhermit --version
+tar -xzf starhermit-1.73.0-linux-x86_64.tar.gz
+./starhermit-1.73.0-linux-x86_64/starhermit --version
 ```
 
 `--version`, `new`, `types`, `check` and `package` need nothing more. To play a game in a window the
@@ -132,7 +132,7 @@ starhermit new star-catcher --title "Star Catcher"
 ```
 
 ```text
-Created Star Catcher in star-catcher: a script game pinned to engine 1.72.0
+Created Star Catcher in star-catcher: a script game pinned to engine 1.73.0
 Play it: starhermit star-catcher
 Check it: starhermit check star-catcher
 For a native upload (the StarHermit Windows client plays it): starhermit package --native star-catcher
@@ -143,7 +143,7 @@ The new folder holds a playable starting point — a cube that hops when you pre
 
 ```text
 star-catcher/
-  starhermit.txt             the manifest, pinned to the runtime's own release (engine.version=1.72.0)
+  starhermit.txt             the manifest, pinned to the runtime's own release (engine.version=1.73.0)
   tsconfig.json              TypeScript settings for checking the game
   src/main.ts                the entry module
   .starhermit/starhermit.d.ts  the host API's declarations, for your editor and the type checker
@@ -190,7 +190,7 @@ description=Catch the falling stars before the time runs out.
 launch=index.html
 engine.api=1
 engine.entry=src/main.ts
-engine.version=1.72.0
+engine.version=1.73.0
 engine.minor=15
 engine.capabilities=platform,storage
 control.left=KeyA+ArrowLeft | Move left
@@ -394,6 +394,35 @@ graphics menu disables the levels above it (`ui.select` options take `disabled` 
 While developing, add `--dev` (`starhermit star-catcher --dev`): the runtime then prints the game's
 `console` output in the same form and points errors at your TypeScript lines.
 
+### Development tools
+
+These work only in development runs and checks, never for players. Those marked 1.72 need `engine.minor=72`.
+
+| Command or key | What it does |
+|---|---|
+| `--dev` (1.72) | Reloads saved files in the running game: images, models and string tables in place; a changed script restarts the game, keeping what `onDevReload` returned in `devState`. |
+| Backquote, or `--exec "LINE"` (1.72) | Opens the console, or runs one line in it: `pause`, `step`, `timescale 0.2`, `camera.free`, and the commands and variables your game registers with `starhermit:dev`. |
+| `--dev --inspect` | Serves the script debugger on 127.0.0.1:9229 for Chrome DevTools, VS Code and JetBrains IDEs: breakpoints, stepping, scopes, evaluation and CPU profiles. |
+| `--dev --mcp` | Serves a local MCP link so a coding agent can pause, step, inspect and screenshot the game ([setup](../developer-tools.md#connect-a-coding-assistant-with-mcp)). |
+| `--debug-draw=all` (1.72) | Draws physics, navigation meshes and skeletons, with no game code. Add it to `--dev`, or to `--check` in place of the `check` command. |
+| `--dev --audio-overlay` (1.72) | Shows which sounds are heard, and why others are not. |
+| `--trace` or Alt+Shift+F1 | Records a timeline for [ui.perfetto.dev](https://ui.perfetto.dev). In browsers, add `?trace` to the page. |
+
+Register a command of your own like this:
+
+```ts
+import * as dev from "starhermit:dev";
+import { setTimeScale } from "starhermit:engine";
+
+dev.command("slowmo", { scale: "number=0.2" }, ({ scale }, cx) => {
+  setTimeScale(scale);
+  cx.print(`time scale ${scale}`);
+});
+```
+
+With `engine.minor=72`, files named `*.dev.ts` (or `.dev.js`, `.dev.mts`, `.dev.mjs`) stay out of every
+package. Load them with `dev.load(() => import("./cheats.dev.ts"))`.
+
 ## 6. Many things at once: `starhermit:world`
 
 Natively, your game's TypeScript runs in the engine's own script interpreter, which keeps every game
@@ -527,7 +556,9 @@ server=server.js
 
 The platform runs it as the authority for your game's sessions; `starhermit:script`'s
 `authority("server.js", …)` runs the same file on a local worker for offline practice, exactly as
-the platform does, so offline and online play share one code path. Leaderboard scores, achievements
+the platform does, so offline and online play share one code path. With `engine.minor=72`, `check` and the
+packaging commands refuse a server script that changes the language's built-ins, such as assigning to
+`Array.prototype`. Leaderboard scores, achievements
 and match results are written only by the server script, never by the game itself; create the boards
 as described in [leaderboards and achievements](game-leaderboards-achievements.md).
 
@@ -626,8 +657,8 @@ starhermit package --web star-catcher --out upload
 ```text
 Web package: upload (5 files, 8620 bytes to upload; the platform takes at most 150 MiB)
 Left out (not part of the package): tsconfig.json (default rule tsconfig.json)
-Engine 1.72.0 from https://engine.starhermit.com/engine (manifest sha384-9UeENtUXiiub+0Hq9IC/ChtA+063ObGKGpEX6KZ7V0Fig9w8Bn3upAB++rASi7CM)
-Not checked against versions.json (read offline): https://engine.starhermit.com/engine/versions.json says whether 1.72.0 is still current
+Engine 1.73.0 from https://engine.starhermit.com/engine (manifest sha384-OAOU3oJZbeFyNyE6vjsq42J22HYufZmRAb954vswboFD7SzZnPSNxz697pRF5Up5)
+Not checked against versions.json (read offline): https://engine.starhermit.com/engine/versions.json says whether 1.73.0 is still current
 ```
 
 - `index.html`, the **loader page** `launch=index.html` names: markup only, no script of its own. It
@@ -698,8 +729,27 @@ hold) and your game's changed files.
 The release's major version is the host API's: `engine.api=1` games move freely within 1.x.x. A game
 that needs host API members added in a minor version can say so with `engine.minor=N`; an older
 runtime then refuses it with a message instead of failing later. A new game should declare the
-current minor (`engine.minor=71` for 1.72.0) so it gets every module and the current defaults; see
+current minor (`engine.minor=72` for 1.73.0) so it gets every module and the current defaults; see
 [engine features](../engine-features.md).
+
+### Moving to host API 1.72
+
+Changing `engine.version` alone keeps an older game's behaviour. Raising `engine.minor` to 72 also changes
+these, so check them:
+
+- **Pointer look:** `onPointerDelta`, the camera rigs and the Controls classes already apply the player's
+  sensitivity and inverted axes. If your game scales the deltas itself, use
+  `onPointerDelta(fn, { raw: true })`, or both apply.
+- **Models:** `GLTFLoader` builds the tree three.js r185 builds: `extras` in `userData`, camera and empty nodes,
+  points and lines, and three.js's names. Check code that finds nodes by name or position in the tree.
+- **Physics:** contacts count every triangle in reach, sleeping bodies wake when what they rest on goes, and a
+  touch lasts while both bodies sleep. Recorded replays and lockstep peers must use the same minor.
+- **Render targets:** half-float and float targets are cleared to the background colour in linear light, so
+  mirrors and captures match the window.
+- **Browser workers and local server scripts** run on the browser's own engine: much faster, but bounded there
+  by time rather than fuel.
+- **WebAssembly memory** in browsers is held to `engine.limits.wasm_mib`, as it is natively.
+- **Sounds** past the player's sound limit are chosen by priority and loudness, and loops resume in phase.
 
 A release found unsafe is **revoked**: the [engine API](../api/engine.md) marks it with the
 reason, the client refuses to install or start it (and tells the player why), and the packaging

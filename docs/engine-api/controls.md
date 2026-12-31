@@ -7,11 +7,15 @@ english_only: true
 
 # `starhermit:controls`
 
-Engine **1.72.0** (host API 1.71), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.73.0** (host API 1.72), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:controls";
 ```
+
+Player controllers and camera rigs (since API\_MINOR 42, `CONTROLS_MINOR`; for a game declaring an older `engine.minor` the import throws a TypeError as the module evaluates). Script throughout: the same numbers natively and in browsers, and deterministic under fixed steps (smoothing is arithmetic; nothing reads a clock).
+
+three.js r185's camera controls (examples/jsm/controls, ported from three.js, MIT): OrbitControls, MapControls, PointerLockControls, FirstPersonControls and TrackballControls with three's names, defaults, methods and events ("change", "start", "end", "lock", "unlock"). There is no DOM: they listen to starhermit:input. The mouse is pointer -1, a finger its touch id; fingers on the `setTouchControls` controls, presses the game's UI took (`ui.pointerCaptured`) and the pointer's emulation of a finger (while one is down and 0.6 s after) are skipped, as the engine's gestures skip them. A wheel notch is 100 pixels (a DOM wheel's deltaY). Where three takes `domElement`, an omitted one connects to the window (`windowElement`, sized by `frame()`); `null` constructs them disconnected until `connect()`; an object with `clientWidth`, `clientHeight` and `getBoundingClientRect()` takes presses only inside its rectangle. Engine additions: a gamepad (`gamepadSlot`, default 0; null turns it off), read in `update(delta)`; PointerLockControls also look with a dragged finger (`touchLook`), as touch screens have no pointer lock.
 
 ### MOUSE
 
@@ -352,6 +356,12 @@ export interface CameraRigOptions { … }
 
   `connect()` at once.
 
+- `up?: { x: number; y: number; z: number } | ArrayLike<number> | null;`
+
+  Since API\_MINOR 72 (`CHARACTER_MOVER_MINOR`): see CameraRig.
+
+- `upTime?: number;`
+
 ### CameraRig
 
 *class*
@@ -408,6 +418,11 @@ export class CameraRig extends EventDispatcher { … }
 
   The eye's distance the collision allowed last update (Infinity without a collision).
 
+- `up: { x: number; y: number; z: number } | ArrayLike<number> | null;`
+
+  Since API\_MINOR 72 (`CHARACTER_MOVER_MINOR`): the way up of the view (its yaw, pitch and heights are about it), or null: a CharacterMover subject's, else +Y. It turns to a new one over about `upTime` seconds (default 0.2). SideScrollerRig keeps +Y.
+
+- `upTime: number;`
 - `readonly connected: boolean;`
 - `connect(element?: unknown): void;`
 - `disconnect(): void;`
@@ -579,7 +594,358 @@ export class CameraDirector extends EventDispatcher { … }
   Resets `rig` and blends to it over `seconds` (0 cuts); `keepYaw` (default true) starts it at the old rig's yaw.
 
 - `update(delta: number): void;`
+
+  One fixed step. From API\_MINOR 72 (`CAMERA_SHAKE_MINOR`) it is the rig (and a blend from the one before), then the layers pushed, then the modifiers in the order added, then the shakes; the rigs' own poses are never changed. Nothing runs for the layers, modifiers or shakes of a director that has none. One with no rig of its own leaves `position` and `quaternion` to the game and plays them over that pose on the camera alone (in `apply`).
+
 - `apply(alpha?: number): void;`
+
+  Sets the camera between the last two steps' poses, and its fov: the rig's (from 72 the layers' and modifiers', plus the shakes' offset; a camera whose fov no one sets keeps its own under the offset).
+
+- `shake?(shake: CameraShake, scale?: number): ShakeInstance;`
+
+  Since API\_MINOR 72 (`CAMERA_SHAKE_MINOR`): plays `shake` over the camera from the next update, its amplitudes times `scale` (0 to 100; 1). At most 64 play at once. Under the player's reduced motion (`engine.preferences().reducedMotion`) shakes are scaled by `reducedMotionScale`.
+
+- `stopShakes?(immediately?: boolean): void;`
+
+  Since API\_MINOR 72: stops every shake (fading out, or at once).
+
+- `reducedMotionScale?: number;`
+
+  Since API\_MINOR 72: the share of a shake left under reduced motion (0 to 1; default 0, none).
+
+- `push?(rig: CameraRig, options?: { weight?: number; seconds?: number }): CameraLayer;`
+
+  Since API\_MINOR 72: pushes `rig` over the director's own and the layers before it, blended in over `seconds` (default `blendTime`) to `weight` (0 to 1; 1). The rig is reset, then updated with the director until the layer is popped. At most 16.
+
+- `addModifier?(modifier: ((pose: CameraPose, delta: number) => void) | CameraModifier): () => void;`
+
+  Since API\_MINOR 72: a modifier on the pose after the layers, in the order added: `fn(pose, delta)` or `{ modify(pose, delta), enabled?, weight? }` (weight 0 to 1 blends its change in; 0 or `enabled` false leaves the pose as it was). Returns a function that removes it. At most 64.
+
+- `weights?(): number[];`
+
+  Since API\_MINOR 72: how much of the pose comes from the director's own rig (first) and each layer, bottom first; they sum to one.
+
+- `readonly layers?: readonly CameraLayer[];`
+- `readonly shakes?: readonly ShakeInstance[];`
+
+- `readonly modifiers?: readonly (((pose: CameraPose, delta: number) => void) | CameraModifier)[];`
+
+  Since API\_MINOR 72: the modifiers added, in order. `JSON.stringify(director.modifiers)` saves the built-in ones (functions as null); `createModifier` reads each back.
+
+### CameraPose
+
+*interface*
+
+Since API\_MINOR 72 (`CAMERA_SHAKE_MINOR`): what a director's modifiers change. `fov` null leaves the camera's own.
+
+```ts
+export interface CameraPose { … }
+```
+
+- `position: Vector3;`
+- `quaternion: Quaternion;`
+- `fov: number | null;`
+
+- `readonly camera: Camera;`
+
+  The director's camera (its aspect, and its fov where `fov` is null).
+
+### CameraModifier
+
+*interface*
+
+```ts
+export interface CameraModifier { … }
+```
+
+- `modify(pose: CameraPose, delta: number): void;`
+- `enabled?: boolean;`
+- `weight?: number;`
+
+### CameraLayer
+
+*class*
+
+Since API\_MINOR 72: a rig over a director's own (`director.push`).
+
+```ts
+export class CameraLayer { … }
+```
+
+- `readonly rig: CameraRig;`
+
+- `weight: number;`
+
+  How much of it the camera takes once blended in (0 to 1).
+
+- `readonly blend: number;`
+
+  Its blend in (on push) or out (on pop), 0 to 1.
+
+- `pop(seconds?: number): void;`
+
+  Blends it out over `seconds` (default the director's `blendTime`), then lets it go.
+
+### ShakeSample
+
+*interface*
+
+A shake's offset: metres (along the camera's axes, or the world's), radians of pitch, yaw and roll (x, y, z), degrees of fov.
+
+```ts
+export interface ShakeSample { … }
+```
+
+- `position: Vector3;`
+- `rotation: Vector3;`
+- `fov: number;`
+
+### ShakeOptions
+
+*interface*
+
+```ts
+export interface ShakeOptions { … }
+```
+
+- `pattern?: "perlin" | "wave" | "keys";`
+
+  `"perlin"` (smooth noise, the default), `"wave"` (a sine a channel, each its own phase) or `"keys"`; `layers` makes a composite.
+
+- `position?: number | [number, number, number] | { x: number; y: number; z: number };`
+
+  Amplitudes: metres along x, y, z (a number for all three).
+
+- `rotation?: number | [number, number, number] | { x: number; y: number; z: number };`
+
+  Degrees of pitch, yaw and roll.
+
+- `fov?: number;`
+
+  Degrees of field of view.
+
+- `frequency?: number;`
+
+  Cycles a second (perlin 10, wave 8).
+
+- `octaves?: number;`
+
+  Perlin octaves, 1 to 4 (1), each twice as fast and half as strong.
+
+- `seed?: number;`
+
+  0 to 2^32 − 1 (1): the same seed shakes the same.
+
+- `seconds?: number | null;`
+
+  Seconds it lasts (default 1, a keyed shake's last key, a composite's longest layer; null or Infinity: until stopped).
+
+- `blendIn?: number;`
+
+  Seconds it fades in (0.05) and out before its end or after `stop` (0.2), along smoothstep.
+
+- `blendOut?: number;`
+
+- `space?: "camera" | "world";`
+
+  `"camera"` (the default): offsets along the camera's own axes; `"world"`: position offsets along the world's. A composite's layers keep their own, or all take the world's when the composite says so.
+
+- `keys?: { times: number[]; position?: number[]; rotation?: number[]; fov?: number[] };`
+
+  The "keys" pattern: times rising (seconds), and three numbers a key for position (metres) and rotation (degrees), one for fov; straight between keys, held past the ends.
+
+- `layers?: CameraShake[];`
+
+  A composite: these shakes added together (1 to 16).
+
+### CameraShake
+
+*class*
+
+Since API\_MINOR 72: a shake asset, a pure function of time and its seed (the same bits natively and in browsers for "perlin" and "keys"), so seeks and replays match. Frozen: share it.
+
+```ts
+export class CameraShake { … }
+```
+
+- `readonly isCameraShake: true;`
+- `readonly pattern: "perlin" | "wave" | "keys" | "composite";`
+- `readonly position: readonly [number, number, number];`
+- `readonly rotation: readonly [number, number, number];`
+- `readonly fov: number;`
+- `readonly frequency: number;`
+- `readonly octaves: number;`
+- `readonly seed: number;`
+- `readonly seconds: number;`
+- `readonly blendIn: number;`
+- `readonly blendOut: number;`
+- `readonly space: "camera" | "world";`
+- `readonly layers: readonly CameraShake[];`
+
+- `envelope(time: number, stoppedAt?: number): number;`
+
+  Its weight `time` seconds after it started (0 to 1).
+
+- `sample(time: number, target?: ShakeSample): ShakeSample;`
+
+  Its offset `time` seconds after it started, envelope included.
+
+### defineShake
+
+*function*
+
+```ts
+export function defineShake(options: ShakeOptions & { layers?: CameraShake[] }): CameraShake;
+```
+
+Since API\_MINOR 72: defines a shake (`defineShake({ pattern: "perlin", rotation: [2, 2, 1], seconds: 0.4 })`); `{ layers: [a, b] }` adds shakes together. TypeError or RangeError for settings out of range.
+
+### ShakeInstance
+
+*class*
+
+Since API\_MINOR 72: a shake playing on a director.
+
+```ts
+export class ShakeInstance { … }
+```
+
+- `readonly shake: CameraShake;`
+- `scale: number;`
+
+- `time: number;`
+
+  Seconds since it started (the director's update deltas).
+
+- `readonly playing: boolean;`
+
+- `stop(immediately?: boolean): void;`
+
+  Fades it out over its blendOut (`immediately`: gone at the next update).
+
+### ShakeSource
+
+*class*
+
+Since API\_MINOR 72: a shake heard by distance, weighted each update by the distance from the director's pose to `object` (an Object3D's world position): 1 within `inner` (0) metres, 0 past `outer` (10), `(1 - k) ^ falloff` between.
+
+```ts
+export class ShakeSource { … }
+```
+
+- `constructor(object: { position: { x: number; y: number; z: number } }, shake: CameraShake, options?: { inner?: number; outer?: number; falloff?: number });`
+- `readonly object: unknown;`
+- `readonly shake: CameraShake;`
+- `inner: number;`
+- `outer: number;`
+- `falloff: number;`
+- `attenuation(distance: number): number;`
+- `play(director: CameraDirector, scale?: number): ShakeInstance;`
+
+### createRig
+
+*function*
+
+```ts
+export function createRig(preset: string | Record<string, unknown>, options?: CameraRigOptions): CameraRig;
+```
+
+Since API\_MINOR 72: a rig from a preset (a JSON text or its value): `{ type: "follow" | "chase" | "orbit" | "firstPerson" | "topDown" | "sideScroller", ...settings }` with the rig's own numbers, switches and vectors (as arrays) by name; `options` add what JSON cannot hold (`subject`, `collision`). A TypeError names a setting the rig lacks.
+
+### BuiltInCameraModifier
+
+*interface*
+
+Since API\_MINOR 72 (`CAMERA_SHAKE_MINOR`): what the built-in modifiers share. `weight` (0 to 1; RangeError otherwise) blends the change in; `toJSON` saves the settings.
+
+```ts
+export interface BuiltInCameraModifier extends CameraModifier { … }
+```
+
+- `name: string;`
+- `enabled: boolean;`
+- `weight: number;`
+- `toJSON(): Record<string, unknown>;`
+
+### PoseFilter
+
+*class*
+
+Since API\_MINOR 72: smooths the pose. Its position follows over `position` seconds (0.2; a critically damped spring, 0 none) and stays put while the pose is within `deadZone` metres (0) of it; its rotation follows over `rotation` seconds (0.2). The first update, and the one after `reset`, takes the pose as it is.
+
+```ts
+export class PoseFilter implements BuiltInCameraModifier { … }
+```
+
+- `constructor(options?: { position?: number; rotation?: number; deadZone?: number; name?: string; enabled?: boolean; weight?: number });`
+- `name: string;`
+- `enabled: boolean;`
+- `weight: number;`
+- `position: number;`
+- `rotation: number;`
+- `deadZone: number;`
+- `reset(): void;`
+- `modify(pose: CameraPose, delta: number): void;`
+- `toJSON(): Record<string, unknown>;`
+
+### LookAt
+
+*class*
+
+Since API\_MINOR 72: turns the pose toward `target` (an Object3D's world position, or a point) plus `offset`, the aim placed at `screenPosition` in the view (x and y from -1 to 1; the centre, 0, by default), with no roll. A saved LookAt keeps a point target; an object is `createModifier`'s `target`.
+
+```ts
+export class LookAt implements BuiltInCameraModifier { … }
+```
+
+- `constructor(target: Object3D | Vector3 | [number, number, number], options?: { offset?: number | [number, number, number] | { x: number; y: number; z: number }; screenPosition?: [number, number] | { x: number; y: number }; name?: string; enabled?: boolean; weight?: number });`
+- `name: string;`
+- `enabled: boolean;`
+- `weight: number;`
+- `target: Object3D | Vector3;`
+- `readonly offset: Vector3;`
+- `readonly screenPosition: Vector2;`
+- `modify(pose: CameraPose, delta: number): void;`
+- `toJSON(): Record<string, unknown>;`
+
+### AxisLimit
+
+*type*
+
+```ts
+export type AxisLimit = number | [number, number];
+```
+
+`[min, max]`, or a number to hold an axis there.
+
+### AxisLock
+
+*class*
+
+Since API\_MINOR 72: keeps the pose within limits: `position` x, y and z in metres (the world's axes), `rotation` pitch (±90), yaw and roll (±180) in degrees (the camera's YXZ angles). Axes left out are free.
+
+```ts
+export class AxisLock implements BuiltInCameraModifier { … }
+```
+
+- `constructor(options?: { position?: { x?: AxisLimit; y?: AxisLimit; z?: AxisLimit }; rotation?: { pitch?: AxisLimit; yaw?: AxisLimit; roll?: AxisLimit }; name?: string; enabled?: boolean; weight?: number });`
+- `name: string;`
+- `enabled: boolean;`
+- `weight: number;`
+- `readonly position: Readonly<{ x: [number, number] | null; y: [number, number] | null; z: [number, number] | null }>;`
+- `readonly rotation: Readonly<{ pitch: [number, number] | null; yaw: [number, number] | null; roll: [number, number] | null }>;`
+- `modify(pose: CameraPose, delta: number): void;`
+- `toJSON(): Record<string, unknown>;`
+
+### createModifier
+
+*function*
+
+```ts
+export function createModifier(preset: string | Record<string, unknown>, options?: { target?: Object3D | Vector3 }): PoseFilter | LookAt | AxisLock;
+```
+
+Since API\_MINOR 72: a built-in modifier from what its `toJSON` saved (a JSON text or its value); `options.target` gives a LookAt the object it follows. A TypeError for another type.
 
 ### smoothDamp
 
@@ -741,9 +1107,9 @@ export class PlayerController extends EventDispatcher { … }
 - `object: Object3D | null;`
 - `filter: unknown;`
 
-- `readActions(actions: { forward?: string; backward?: string; left?: string; right?: string; jump?: string; run?: string }, slot?: number): void;`
+- `readActions(actions: { forward?: string; backward?: string; left?: string; right?: string; jump?: string; run?: string; move?: string }, slot?: number): void;`
 
-  Reads `input` from the manifest's actions (each optional).
+  Reads `input` from the manifest's actions (each optional). Since API\_MINOR 72 (AXIS\_ACTIONS\_MINOR) forward, backward, left and right may name a 1d axis action (its value, which may be negative), and `move` a 2d one (its x right, y forward) added to the rest; jump and run name held actions (an axis's name is a TypeError).
 
 - `jump(): void;`
 
@@ -752,6 +1118,11 @@ export class PlayerController extends EventDispatcher { … }
 - `update(delta: number): void;`
 - `positionAt(alpha: number, target?: Vector3): Vector3;`
 - `sync(alpha?: number): void;`
+
+- `addMotion(translation: { x: number; y: number; z: number } | ArrayLike<number>, options?: { mode?: "override" | "add"; vertical?: boolean; yaw?: number }): void;`
+
+  Since API\_MINOR 72 (`ROOT_MOTION_MINOR`): moves it by `translation` (metres, in the world) at its next update: "override" (the default) in place of where its input walks it, "add" beside it; with `vertical`, along y too and in place of gravity for that step; turning by `yaw` radians instead of toward its input. Moves added before an update add up; the update uses them once. Root motion (starhermit:animation's `applyRootMotion`) and MotionSources add theirs. It still collides, steps up and slides as it walks.
+
 - `teleport(position: { x: number; y: number; z: number } | ArrayLike<number>, yaw?: number): void;`
 
 - `dispose(): void;`
@@ -823,10 +1194,584 @@ export interface Movement { … }
 *function*
 
 ```ts
-export function readMovement(slot?: number, target?: Movement): Movement;
+export function readMovement(slot?: number, target?: Movement, axis?: string): Movement;
 ```
 
-The movement actions for player `slot` (default 0) this frame, written into `target` when given (no allocation) or a new object: a gamepad's stick and triggers give fractions, keys whole steps. An action the manifest does not declare reads 0 (`walk`'s up and down).
+The movement actions for player `slot` (default 0) this frame, written into `target` when given (no allocation) or a new object: a gamepad's stick and triggers give fractions, keys whole steps. An action the manifest does not declare reads 0 (`walk`'s up and down). Since API\_MINOR 72 (AXIS\_ACTIONS\_MINOR), with `axis` a 2d or 3d axis action's x, y and z instead, as right, forward and up (as its chains leave them), and `fast` the movement action's.
+
+## CharacterMover (since API\_MINOR 72, `CHARACTER_MOVER_MINOR`; undefined
+
+for older games) -----------------------------------------------------
+
+```text
+const mover = new CharacterMover(world, { position: [0, 1, 0], object: hero });
+onFixedUpdate((dt) => {
+  mover.readMovement();              // or readActions, or input by hand
+  mover.input.look = rig.quaternion; // moves go by the camera
+  mover.update(dt); world.step(dt); rig.update(dt);
+});
+onRender((alpha) => { mover.sync(alpha); rig.applyTo(camera, alpha); });
+```
+
+### MoverVector
+
+*type*
+
+```ts
+type MoverVector = { x: number; y: number; z: number } | ArrayLike<number>;
+```
+
+### MoverModeName
+
+*type*
+
+```ts
+export type MoverModeName = "none" | "walking" | "falling" | "swimming" | "flying" | (string & {});
+```
+
+"none" does not move by itself, but goes along with what it stands on (`rideBases`); the others are the engine's, and any name `addMode` gave.
+
+### MoverSettingsOptions
+
+*interface*
+
+```ts
+export interface MoverSettingsOptions { … }
+```
+
+- `walkSpeed?: number;`
+
+  m/s. The walk's defaults are PlayerController's.
+
+- `runSpeed?: number;`
+
+- `jumpHeight?: number;`
+
+  Metres a jump rises (1.2).
+
+- `gravity?: number | null;`
+
+  m/s² along its down; null (default) as strong as the world's.
+
+- `acceleration?: number;`
+
+  m/s² toward the wanted velocity (40), and when that is slower; null (default): as `acceleration`.
+
+- `braking?: number | null;`
+
+- `airControl?: number;`
+
+  The share of `acceleration` in the air (0.3), and the m/s² of slowing there; null (default): that share.
+
+- `airBraking?: number | null;`
+- `maxFallSpeed?: number;`
+
+- `coyoteTime?: number;`
+
+  Seconds (0.12): a jump still works after a ledge, a press is kept before landing.
+
+- `jumpBufferTime?: number;`
+
+- `turnSpeed?: number;`
+
+  Radians a second (12; 0 keeps its yaw) toward where it moves, or with "look" where `input.look` faces.
+
+- `facing?: "move" | "look";`
+
+- `maxSlopeClimbAngle?: number;`
+
+  Radians (π/4 and 50°): what it walks up, and stands on without sliding. A collider's `walkableSlope` goes before both.
+
+- `minSlopeSlideAngle?: number;`
+
+- `stepHeight?: number;`
+
+  Metres (0.35 and 0.3): the tallest step, and the snap down to the ground; 0 turns either off.
+
+- `snapToGround?: number;`
+
+- `pushMass?: number | null;`
+
+  Kilograms with which it pushes dynamic bodies (default null: they only block it).
+
+- `skin?: number;`
+
+  The gap kept from everything (0.02 m).
+
+- `groundGrip?: number;`
+
+  The ground's friction from which it has all its acceleration and braking; with less it slips by as much. 0 (default): always all.
+
+- `rideBases?: boolean;`
+
+  Goes along with the bodies and running surfaces it stands on, and keeps their velocity when it leaves them (both default true).
+
+- `inheritBaseVelocity?: boolean;`
+
+- `swimSpeed?: number;`
+
+  m/s (3 and 4.5 with `run`) and m/s² (12).
+
+- `swimFastSpeed?: number;`
+- `swimAcceleration?: number;`
+
+- `buoyancy?: number;`
+
+  The share of its weight the water carries when it is all under (1.2): it floats with 1 / buoyancy of its height in the water, and sinks below 1.
+
+- `waterDrag?: number;`
+
+  How fast the water stops its rise or fall (3 /s).
+
+- `swimDepth?: number;`
+
+  The share of its height in the water from which it swims (0.7).
+
+- `flySpeed?: number;`
+
+  m/s (8 and 16 with `run`) and m/s² (30); `flyBraking` null: as `flyAcceleration`.
+
+- `flyFastSpeed?: number;`
+- `flyAcceleration?: number;`
+- `flyBraking?: number | null;`
+
+### MoverSettings
+
+*class*
+
+What movers go by. One may be shared by many (`mover.settings = shared`): a change counts from each one's next step, probe, stance or launch, and those given to its constructor from the first. A value out of its range is a RangeError as it is set.
+
+```ts
+export class MoverSettings implements Required<MoverSettingsOptions> { … }
+```
+
+- `constructor(settings?: MoverSettingsOptions);`
+- `readonly isMoverSettings: true;`
+- `walkSpeed: number;`
+- `runSpeed: number;`
+- `jumpHeight: number;`
+- `gravity: number | null;`
+- `acceleration: number;`
+- `braking: number | null;`
+- `airControl: number;`
+- `airBraking: number | null;`
+- `maxFallSpeed: number;`
+- `coyoteTime: number;`
+- `jumpBufferTime: number;`
+- `turnSpeed: number;`
+- `facing: "move" | "look";`
+- `maxSlopeClimbAngle: number;`
+- `minSlopeSlideAngle: number;`
+- `stepHeight: number;`
+- `snapToGround: number;`
+- `pushMass: number | null;`
+- `skin: number;`
+- `groundGrip: number;`
+- `rideBases: boolean;`
+- `inheritBaseVelocity: boolean;`
+- `swimSpeed: number;`
+- `swimFastSpeed: number;`
+- `swimAcceleration: number;`
+- `buoyancy: number;`
+- `waterDrag: number;`
+- `swimDepth: number;`
+- `flySpeed: number;`
+- `flyFastSpeed: number;`
+- `flyAcceleration: number;`
+- `flyBraking: number | null;`
+
+- `set(settings: MoverSettingsOptions): this;`
+
+  Takes the settings given, the rest as they are.
+
+- `clone(): MoverSettings;`
+
+### MoverWater
+
+*type*
+
+```ts
+export type MoverWater =
+  | number
+  | { heightAt(x: number, z: number): number | null }
+  | ((mover: CharacterMover) => number | null | { height: number; velocity?: { x: number; y: number; z: number } });
+```
+
+The surface's height at a mover's place (null: no water there), and its current in m/s.
+
+### MoverMode
+
+*interface*
+
+```ts
+export interface MoverMode { … }
+```
+
+- `propose(mover: CharacterMover, delta: number): void | MoverVector;`
+
+  Before each step in the mode: the velocity of the step (m/s), set on `mover.velocity` or returned. In the air `baseVelocity` is added, as in the engine's. `mover.input.custom` is the game's. Another mode taken here (`setMode`) is the step's: it is entered and proposes in its turn, each mode once a step.
+
+- `enter?(mover: CharacterMover, from: MoverModeName): void;`
+
+  As it takes the mode, before the mode proposes, and as it leaves it. What runs before a step (these, `propose`, a transition's test and `water`) may change or dispose of any mover, but step none.
+
+- `exit?(mover: CharacterMover, to: MoverModeName): void;`
+
+- `walks?: boolean;`
+
+  Moves as the walk does: slopes, steps and the snap to the ground, none of which adds to its velocity up. A velocity along the ground (`slideVector` by the floor's normal) stays on it; one that leads up from it takes off. Default false: slides along whatever it meets.
+
+- `gravity?: boolean;`
+
+  The settings' gravity is added to the velocity (default false).
+
+- `rides?: boolean;`
+
+  Goes along with what it stands on (default true).
+
+- `tags?: readonly string[];`
+
+  Tags `hasTag` knows while it is in the mode.
+
+### MoverFloor
+
+*interface*
+
+```ts
+export interface MoverFloor { … }
+```
+
+- `collider: Collider;`
+- `body: RigidBody;`
+
+- `distance: number;`
+
+  Metres from its feet.
+
+- `walkable: boolean;`
+
+  Gentle enough to stand on, in every mode: by the collider's `walkableSlope`, else the settings' `maxSlopeClimbAngle`.
+
+- `friction: number;`
+- `normal: Vector3;`
+- `point: Vector3;`
+
+- `surfaceVelocity: Vector3;`
+
+  A conveyor belt's.
+
+- `faceIndex: number | null;`
+- `material: PhysicalMaterial | null;`
+
+### MoverCollision
+
+*interface*
+
+```ts
+export interface MoverCollision { … }
+```
+
+- `collider: Collider;`
+- `body: RigidBody;`
+
+- `normal: Vector3;`
+
+  Toward the mover.
+
+- `point: Vector3;`
+- `faceIndex: number | null;`
+- `material: PhysicalMaterial | null;`
+
+### CharacterMoverOptions
+
+*interface*
+
+```ts
+export interface CharacterMoverOptions { … }
+```
+
+- `position?: MoverVector;`
+
+  Its feet (default the origin).
+
+- `up?: MoverVector;`
+
+  Default +Y.
+
+- `yaw?: number;`
+
+- `radius?: number;`
+
+  A capsule's radius (0.35) and full height (1.8)...
+
+- `height?: number;`
+
+- `crouchHeight?: number | null;`
+
+  ...with a "crouch" stance this tall (0.6 of `height`; null: none) and this fast (2 m/s)...
+
+- `crouchSpeed?: number;`
+
+- `shape?: Shape | ShapeDesc | null;`
+
+  ...or a convex shape of its own, standing on its lowest point, from 0.001 to 1,000 m tall (RangeError).
+
+- `collider?: Partial<ColliderDesc>;`
+
+  More of its collider: friction, collisionGroups, profile...
+
+- `settings?: MoverSettings | MoverSettingsOptions;`
+
+- `filter?: QueryFilter;`
+
+  What its moves pass through.
+
+- `mode?: "none" | "walking" | "falling" | "swimming" | "flying";`
+
+  Default "falling".
+
+- `water?: MoverWater | null;`
+
+- `object?: Object3D | null;`
+
+  Placed by `sync`.
+
+- `data?: number;`
+
+  How many numbers `data` has (default 0, at most 4096).
+
+### CharacterMover
+
+*class*
+
+A character on a starhermit:physics world: a kinematic body that walks, falls, swims, flies or moves as a mode of the game's says, stepped natively (`stepMovers` steps many in one call). Each fixed step: set `input`, `update(dt)`, then `world.step(dt)`; `sync(alpha)` in onRender.
+
+- It walks as PlayerController does: slopes, steps, ground snapping, air control, coyote time and a jump buffer.
+- `up` may be any direction, and change: it walks on walls and planets, gravity along its down. `yaw` turns it in its own `frame`.
+- It goes along with what it stands on, turning with it and without drifting, and takes its velocity along when it jumps off.
+- In `water` deeper than `swimDepth` of its height it swims: `look` and `move.z` (or jump and crouch) take it up and down, a press of jump at the surface leaps out.
+- It keeps its place itself: move it with `teleport`, not by its body.
+
+Deterministic: the same state, input and world give the same bits natively and in browsers (round input made with Math.atan2 and the like, whose last bit may differ between them: Math.fround), and `writeState` puts a state back, so steps can be taken again without stepping the world. `collisions` and `floor` are in it; what a mode keeps elsewhere than in `data` is not.
+
+Events, after the step (or call) that caused them: "stancechange" \{ from, to \}, "jump", "land" \{ speed \}, then each "modechange" \{ from, to \}, that of a transition or a queued mode too. The mover is as the step left it by then, and a listener may change it or others, step them or dispose of them (a disposed one has no more events): a "land" that takes another mode or launches it (a bounce) has one "modechange", to what it is in then, or none.
+
+```ts
+export class CharacterMover extends EventDispatcher { … }
+```
+
+- `constructor(world: PhysicsWorld, options?: CharacterMoverOptions);`
+- `readonly isCharacterMover: true;`
+- `readonly world: PhysicsWorld;`
+- `readonly body: RigidBody;`
+- `readonly collider: Collider;`
+
+- `readonly position: Vector3;`
+
+  Its feet after the last step, and before it.
+
+- `readonly previousPosition: Vector3;`
+
+- `readonly velocity: Vector3;`
+
+  m/s: its own, without `baseVelocity`. Change it and the next step starts with it.
+
+- `readonly baseVelocity: Vector3;`
+
+  How fast what it stands on carries it; in the air, what it kept (`inheritBaseVelocity`), which carries it on in falling and in a game's mode until it lands. Taking "swimming" or "flying" makes it part of `velocity`, and so does any mode but "walking" and "falling" taken in the air; one taken on the ground goes on standing there.
+
+- `readonly quaternion: Quaternion;`
+- `readonly previousQuaternion: Quaternion;`
+
+- `readonly frame: Quaternion;`
+
+  Turns +Y to its up and -Z to where a yaw of 0 faces: `quaternion` is this and then `yaw`.
+
+- `readonly yaw: number;`
+
+- `get up(): Vector3;`
+
+  A unit vector; set it and the next step turns the mover, about its lower end, the shortest way.
+
+- `set up(up: MoverVector);`
+
+- ```ts
+  readonly input: {
+      /** -1 to 1: x right, y forward (held to the unit circle together),
+       * and z up, for swimming and flying. */
+      move: Vector3;
+      /** What right and forward go by: null its `frame` (forward is -Z with
+       * +Y up), a yaw in it (a rig's), or a view's rotation in the world (a
+       * rig's or camera's `quaternion`: use this with another up). */
+      look: number | { x: number; y: number; z: number; w: number } | null;
+      /** Held: a press jumps; swimming and flying, up. */
+      jump: boolean;
+      /** Held: the "crouch" stance; swimming and flying, down. */
+      crouch: boolean;
+      run: boolean;
+      /** The game's own, for its modes. */
+      custom: unknown;
+    };
+  ```
+
+- `get settings(): MoverSettings;`
+- `set settings(settings: MoverSettings | MoverSettingsOptions);`
+- `get filter(): QueryFilter | undefined;`
+- `set filter(filter: QueryFilter | undefined);`
+
+- `water: MoverWater | null;`
+
+  Asked before each step, at the feet. A height is the world's y, for a mover whose up is within about 84° of +Y.
+
+- `object: Object3D | null;`
+
+- `readonly data: Float64Array;`
+
+  Numbers of the game's own, saved with its state.
+
+- `readonly mode: MoverModeName;`
+- `readonly isWalking: boolean;`
+- `readonly isFalling: boolean;`
+- `readonly isSwimming: boolean;`
+- `readonly isFlying: boolean;`
+
+- `readonly modeTime: number;`
+
+  Seconds in the mode, and off the ground.
+
+- `readonly airTime: number;`
+
+- `readonly grounded: boolean;`
+
+  On ground it can stand on.
+
+- `readonly jumping: boolean;`
+
+  Rising from a jump, a launch or a leap out of water.
+
+- `readonly running: boolean;`
+
+- `readonly sliding: boolean;`
+
+  Down a slope too steep to stand on.
+
+- `readonly riding: boolean;`
+
+  It goes along with what it stands on.
+
+- `hasTag(tag: string): boolean;`
+
+  "onGround", "inAir", "jumping", "sliding", "swimming", "flying", "crouching", "riding", or one of its mode's `tags`.
+
+- `addMode(name: string, mode: MoverMode): this;`
+
+  A mode of the game's. Movers that swap states add the same modes in the same order.
+
+- `setMode(name: MoverModeName): void;`
+
+  Takes a mode now, and drops a queued one.
+
+- `queueMode(name: MoverModeName): void;`
+
+  Takes a mode as the next step starts (from a hook of a step: the one after it), whatever `launch`, `teleport`, a landing or a transition makes of the mode until then. The last one queued counts.
+
+- `addTransition(from: MoverModeName | null, to: MoverModeName, test: (mover: CharacterMover, delta: number) => boolean): this;`
+
+  Before each step in mode `from` (null: any) takes `to` when `test` says so: the first of them, in the order they were added.
+
+- `readonly stance: string;`
+
+- `readonly shape: Shape;`
+
+  The stance's.
+
+- `addStance(name: string, stance: { shape: Shape | ShapeDesc; maxSpeed?: number | null }): this;`
+
+  A convex shape to take (at most 16 stances; "crouch" is `input.crouch`'s), and the fastest it walks or runs in it.
+
+- `setStance(name: string): boolean;`
+
+  Takes a stance now if there is room, else as soon as there is (a mover under a low roof stands up past it): whether it has it.
+
+- `hasRoomFor(name: string): boolean;`
+
+- `readonly collisions: readonly MoverCollision[];`
+
+  What the last step ran into (each once, at most 8), made when first read: still there as a mode it leads to is entered and proposes.
+
+- `readonly floor: MoverFloor | null;`
+
+  What the last step ended on.
+
+- `probeFloor(distance?: number): MoverFloor | null;`
+
+  What is below its feet now, within `distance` metres (default 1); pushes nothing.
+
+- `readActions(actions: { forward?: string; backward?: string; left?: string; right?: string; up?: string; down?: string; jump?: string; crouch?: string; run?: string; move?: string }, slot?: number): void;`
+
+  Reads `input` from the manifest's actions (each optional; forward, backward, left, right, up and down may name a 1d axis action, and `move` a 2d or 3d one added to the rest; jump, crouch and run name held actions), or from the engine's movement actions (`engine.movement=`: move and run), or from an axis action (`readMovement(slot, axis)`).
+
+- `readMovement(slot?: number, axis?: string): void;`
+
+- `jump(): void;`
+
+  Asks for a jump, as a press of `input.jump`.
+
+- `launch(velocity: MoverVector, options?: { additive?: boolean }): void;`
+
+  Throws it: `velocity` (m/s) in place of its own, or added to it. What it stood on carries it on, as it does a jump (`baseVelocity`). A walker falls.
+
+- `teleport(position: MoverVector, yaw?: number): void;`
+
+  There at once, standing still: as a new mover, on the first ground it comes to however that moves, unless launched before.
+
+- `readonly stateLength: number;`
+
+  Its whole state as numbers (`stateLength` of them, `data` last).
+
+- `readState(target?: Float64Array): Float64Array;`
+
+- `writeState(state: Float64Array): void;`
+
+  Puts a state back, without events: this mover's, or that of one with the same stances and modes. Any other (a mode or stance it does not have, a negative time) is a RangeError, and leaves it as it was.
+
+- `update(delta: number): void;`
+- `positionAt(alpha: number, target?: Vector3): Vector3;`
+- `sync(alpha?: number): void;`
+
+- `dispose(): void;`
+
+  Removes its body from the world.
+
+### stepMovers
+
+*function*
+
+```ts
+export function stepMovers(movers: readonly CharacterMover[], delta: number): void;
+```
+
+`update(delta)` for many movers of one world in one native call, in the list's order: the same steps, for less. Events follow once all have moved.
+
+### approachVelocity
+
+*function*
+
+```ts
+export function approachVelocity(velocity: { x: number; y: number; z: number }, wanted: { x: number; y: number; z: number }, rate: number, delta: number, target?: Vector3): Vector3;
+```
+
+`velocity` moved toward `wanted` by at most `rate` × `delta`, in `target` (a new Vector3 without one).
+
+### slideVector
+
+*function*
+
+```ts
+export function slideVector(vector: { x: number; y: number; z: number }, normal: { x: number; y: number; z: number }, target?: Vector3): Vector3;
+```
+
+What is left of `vector` along a surface of unit `normal`; as it is when it leads away from the surface.
 
 ## TransformGizmo (since API\_MINOR 55, `TRANSFORM_GIZMO_MINOR`;
 

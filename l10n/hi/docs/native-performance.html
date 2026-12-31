@@ -4,7 +4,7 @@ lang: "hi"
 title: "स्क्रिप्ट गेम के लिए मूल प्रदर्शन"
 source_url: "/docs/native-performance.html"
 source_path: "docs/native-performance.md"
-source_hash: "8d8f0d93e0aa5fed875140881416dcbe3ef8add347c7d9ff72459c8f098d2f37"
+source_hash: "91810ca76c1bf3cbe8beb5b5d1897640f42a10857790fc78aae0d3567dc2b3c0"
 translation: "machine"
 permalink: "/hi/docs/native-performance.html"
 ---
@@ -25,7 +25,7 @@ permalink: "/hi/docs/native-performance.html"
 <tbody>
 <tr>
 <td>खेल जावास्क्रिप्ट</td>
-<td>ब्राउज़र का V8, पूर्ण गति</td>
+<td>ब्राउज़र का अपना इंजन, पूर्ण गति</td>
 <td>इंजन का अपना दुभाषिया, कोई JIT नहीं (डिज़ाइन के अनुसार, सुरक्षा के लिए)</td>
 </tr>
 <tr>
@@ -34,8 +34,13 @@ permalink: "/hi/docs/native-performance.html"
 <td>प्लेटफ़ॉर्म-संकलित मूल कोड (<a href="#compiled-webassembly">विवरण</a>); अन्यथा इंजन का दुभाषिया</td>
 </tr>
 <tr>
+<td><code>starhermit:script</code> श्रमिकों की जावास्क्रिप्ट, <code>sandbox()</code> और <code>authority()</code></td>
+<td>होस्ट एपीआई 1.72 से ब्राउज़र का अपना इंजन; पुराने खेलों के लिए इंजन का दुभाषिया</td>
+<td>इंजन का दुभाषिया</td>
+</tr>
+<tr>
 <td>वेबअसेंबली में <code>starhermit:script</code> कार्यकर्ता</td>
-<td>बिट-सटीक परिणामों के लिए इंजन का दुभाषिया</td>
+<td>होस्ट एपीआई 1.72 से ब्राउज़र की वेबअसेंबली, इंजन के परिणाम और मेमोरी सीमा के साथ; पुराने खेलों के लिए इंजन का दुभाषिया</td>
 <td>प्लेटफ़ॉर्म-संकलित मूल कोड, जैसा कि मुख्य क्षेत्र में है</td>
 </tr>
 </tbody>
@@ -54,16 +59,19 @@ WebAssembly V8 की तुलना में लगभग 8–18× धीम�
 एक सैंडबॉक्स्ड बिल्ड और परिणाम पर हस्ताक्षर करता है। मूल रनटाइम इसे डाउनलोड करता है, हस्ताक्षर सत्यापित करता है,
 इसे कैश करता है, और इसे मूल कोड के रूप में चलाता है। आपको गेम बदलने की ज़रूरत नहीं है; बस इसे प्रकाशित करें.</p>
 <ul>
-<li><strong>कहाँ:</strong> Windows x86-64, Linux x86-64, और Intel macOS, x86-64-v2 या नए (SSE4.2 और) CPU पर
-पीओपीसीएनटी)। ऐप्पल सिलिकॉन मैक और पुराने सीपीयू अभी भी व्याख्या करते हैं, और इसी तरह मॉड्यूल जो SIMD का उपयोग करते हैं।</li>
+<li><strong>कहाँ:</strong> Windows x86-64, Linux x86-64, macOS (इंटेल और Apple सिलिकॉन), और Android (arm64 और
+x86-64), SIMD मॉड्यूल शामिल हैं। x86-64 सीपीयू को x86-64-v2 या नए (SSE4.2 और POPCNT) की आवश्यकता है। पुराने सीपीयू,
+32-बिट एआरएम एंड्रॉइड और क्लाइंट Google Play इंटरप्रिटेशन के माध्यम से वितरित किए गए।</li>
 <li><strong>कब:</strong> संकलित कोड डाउनलोड होने से पहले बनाया गया एक उदाहरण व्याख्या करता रहता है। बाद में
 इंस्टेंस अगले लॉन्च सहित संकलित चलते हैं, जो इसे डिस्क कैश से लोड करता है।</li>
 <li><strong>वही परिणाम:</strong> संकलित कोड ईंधन और जाल सहित बिट के लिए दुभाषिया बिट से मेल खाता है।</li>
 <li><strong>जाँचें और अक्षम करें:</strong> <code>stats().wasm</code> रिपोर्ट करता है कि प्रत्येक इंस्टेंटियेटेड मॉड्यूल चल रहा है या नहीं
 <code>"native"</code> या <code>"interpreted"</code>. साथ <code>--dev</code>, लॉग यह भी दिखाता है कि क्यों। <code>STARHERMIT_WASM_AOT=0</code> बदल जाता है
 संकलन बंद.</li>
-<li><strong>ब्राउज़र अपरिवर्तित हैं:</strong> मुख्य क्षेत्र ब्राउज़र के WebAssembly का उपयोग करता है, और कार्यकर्ता इसका उपयोग करते हैं
-इंजन का दुभाषिया.</li>
+<li><strong>केवल वेबअसेंबली:</strong> प्लेटफ़ॉर्म गेम जावास्क्रिप्ट या टाइपस्क्रिप्ट को संकलित नहीं करता है। मूल रूप से यह हमेशा
+दुभाषिया में चलता है.</li>
+<li><strong>इंजन कर्नेल:</strong> के साथ नामित एक मॉड्यूल <code>engine.kernels</code> (<code>volume</code>, <code>water</code> और अन्य, होस्ट एपीआई 1.72) है
+इसे मूल रनटाइम में ही संकलित किया गया है, इसलिए इसे किसी डाउनलोड की आवश्यकता नहीं है और यह हर जगह संकलित होकर चलता है।</li>
 </ul>
 <h2 id="heavy-per-frame-work">भारी प्रति-फ़्रेम कार्य</h2>
 <p>सिमुलेशन, मेशिंग, पाथफ़ाइंडिंग और इकाई निर्माण सामान्य हॉट स्पॉट हैं।</p>
@@ -72,8 +80,8 @@ WebAssembly V8 की तुलना में लगभग 8–18× धीम�
 <code>starhermit:script</code> कार्यकर्ता. एक बार गेम प्रकाशित हो जाने के बाद, यह मूल रूप से V8 गति के करीब चलता है,
 जबकि सादा जावास्क्रिप्ट लगभग 15-25× धीमा रहता है।</li>
 <li><strong>के साथ एक पथ चुनें <code>runtime()</code></strong> से <code>starhermit:engine</code>. <code>"web"</code> इसका मतलब V8 है, इसलिए जावास्क्रिप्ट है
-वहाँ ठीक है. <code>"native"</code> इसका मतलब है कि आपको WASM पथ को प्राथमिकता देनी चाहिए। कार्यकर्ता सदैव देशी मार्ग अपनायें
-और आयात नहीं कर सकते <code>starhermit:engine</code>.</li>
+वहाँ ठीक है. <code>"native"</code> इसका मतलब है कि आपको WASM पथ को प्राथमिकता देनी चाहिए। श्रमिक आयात नहीं कर सकते
+<code>starhermit:engine</code>, इसलिए उन्हें संदेश में उत्तर भेजें।</li>
 <li><strong>गेम लॉजिक, यूआई और ऑर्केस्ट्रेशन के लिए सादा जावास्क्रिप्ट रखें।</strong> दुर्लभ भारी काम को चारों ओर फैलाएं
 तख्ते.</li>
 <li><strong>गति के लिए जावास्क्रिप्ट या टाइपस्क्रिप्ट को WebAssembly पर संकलित न करें।</strong> परिणाम को अभी भी एक की आवश्यकता है
@@ -82,7 +90,13 @@ WebAssembly V8 की तुलना में लगभग 8–18× धीम�
 <p>कई समान संस्थाओं के लिए, <a href="/hi/docs/tutorials/starhermit-engine.html#6-many-things-at-once-starhermitworld"><code>starhermit:world</code> कर्नेल</a>
 मूल रूप से भी चलाएं। कोशिकाओं के 2डी ग्रिड (पानी, कटाव, गर्मी, धुआं, प्रदूषण) पर काम करने के लिए,
 <code>starhermit:flow</code> प्रोग्राम बिट-समान परिणामों के साथ थ्रेड्स में मूल रूप से चलते हैं (देखें)।
-<a href="/hi/docs/engine-features.html#grid-simulation-starhermitflow">इंजन की विशेषताएं</a>).</p>
+<a href="/hi/docs/engine-features.html#grid-simulation-starhermitflow">इंजन की विशेषताएं</a>). आपके अपने टाइल-मैप लूप के लिए ओवर टाइप किया गया
+सरणियाँ, <code>grid.kernel</code> में <code>starhermit:world</code> (होस्ट एपीआई 1.72) एक सेल और उसके फ़ंक्शन को संकलित करता है
+पड़ोसी: 2048 × 2048 मानचित्रों पर इंजन के बेंचमार्क दुभाषिया की तुलना में 22-27 × तेज चलते हैं, लगभग
+1.4–2.2× V8 का समय।</p>
+<p>स्क्रिप्ट में सिस्टम लिखने से पहले, जांचें कि क्या होस्ट एपीआई 1.72 पहले से ही इसे मूल रूप से चलाता है: स्केलेटल एनीमेशन
+(<code>starhermit:animation</code>), अक्षर (<code>stepMovers</code>), व्यवहार वृक्ष, धारणा, यातायात, भीड़ और प्रवाह
+क्षेत्र, प्रक्षेप्य और प्रकीर्णन (<code>starhermit:procgen</code>). देखना <a href="/hi/docs/engine-features.html">इंजन की विशेषताएं</a>.</p>
 <p>यदि फिक्स्ड-स्टेप सिमुलेशन किसी कमजोर डिवाइस पर अपनी दर से धीमा है, तो कैच-अप को कैप करें
 <code>setFixedRate(hz, { maxSteps })</code> (होस्ट एपीआई 1.71) इसलिए एक धीमा फ्रेम चलने के बजाय समय कम कर देता है
 पाँच धीमे कदम.</p>
@@ -91,6 +105,9 @@ WebAssembly V8 की तुलना में लगभग 8–18× धीम�
 <ul>
 <li>उपयोग <code>InstancedMesh.setLevels([...])</code> (या <code>generateLods</code>) लो-पॉली लेवल और ड्रॉ दूरी के साथ,
 तीन का <code>LOD</code>, और एक दृश्य-व्यापी <code>renderer.lodBudget</code> (<code>LodBudget</code>).</li>
+<li>होस्ट एपीआई 1.72 से, रोड़ा हटाना डिफ़ॉल्ट रूप से चालू है। उपयोग <code>BatchedMesh</code> या <code>renderer.batchObjects</code> बहुतों के लिए
+कुछ जालों पर वस्तुएँ, <code>buildClusterGeometry</code> सघन मॉडलों के लिए, <code>buildProxy</code> दूर के समूहों के लिए, और
+<code>engine.textures.stream=true</code> जब बनावट बजट से अधिक हो जाती है।</li>
 <li>मोड़ <code>castShadow</code> छोटे या दूर के प्रॉप्स के लिए बंद करें, और स्थैतिक ज्यामिति को चिह्नित करें <code>movable = false</code>
 और <code>shadow.cascades.cached</code> जहाँ उचित हो।</li>
 <li>छाया कैस्केड को सीमित करें <code>shadow.cascades = { count, maxDistance }</code>, एक इंजन एक्सटेंशन।</li>
@@ -115,6 +132,9 @@ WebAssembly V8 की तुलना में लगभग 8–18× धीम�
 <code>framesOver50Ms</code>), स्क्रिप्ट बनाम जीपीयू समय (<code>stats().gpu</code>, साथ <code>approximate</code> जहां हार्डवेयर टाइमस्टैम्प
 अनुपलब्ध हैं), बैकएंड, अपस्केलर/फ़्रेम-जेनरेशन स्थिति, और ऑटो डायनेमिक-रिज़ॉल्यूशन गतिविधि
 (<code>stats().auto</code>).</li>
+<li><code>starhermit &lt;game&gt; --trace</code> थ्रेड, जीपीयू पास, लोडिंग और स्क्रिप्ट को टाइमलाइन के रूप में रिकॉर्ड करता है
+<a href="https://ui.perfetto.dev">ui.perfetto.dev</a> खुलता है. <code>--trace-on-hitch 50</code> केवल सेकंड ही इधर-उधर रखता है
+50 एमएस या अधिक के फ़्रेम, और <code>--dev --inspect</code> Chrome DevTools को CPU प्रोफ़ाइल लेने देता है।</li>
 <li>मूल रूप से, लाइव स्क्रिप्ट डेटा रखें (<code>stats().heapBytes</code>) अंतर्गत <code>stats().heapTargetBytes</code> यह कहाँ
 सेट है (होस्ट एपीआई 1.71); इसके बाद कलेक्टर अधिक बार चलता है और डिवाइस के ख़त्म होने की संभावना रहती है
 खेल.</li>

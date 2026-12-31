@@ -57,6 +57,8 @@ const releaseApi = JSON.parse(await get(`https://api.starhermit.com/api/v1/engin
 if (releaseApi.version !== version || releaseApi.web?.manifestIntegrity !== release.web.manifest) {
   fail(`the platform API's ${version} does not match the store's versions.json`);
 }
+// The host API minor the docs name now: a release's minor is not its host API's (1.73.0 is host API 1.72).
+const oldMinor = String(JSON.parse(read('scripts/engine-store/latest-release.json')).api.minor);
 mkdirSync(path('scripts/engine-store'), { recursive: true });
 writeFileSync(path('scripts/engine-store/starhermit.d.ts'), dts);
 const snapshot = { source: `${STORE}/versions.json`, ...release, types: { file: 'starhermit.d.ts', sha384: dtsEntry.sha384 } };
@@ -110,7 +112,6 @@ console.log(`Tools ${tools.version}: ${rows.length} downloads checked`);
 const tutorial = 'docs/tutorials/starhermit-engine.md';
 const old = read(tutorial).match(/describes engine \*\*(\d+\.\d+\.\d+)\*\*/)?.[1];
 if (!old) fail(`${tutorial} names no engine version ("describes engine **X.Y.Z**")`);
-const oldMinor = old.split('.')[1];
 const esc = s => s.replaceAll('.', '\\.');
 const date = release.date;
 const edits = {

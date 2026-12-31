@@ -7,11 +7,13 @@ english_only: true
 
 # `starhermit:world`
 
-Engine **1.72.0** (host API 1.71), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.73.0** (host API 1.72), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 ```ts
 import { … } from "starhermit:world";
 ```
+
+Game logic the runtime runs natively (spec/native-logic.html). Entity data lives in tables of typed columns in the game's heap; kernels are ordinary functions of one row that the runtime compiles and runs over whole tables without entering script; the schedule runs them each frame; event queues report back; instance bindings draw a table as an InstancedMesh. Since API\_MINOR 1; node bindings, table history, row ids, strided and sliced schedules and tracked bindings since API\_MINOR 3.
 
 ### ColumnType
 
@@ -233,6 +235,165 @@ function fn<F extends (...args: any[]) => any>(helper: F): F;
 ```
 
 Declares a helper kernels may call (`const ease = kernel.fn((x: number) => x * x)`); returns `helper` itself, so it runs as script too.
+
+Grid kernels (since API\_MINOR 72, `GRID_KERNELS_MINOR`; absent before).
+
+### LayerType
+
+*type*
+
+```ts
+export type LayerType =
+  | "f64" | "f32" | "i32" | "u32" | "i16" | "u16" | "i8" | "u8" | "bool"
+  | `${"f64" | "f32" | "i32" | "u32" | "i16" | "u16" | "i8" | "u8"}x${2 | 3 | 4}`;
+```
+
+A layer's element type ("u8": a Uint8Array, one value a cell; "bool": a Uint8Array read as booleans), or a number type with a count ("u8x4": four values a cell, read as `.x .y .z .w`).
+
+### Cell
+
+*interface*
+
+A grid kernel's cell: `x`, `y`, `index` (x + y × width), the grid's `gridWidth` and `gridHeight`, its layers by name (read and written; a tuple layer's values as `.x .y .z .w`), and `at(dx, dy)`, the read-only cell dx, dy away (offsets ToInt32'd; past the edge as the kernel's `edge` says), which has only layers, also at 0, 0.
+
+```ts
+export interface Cell { … }
+```
+
+- `readonly x: number;`
+- `readonly y: number;`
+- `readonly index: number;`
+- `readonly gridWidth: number;`
+- `readonly gridHeight: number;`
+- `at(dx: number, dy: number): any;`
+- `[layer: string]: any;`
+
+### GridKernelOptions
+
+*interface*
+
+```ts
+export interface GridKernelOptions { … }
+```
+
+- `edge: "zero" | "clamp" | "wrap";`
+
+  What a neighbour past the grid's edge reads: "zero" 0 (false for a bool layer), "clamp" the nearest edge cell, "wrap" the cell wrapped round. Required.
+
+- `outputs?: Record<string, Reduction>;`
+
+  As a table kernel's; the arg forms give the cell's index.
+
+- `fallback?: "script";`
+
+  "script": a function outside the subset runs as script (with one warning) instead of throwing.
+
+### GridRunOptions
+
+*interface*
+
+```ts
+export interface GridRunOptions { … }
+```
+
+- `width: number;`
+
+  1 to 65,536 cells each, at most 268,435,456 in all.
+
+- `height: number;`
+
+- `layers: Record<string, ArrayBufferView>;`
+
+  Every declared layer: a typed array of its type with exactly width × height × its count values, row-major (cell x + y × width). A layer the kernel writes has a buffer no other layer views.
+
+- `uniforms?: Record<string, number>;`
+
+  Every uniform the kernel reads, each a number.
+
+- `rect?: [number, number, number, number];`
+
+  The cells to run, \[x, y, width, height\] (the whole grid without one); the others are left as they are.
+
+### GridKernel
+
+*class*
+
+A compiled grid kernel.
+
+```ts
+export class GridKernel { … }
+```
+
+- `private constructor();`
+
+- `readonly native: boolean;`
+
+  Compiled; false when it runs as script (`fallback`).
+
+- `readonly cost: number;`
+
+  Instructions a cell at most (loops counted at their bounds), the bytes its loads, stores and reads at offsets the same for every cell move included, a read at offsets that differ by cell counted 32 (the kernel's layers up to 4 MiB): on a grid whose layers are larger a run counts those reads up to 192 each.
+
+- `readonly chunkCost: number;`
+
+  Instructions a chunk (a row's run of up to 256 cells) counts at most on top of its cells', for dispatching its instructions, and 640 for each read whose offsets may change by chunk (from `c.y` or a loop's value): a narrow rectangle pays it nearly every cell.
+
+- `readonly layers: readonly string[];`
+
+- `readonly uniforms: readonly string[];`
+
+  The uniforms it reads and the layers it writes.
+
+- `readonly writes: readonly string[];`
+
+- `run(options: GridRunOptions): Record<string, number>;`
+
+  Runs the kernel once for each cell of the rectangle, in row-major order, and returns its outputs. Charged by the cell instructions it runs (ten to an instruction of fuel, as table kernels are). A run whose bound (cells × a cell's cost on its grid + chunks × `chunkCost`, a chunk being a row's run of up to 256 cells, + 640 a load, store or read at offsets the same for every cell for each row of a rectangle narrower than the grid, or once for a full-width run) passes a whole call's fuel (while the game's modules evaluate: the time they have left) is a RangeError before anything changes: in a frame, run a large map in bands of rows (`rect`); as the game loads, in one go. A loop past its 1,024 iterations stops the run with a RangeError, charged for what it ran (the cells before keep what they wrote).
+
+### grid
+
+*const*
+
+```ts
+export const grid: {
+    /** Compiles `fn(cell, uniforms, outputs)` to run natively over a
+     * grid's cells. The table kernels' subset and semantics (number and
+     * boolean locals, operators, `if`, bounded `for` loops, `Math`,
+     * uniforms, outputs, `kernel.fn` helpers, constants), with the cell's
+     * members above in place of a row's: a run computes exactly what
+     * calling the function once a cell, in row-major order, with cell
+     * views would. A kernel writes only its own cell and never reads, on
+     * another cell, a layer it writes (a pass that needs its own output
+     * writes a second layer), so cells are independent. It emits no
+     * events. Values the compiler proves are 32-bit integers (a Uint8Array's
+     * values, coordinates, bitwise results, sums of those that cannot
+     * overflow) run as i32 lanes, the rest as f64, with the same results.
+     * Anything outside the subset throws a SyntaxError naming the file,
+     * line and column (with `fallback: "script"`, it runs as script).
+     * Charged for its file's bytes and its compile's steps; past 1,048,576
+     * steps it is too large (a SyntaxError). */
+    kernel(
+      layers: Record<string, LayerType>,
+      fn: (cell: Cell, uniforms: any, outputs: any) => void,
+      options: GridKernelOptions,
+    ): GridKernel;
+    /** The two-pass 3 × 3 chamfer distance transform of `distances`
+     * (width × height values, row-major) in place, natively, with the bits
+     * the usual script loop gives: falsy cells (0, NaN) are sources and
+     * kept; each other cell becomes the least of itself and its
+     * neighbours' values plus `straight` (left, up, right, down) or
+     * `diagonal`, top left to bottom right over the neighbours above and
+     * to the left, then back over those below and to the right, reading
+     * the values already updated; neighbours past the edge are left out.
+     * Charged by its cells; past a whole call's fuel (while modules
+     * evaluate, the time left) it is a RangeError, so run a large map's
+     * as the game loads. */
+    chamfer(
+      distances: Float32Array | Float64Array,
+      options: { width: number; height: number; straight: number; diagonal: number },
+    ): void;
+  };
+```
 
 ### Scheduled
 

@@ -7,7 +7,7 @@ english_only: true
 
 # Globals
 
-Engine **1.72.0** (host API 1.71), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
+Engine **1.73.0** (host API 1.72), the latest release. Generated from the release's `starhermit.d.ts`; `starhermit types` writes the same file into your game. [All modules](index.md).
 
 Built-ins every realm has without an import.
 
@@ -175,11 +175,11 @@ declare var crypto: Crypto;
 
 *namespace*
 
-WebAssembly (since API\_MINOR 25; a game declaring an older minor has no `WebAssembly` global, natively or in browsers). Natively the engine's own sandboxed interpreter runs modules: the 2.0 core (MVP, multi-value, sign extension, non-trapping float-to-int, bulk memory, reference types, mutable globals) and fixed-width SIMD; no threads, exceptions, tail calls or GC. In browsers the page's own WebAssembly runs them (a `starhermit:script` worker there runs on the engine's interpreter, as natively).
+WebAssembly (since API\_MINOR 25; a game declaring an older minor has no `WebAssembly` global, natively or in browsers). Natively the engine's own sandboxed interpreter runs modules: the 2.0 core (MVP, multi-value, sign extension, non-trapping float-to-int, bulk memory, reference types, mutable globals) and fixed-width SIMD; no threads, exceptions, tail calls or GC. In browsers the page's own WebAssembly runs them (a `starhermit:script` worker there runs on the engine's interpreter, as natively, before API\_MINOR 72; from 72 on the browser's, as the game's code does).
 
 - Every module is validated whole before anything runs; memory accesses are bounds-checked and trap.
 - Execution costs the calling entry's fuel (a function's entry and each turn of a loop), so a WebAssembly loop is stopped as a script loop is. Each is charged ahead, at one script instruction per WebAssembly instruction, for every instruction it may run straight through: a loop's turn for its whole body (branches it skips included), a function's entry for its straight-line code. So keep hot loops small: a short skip loop in its own function costs a turn's few instructions, while a loop whose body holds rarely taken work pays for that work every turn.
-- Every memory of a realm together is at most `engine.limits.wasm_mib` (default 256 MiB, at most 1,024): a memory past it is a `RangeError`, and `memory.grow` past it fails (-1 in WebAssembly, a `RangeError` from `Memory.grow`). Calls nest at most 16,384 deep.
+- Every memory of a realm together is at most `engine.limits.wasm_mib` (default 256 MiB, at most 1,024): a memory past it is a `RangeError`, and `memory.grow` past it fails (-1 in WebAssembly, a `RangeError` from `Memory.grow`). Calls nest at most 16,384 deep. In browsers a WebAssembly game's memory (a `.wasm` entry's) is held to the limit from API\_MINOR 72 (`WEB_WASM_MEMORY_MINOR`); a game's own script's modules there grow as far as the browser lets them.
 - Integer arithmetic is exact. A NaN made by float arithmetic is the canonical NaN natively; browsers may give other NaN bits there, as the specification allows.
 - A module imports only what the game passes it: no host access.
 - `instantiateStreaming`/`compileStreaming` exist in browsers only.
