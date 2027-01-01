@@ -59,11 +59,7 @@ platform-hosted browser game — from `location.hostname`, since the subdomain i
 | POST | `/api/v1/games/{slug}/matchmaking` | Bearer | Enqueue for nearest-elo matchmaking (`?queues=` subset) |
 | GET | `/api/v1/games/{slug}/matchmaking` | Bearer | Latest ticket while it is still joinable |
 | DELETE | `/api/v1/games/{slug}/matchmaking` | Bearer | Cancel queued tickets |
-| GET | `/api/v1/games/{slug}/diagnostics` | JWT (owner) | Live sessions, script metering, queue, webhook health |
-| GET | `/api/v1/games/{slug}/webhooks` | JWT (owner) | List webhook endpoints |
-| POST | `/api/v1/games/{slug}/webhooks` | JWT (owner) | Create a webhook; secret returned once |
-| DELETE | `/api/v1/games/{slug}/webhooks/{id}` | JWT (owner) | Delete a webhook |
-| POST | `/api/v1/games/{slug}/webhooks/{id}/resume` | JWT (owner) | Clear the breaker after fixing the endpoint |
+| GET | `/api/v1/games/{slug}/diagnostics` | JWT (owner) | Live sessions, script metering, queue |
 | POST | `/api/v1/games/{slug}/invites` | Bearer | Invite a friend to a new game, or into one you are playing |
 | GET | `/api/v1/games/{slug}/invites` | Bearer | Incoming pending + all outgoing invites |
 | POST | `/api/v1/games/{slug}/invites/{inviteId}/accept` | Bearer | Accept an invite (creates the session, or joins the one it names) |
@@ -756,31 +752,14 @@ function eloAfter(mine, theirs, score /* 1 win, 0.5 draw, 0 loss */, K = 32) {
 }
 ```
 
-## Owner diagnostics and webhooks
+## Owner diagnostics
 
-Owner-only. A game-scoped launch token cannot reach these.
+Owner-only. A game-scoped launch token cannot reach this.
 
 ### `GET /api/v1/games/{slug}/diagnostics`
 
 A snapshot of live sessions (active, finished, live connections), script metering against CPU /
-memory / statement budgets, the matchmaking queue (longest wait and how far it has widened),
-and webhook endpoint health.
-
-### Webhooks
-
-`GET/POST/DELETE /api/v1/games/{slug}/webhooks` and `POST .../{id}/resume`. Up to 5 endpoints per
-game. Events: `session.created`, `session.finished` (omit `events` to subscribe to both). The
-signing secret is returned **once**, on create.
-
-The platform POSTs JSON with:
-
-- `X-Starhermit-Signature: t=<unix>,v1=<hmac-sha256>` over `"<t>.<body>"`
-- `X-Starhermit-Event-Id` — the event (idempotency key; repeats across retries)
-- `X-Starhermit-Delivery` — this attempt
-
-URL must be https and must not resolve to a private / loopback / CGNAT range (checked at
-registration and again before each send). Redirects are not followed. Failed endpoints back off
-and are disabled after consecutive failures; `resume` clears the breaker.
+memory / statement budgets, and the matchmaking queue (longest wait and how far it has widened).
 
 ### Runtime timing
 

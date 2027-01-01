@@ -4,7 +4,7 @@ lang: "es"
 title: "API de juegos"
 source_url: "/docs/api/games.html"
 source_path: "docs/api/games.md"
-source_hash: "21a6bfed9d428d0f95ae9607f56d34dfc9a40b48bff41de475e62274515428b7"
+source_hash: "4e46f419f9023da49d3be3968e407502946b4178c85c90628a53ca232464be99"
 translation: "machine"
 permalink: "/es/docs/api/games.html"
 ---
@@ -192,31 +192,7 @@ juego de navegador alojado en la plataforma: desde <code>location.hostname</code
 <td>CONSEGUIR</td>
 <td><code>/api/v1/games/{slug}/diagnostics</code></td>
 <td>JWT (propietario)</td>
-<td>Sesiones en vivo, medición de scripts, cola, estado del webhook</td>
-</tr>
-<tr>
-<td>CONSEGUIR</td>
-<td><code>/api/v1/games/{slug}/webhooks</code></td>
-<td>JWT (propietario)</td>
-<td>Listar puntos finales de webhook</td>
-</tr>
-<tr>
-<td>CORREO</td>
-<td><code>/api/v1/games/{slug}/webhooks</code></td>
-<td>JWT (propietario)</td>
-<td>Crear un webhook; secreto devuelto una vez</td>
-</tr>
-<tr>
-<td>BORRAR</td>
-<td><code>/api/v1/games/{slug}/webhooks/{id}</code></td>
-<td>JWT (propietario)</td>
-<td>Eliminar un webhook</td>
-</tr>
-<tr>
-<td>CORREO</td>
-<td><code>/api/v1/games/{slug}/webhooks/{id}/resume</code></td>
-<td>JWT (propietario)</td>
-<td>Limpiar el disyuntor después de fijar el punto final</td>
+<td>Sesiones en vivo, medición de scripts, cola</td>
 </tr>
 <tr>
 <td>CORREO</td>
@@ -868,25 +844,11 @@ calificación de como máximo 32 puntos:</p>
   return Math.round(Math.max(100, next));      // your floor, if you want one
 }
 </code></pre>
-<h2 id="owner-diagnostics-and-webhooks">Diagnósticos de propietarios y webhooks</h2>
-<p>Sólo propietario. Un token de lanzamiento relacionado con el juego no puede alcanzarlos.</p>
+<h2 id="owner-diagnostics">Diagnóstico del propietario</h2>
+<p>Sólo propietario. Un token de lanzamiento relacionado con el juego no puede alcanzar esto.</p>
 <h3 id="get-apiv1gamesslugdiagnostics"><code>GET /api/v1/games/{slug}/diagnostics</code></h3>
 <p>Una instantánea de las sesiones en vivo (activas, finalizadas, conexiones en vivo), medición de scripts contra CPU/
-presupuestos de memoria/estado de cuenta, la cola de emparejamiento (la espera más larga y hasta qué punto se ha ampliado),
-y estado del punto final del webhook.</p>
-<h3 id="webhooks">Ganchos web</h3>
-<p><code>GET/POST/DELETE /api/v1/games/{slug}/webhooks</code> y <code>POST .../{id}/resume</code>. Hasta 5 puntos finales por
-juego. Eventos: <code>session.created</code>, <code>session.finished</code> (omitir <code>events</code> suscribirse a ambos). el
-se devuelve el secreto de firma <strong>una vez</strong>, al crear.</p>
-<p>La plataforma PUBLICA JSON con:</p>
-<ul>
-<li><code>X-Starhermit-Signature: t=&lt;unix&gt;,v1=&lt;hmac-sha256&gt;</code> encima <code>"&lt;t&gt;.&lt;body&gt;"</code></li>
-<li><code>X-Starhermit-Event-Id</code> — el evento (clave de idempotencia; se repite en todos los reintentos)</li>
-<li><code>X-Starhermit-Delivery</code> - este intento</li>
-</ul>
-<p>La URL debe ser https y no debe resolverse en un rango privado/bucle invertido/CGNAT (verificado en
-registro y nuevamente antes de cada envío). No se siguen las redirecciones. Los puntos finales fallidos retroceden
-y se desactivan después de fallos consecutivos; <code>resume</code> limpia el disyuntor.</p>
+presupuestos de memoria/estado de cuenta y la cola de emparejamiento (la espera más larga y hasta qué punto se ha ampliado).</p>
 <h3 id="runtime-timing">Tiempo de ejecución</h3>
 <p>Para juegos JavaScript, la plataforma ejecuta <code>onTick</code> barre a la tasa fijada solicitada a través
 <code>game.tickRateHz</code>; <code>0</code> desactiva los ticks y un juego que no solicita nada se marca en <strong>0,25Hz</strong> —

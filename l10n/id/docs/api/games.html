@@ -4,7 +4,7 @@ lang: "id"
 title: "API Permainan"
 source_url: "/docs/api/games.html"
 source_path: "docs/api/games.md"
-source_hash: "21a6bfed9d428d0f95ae9607f56d34dfc9a40b48bff41de475e62274515428b7"
+source_hash: "4e46f419f9023da49d3be3968e407502946b4178c85c90628a53ca232464be99"
 translation: "machine"
 permalink: "/id/docs/api/games.html"
 ---
@@ -192,31 +192,7 @@ game browser yang dihosting platform — dari <code>location.hostname</code>, ka
 <td>MENDAPATKAN</td>
 <td><code>/api/v1/games/{slug}/diagnostics</code></td>
 <td>JWT (pemilik)</td>
-<td>Sesi langsung, pengukuran skrip, antrean, kesehatan webhook</td>
-</tr>
-<tr>
-<td>MENDAPATKAN</td>
-<td><code>/api/v1/games/{slug}/webhooks</code></td>
-<td>JWT (pemilik)</td>
-<td>Daftar titik akhir webhook</td>
-</tr>
-<tr>
-<td>POS</td>
-<td><code>/api/v1/games/{slug}/webhooks</code></td>
-<td>JWT (pemilik)</td>
-<td>Buat webhook; rahasia kembali sekali</td>
-</tr>
-<tr>
-<td>MENGHAPUS</td>
-<td><code>/api/v1/games/{slug}/webhooks/{id}</code></td>
-<td>JWT (pemilik)</td>
-<td>Hapus webhook</td>
-</tr>
-<tr>
-<td>POS</td>
-<td><code>/api/v1/games/{slug}/webhooks/{id}/resume</code></td>
-<td>JWT (pemilik)</td>
-<td>Hapus pemutus setelah memperbaiki titik akhir</td>
+<td>Sesi langsung, pengukuran skrip, antrian</td>
 </tr>
 <tr>
 <td>POS</td>
@@ -868,25 +844,11 @@ peringkat paling banyak 32 poin:</p>
   return Math.round(Math.max(100, next));      // your floor, if you want one
 }
 </code></pre>
-<h2 id="owner-diagnostics-and-webhooks">Diagnostik pemilik dan webhook</h2>
-<p>Khusus pemilik. Token peluncuran dalam lingkup game tidak dapat mencapai hal ini.</p>
+<h2 id="owner-diagnostics">Diagnostik pemilik</h2>
+<p>Khusus pemilik. Token peluncuran dalam lingkup game tidak dapat mencapai ini.</p>
 <h3 id="get-apiv1gamesslugdiagnostics"><code>GET /api/v1/games/{slug}/diagnostics</code></h3>
 <p>Cuplikan sesi langsung (koneksi aktif, selesai, langsung), pengukuran skrip terhadap CPU /
-anggaran memori/pernyataan, antrian perjodohan (penantian terlama dan seberapa jauh pelebarannya),
-dan kesehatan titik akhir webhook.</p>
-<h3 id="webhooks">Webhook</h3>
-<p><code>GET/POST/DELETE /api/v1/games/{slug}/webhooks</code> Dan <code>POST .../{id}/resume</code>. Hingga 5 titik akhir per
-permainan. Acara: <code>session.created</code>, <code>session.finished</code> (menghilangkan <code>events</code> untuk berlangganan keduanya). Itu
-rahasia penandatanganan dikembalikan <strong>sekali</strong>, saat membuat.</p>
-<p>Platform POST JSON dengan:</p>
-<ul>
-<li><code>X-Starhermit-Signature: t=&lt;unix&gt;,v1=&lt;hmac-sha256&gt;</code> lebih <code>"&lt;t&gt;.&lt;body&gt;"</code></li>
-<li><code>X-Starhermit-Event-Id</code> — peristiwa (kunci idempotensi; berulang di seluruh percobaan ulang)</li>
-<li><code>X-Starhermit-Delivery</code> — upaya ini</li>
-</ul>
-<p>URL harus https dan tidak boleh ditetapkan ke rentang pribadi/loopback/CGNAT (dicentang di
-pendaftaran dan lagi sebelum setiap pengiriman). Pengalihan tidak diikuti. Titik akhir yang gagal mundur
-dan dinonaktifkan setelah kegagalan berturut-turut; <code>resume</code> membersihkan pemutus.</p>
+anggaran memori/pernyataan, dan antrean matchmaking (penantian terlama dan sejauh mana pelebarannya).</p>
 <h3 id="runtime-timing">Waktu proses</h3>
 <p>Untuk game JavaScript, platformnya berjalan <code>onTick</code> menyapu pada tingkat yang dijepit yang diminta melalui
 <code>game.tickRateHz</code>; <code>0</code> menonaktifkan centang, dan permainan yang tidak meminta apa pun dicentang <strong>0,25Hz</strong> —

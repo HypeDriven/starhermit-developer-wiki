@@ -20,7 +20,7 @@ PAGES = {
     'ExternalSoftware': 'external-libraries', 'Games': 'games', 'Realtime': 'realtime',
     'RealtimeTickets': 'auth', 'Relay': 'relay', 'GitHubGames': 'github-games',
     'GameReports': 'reports', 'GameModeration': 'moderation', 'GameDiagnostics': 'games',
-    'GameWebhooks': 'games', 'Leaderboards': 'leaderboards', 'MeAchievements': 'achievements',
+    'Leaderboards': 'leaderboards', 'MeAchievements': 'achievements',
     'SoftwareAchievements': 'achievements', 'Publisher': 'publisher',
     'PublisherAchievements': 'publisher', 'PublisherLeaderboards': 'publisher',
     'PublisherEntitlements': 'publisher', 'Generation': '../../availability',

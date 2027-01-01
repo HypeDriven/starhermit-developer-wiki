@@ -24,7 +24,7 @@ resource checks: callers still need the relevant friendship, entitlement, member
 | Bound peer relay | No | Match membership | Own game's match membership | No |
 | Game icon/cover | Yes | Yes | Any game's public art | No |
 | Game release notes | No | Yes | Own game only | No |
-| Publishing, owner management, diagnostics/webhooks | No | Ownership/permissions required | No | No |
+| Publishing, owner management, diagnostics | No | Ownership/permissions required | No | No |
 | Moderation | No | Player/owner actions | Own game's player actions | Own game's supported server actions; no player flags |
 
 Generation APIs are [reserved and unavailable](availability.md#reserved-generation-routes).

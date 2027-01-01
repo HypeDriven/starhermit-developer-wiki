@@ -119,6 +119,9 @@ Despite its historical name, `repoUrl` accepts three launch sources:
 3. Any other public `http://` or `https://` hosted web-game URL. It is launched directly and
    does not participate in GitHub ownership claiming.
 
+The platform reads hosted URLs on ports 80 and 443 only; a site on any other port counts as not
+answering.
+
 - `displayName` and `launchPath` are optional fallbacks. They are useful for a third-party repo
   without trusted manifest metadata; a direct hosted URL is itself the launch location.
 - For verified repository owners the platform validates `starhermit.txt`.
