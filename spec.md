@@ -169,8 +169,8 @@ patterns, not the subject of the docs.
   links' pass-through query string. Leaderboards covers reset schedules and the owner's
   per-player rating reset; realtime covers the backfill allowance, quick-join filters and join in progress.
   The github-games page states that only `github.com` repositories and uploads are hosted: a game added by
-  its web address (GitHub Pages included) is served where it is, and art is fetched only from GitHub or
-  `starhermit.com`.
+  its web address (GitHub Pages included) is served where it is, art is fetched only from GitHub or
+  `starhermit.com`, and its owner uploads `starhermit.txt`, cover and icon.
   The achievements, leaderboards, game-scripts, container-games, github-games and publisher pages
   all state that a game's owner is its publisher for leaderboards and achievements, and that only
   the game's server writes to them.

@@ -4,7 +4,7 @@ lang: "bn"
 title: "গিটহাব গেমস"
 source_url: "/docs/api/github-games.html"
 source_path: "docs/api/github-games.md"
-source_hash: "6f9e27e427856a1fbc96165ce3420f80caec973cbfb12d2c450407e0326306e1"
+source_hash: "ec8dd456dda5642896c239a767441b685d75cc576d32c170fc708a98b3b4e77b"
 translation: "machine"
 permalink: "/bn/docs/api/github-games.html"
 ---
@@ -268,6 +268,24 @@ control.shoot=Space | Shoot
 <td>আপলোড করা কভারটি ফেলে দিন, ম্যানিফেস্টে ফিরে যান → <code>204</code></td>
 </tr>
 <tr>
+<td>PUT</td>
+<td><code>/api/v1/me/github-games/{id}/icon</code></td>
+<td>JWT (মালিক)</td>
+<td><a href="#icon">একটি আইকন আপলোড করুন</a>, প্ল্যাটফর্মটি খুঁজে পাওয়া একটিকে অগ্রাহ্য করে → <code>204</code></td>
+</tr>
+<tr>
+<td>মুছুন</td>
+<td><code>/api/v1/me/github-games/{id}/icon</code></td>
+<td>JWT (মালিক)</td>
+<td>আপলোড করা আইকনটি বাদ দিন → <code>204</code></td>
+</tr>
+<tr>
+<td>PUT</td>
+<td><code>/api/v1/me/github-games/{id}/manifest</code></td>
+<td>JWT (মালিক)</td>
+<td><a href="#upload-starhermittxt-for-a-game-on-your-own-site">আপলোড করুন <code>starhermit.txt</code></a> নিজের ঠিকানা থেকে পরিবেশিত একটি গেমের জন্য → <code>204</code></td>
+</tr>
+<tr>
 <td>পান</td>
 <td><code>/api/v1/me/github</code></td>
 <td>জেডব্লিউটি</td>
@@ -297,45 +315,50 @@ GitHub মালিকানা দাবিতে অংশগ্রহণ ক�
 <p>StarHermit শুধুমাত্র হোস্ট <code>github.com</code> সংগ্রহস্থল এবং আপলোড বিল্ড. একটি গেম এর ওয়েব ঠিকানা দ্বারা যোগ করা হয়েছে,
 GitHub পেজ অন্তর্ভুক্ত, হয় <strong>যেখানে এটি পরিবেশন করা হয়</strong>: প্ল্যাটফর্ম এটির কোন অনুলিপি করে না।</p>
 <ul>
-<li>
-<p><code>hosting.hostingEnabled</code> হয় <code>false</code>, <code>hosting.hostedUrl</code> হয় <code>null</code>, এবং <code>hosting.externalLaunchUrl</code>
-ঠিকানা প্লেয়ার খোলা আছে.</p>
-</li>
-<li>
-<p><code>PUT .../hosting</code> এবং <code>PUT .../deployment</code> উত্তর <code>400</code>.</p>
-</li>
-<li>
-<p>গিটহাবের বাইরের কোনো সাইট থেকে কিছুই পড়া হয় না: না <code>starhermit.txt</code>, শিরোনাম, আইকন বা কভার। পাঠান
-<code>displayName</code> আপনি খেলা যোগ করার সময়, এবং <a href="#cover-art">এর কভার আর্ট আপলোড করুন</a>.</p>
-</li>
-<li>
-<p>আপনার নিজের সার্ভার সাইটের ক্যাশিং, CORS এবং নিরাপত্তা শিরোনাম সেট করে।</p>
-</li>
-<li>
-<p>কোন একই-উৎস আছে <code>/api</code> বা <code>/ws</code>, এবং <code>https://api.starhermit.com</code> শুধুমাত্র CORS হেডার পাঠায়
+<li><code>hosting.hostingEnabled</code> হয় <code>false</code>, <code>hosting.hostedUrl</code> হয় <code>null</code>, এবং <code>hosting.externalLaunchUrl</code>
+ঠিকানা প্লেয়ার খোলা আছে.</li>
+<li><code>PUT .../hosting</code> এবং <code>PUT .../deployment</code> উত্তর <code>400</code>.</li>
+<li>গিটহাবের বাইরের কোনো সাইট থেকে কিছুই পড়া হয় না: না <code>starhermit.txt</code>, শিরোনাম, আইকন বা কভার। পাঠান
+<code>displayName</code> আপনি যখন গেমটি যোগ করবেন, তখন এটি আপলোড করুন <a href="#upload-starhermittxt-for-a-game-on-your-own-site"><code>starhermit.txt</code></a>,
+<a href="#cover-art">কভার শিল্প</a> এবং <a href="#icon">আইকন</a>.</li>
+<li>আপনার নিজের সার্ভার সাইটের ক্যাশিং, CORS এবং নিরাপত্তা শিরোনাম সেট করে।</li>
+<li>কোন একই-উৎস আছে <code>/api</code> বা <code>/ws</code>, এবং <code>https://api.starhermit.com</code> শুধুমাত্র CORS হেডার পাঠায়
 <code>&lt;uid&gt;.starhermit.com</code> পৃষ্ঠা, তাই আপনার সাইটে ব্রাউজার কোড REST API কল করতে পারে না। একটি ব্রাউজার গেম
-যেটি StarHermit API ব্যবহার করে প্ল্যাটফর্ম হোস্টিং প্রয়োজন।</p>
-</li>
-<li>
-<p>পরিবর্তে StarHermit গেমটি হোস্ট করার জন্য, <a href="#push-a-game-bundle">একটি বান্ডিল ধাক্কা</a> এটা, বা
-<a href="#move-a-game-to-a-new-url">এটিকে আপনার নিয়ন্ত্রণে থাকা একটি সংগ্রহস্থলে নিয়ে যান</a>.</p>
-</li>
-<li>
-<p><code>displayName</code> এবং <code>launchPath</code> ঐচ্ছিক ফলব্যাক। তারা একটি তৃতীয় পক্ষের রেপো জন্য দরকারী
-বিশ্বস্ত ম্যানিফেস্ট মেটাডেটা ছাড়া; একটি সরাসরি হোস্ট করা URL নিজেই লঞ্চ অবস্থান.</p>
-</li>
-<li>
-<p>যাচাইকৃত সংগ্রহস্থলের মালিকদের জন্য প্ল্যাটফর্মটি যাচাই করে <code>starhermit.txt</code>.</p>
-</li>
-<li>
-<p>একটি ঐচ্ছিক <code>server=</code> স্ক্রিপ্ট বা <code>container.image=</code> ব্যাকএন্ড বিধান একটি প্রামাণিক খেলা; দেখুন <a href="/bn/docs/api/game-scripts.html">game-scripts.md</a> এবং <a href="/bn/docs/api/container-games.html">container-games.md</a>. starhermit.com-এ যে কোনো সাইন-ইন করা ব্যবহারকারীর জন্য কন্টেইনার হোস্টিং উন্মুক্ত; একটি স্ব-হোস্টেড স্থাপনা এটিকে একটি অপারেটর অনুমোদিত তালিকার মধ্যে সীমাবদ্ধ করতে পারে।</p>
-</li>
-<li>
-<p><strong>একটি ঘোষিত সার্ভার ব্যাকএন্ড একজন প্রমাণিত মালিকের প্রয়োজন৷</strong> একটি রেপো জমা দেওয়া যা ঘোষণা করে <code>server=</code> বা <code>container.image=</code> GitHub-লগইন ছাড়া বা <code>owner=</code> প্রমাণ হল <code>403</code> (উভয় প্রমাণের নামকরণ), একটি ব্রাউজার-শুধুমাত্র তালিকা নয় যা একটি ব্যাকএন্ড থাকার ভান করে।</p>
-</li>
-<li>
-<p>সীমা: ব্যবহারকারী প্রতি 100টি গেম (প্রতি অ্যাকাউন্ট অপারেটর-ওভাররিডেবল)। একটি ডুপ্লিকেট রিটার্ন নিবন্ধন <code>409</code>.</p>
-</li>
+যেটি StarHermit API ব্যবহার করে প্ল্যাটফর্ম হোস্টিং প্রয়োজন।</li>
+<li>পরিবর্তে StarHermit গেমটি হোস্ট করার জন্য, <a href="#push-a-game-bundle">একটি বান্ডিল ধাক্কা</a> এটা, বা
+<a href="#move-a-game-to-a-new-url">এটিকে আপনার নিয়ন্ত্রণে থাকা একটি সংগ্রহস্থলে নিয়ে যান</a>.</li>
+</ul>
+<h4 id="upload-starhermittxt-for-a-game-on-your-own-site">আপলোড করুন <code>starhermit.txt</code> আপনার নিজের সাইটে একটি খেলা জন্য</h4>
+<pre><code class="language-http">PUT /api/v1/me/github-games/{id}/manifest
+Authorization: Bearer &lt;token&gt;
+Content-Type: application/json
+
+{ "content": "name=Asteroid Garden\ndescription=Tend a garden on a drifting asteroid.\ntags=Puzzle, Relaxing" }
+</code></pre>
+<p>উত্তর <code>204</code>. ক্লাসিক ওয়েব ড্যাশবোর্ড (<a href="https://dashboard.starhermit.com/classic/">https://dashboard.starhermit.com/classic/</a>) এর অধীনে একই কাজ করে
+<em>পরিচালনা করুন → starhermit.txt…</em>.</p>
+<ul>
+<li><strong>প্রয়োগ করা হয়েছে:</strong> <code>name</code>, <code>description</code>, <code>release_notes</code>, <code>tags</code>, <code>banner</code>, <code>link.*</code>, <code>cover</code> এবং
+ডিফল্ট <code>control.*</code> লাইন দেখুন <a href="/bn/docs/starhermit-txt.html">ম্যানিফেস্ট রেফারেন্স</a>.</li>
+<li><strong>প্রতিটি আপলোড শেষ একটি প্রতিস্থাপন.</strong> একটি লাইন আপনি ছেড়ে যে মান সাফ, ছাড়া <code>name</code>, যা
+বর্তমান শিরোনাম রাখে।</li>
+<li><strong>ইনলাইনে টেক্সট লিখুন।</strong> <code>description.file=</code> এবং <code>release_notes.file=</code> পড়া হয় না</li>
+<li><strong>শিল্প একটি হতে হবে <code>https://</code> GitHub-এ URL বা <code>starhermit.com</code>.</strong> অন্য কোন <code>cover=</code> বা <code>banner=</code>,
+একটি আপেক্ষিক পথ সহ, বাদ দেওয়া হয়; <a href="#cover-art">কভার আপলোড করুন</a> পরিবর্তে</li>
+<li><code>owner=</code> এখানে কিছুই দাবি করে না।</li>
+<li><strong>সঙ্গে প্রত্যাখ্যান <code>400</code>:</strong> একটি খালি ফাইল, 64 KB এর বেশি, a <code>server=</code> বা <code>container.image=</code> লাইন, বা ক
+খেলা যার <code>starhermit.txt</code> এর সংগ্রহস্থল বা আপলোড করা বিল্ড থেকে আসে।</li>
+</ul>
+<p>এটি একটি গেমের জন্য ব্যবহার করুন যা আপনি এটির ওয়েব ঠিকানা দ্বারা যোগ করেছেন, একটি হোস্ট করা গেম পরিবর্তন করতে নয়: এতে ফাইলটি সম্পাদনা করুন৷
+গেমের সংগ্রহস্থল বা বিল্ড।</p>
+<h3 id="registration-rules">রেজিস্ট্রেশন নিয়ম</h3>
+<ul>
+<li><code>displayName</code> এবং <code>launchPath</code> ঐচ্ছিক ফলব্যাক। তারা একটি তৃতীয় পক্ষের রেপো জন্য দরকারী
+বিশ্বস্ত ম্যানিফেস্ট মেটাডেটা ছাড়া; একটি সরাসরি হোস্ট করা URL নিজেই লঞ্চ অবস্থান.</li>
+<li>যাচাইকৃত সংগ্রহস্থলের মালিকদের জন্য প্ল্যাটফর্মটি যাচাই করে <code>starhermit.txt</code>.</li>
+<li>একটি ঐচ্ছিক <code>server=</code> স্ক্রিপ্ট বা <code>container.image=</code> ব্যাকএন্ড বিধান একটি প্রামাণিক খেলা; দেখুন <a href="/bn/docs/api/game-scripts.html">game-scripts.md</a> এবং <a href="/bn/docs/api/container-games.html">container-games.md</a>. starhermit.com-এ যে কোনো সাইন-ইন করা ব্যবহারকারীর জন্য কন্টেইনার হোস্টিং উন্মুক্ত; একটি স্ব-হোস্টেড স্থাপনা এটিকে একটি অপারেটর অনুমোদিত তালিকার মধ্যে সীমাবদ্ধ করতে পারে।</li>
+<li><strong>একটি ঘোষিত সার্ভার ব্যাকএন্ড একজন প্রমাণিত মালিকের প্রয়োজন৷</strong> একটি রেপো জমা দেওয়া যা ঘোষণা করে <code>server=</code> বা <code>container.image=</code> GitHub-লগইন ছাড়া বা <code>owner=</code> প্রমাণ হল <code>403</code> (উভয় প্রমাণের নামকরণ), একটি ব্রাউজার-শুধুমাত্র তালিকা নয় যা একটি ব্যাকএন্ড থাকার ভান করে।</li>
+<li>সীমা: ব্যবহারকারী প্রতি 100টি গেম (প্রতি অ্যাকাউন্ট অপারেটর-ওভাররিডেবল)। একটি ডুপ্লিকেট রিটার্ন নিবন্ধন <code>409</code>.</li>
 </ul>
 <p>নিবন্ধন/স্থাপনের অবস্থার মধ্যে রয়েছে: <code>InvalidUrl</code>, <code>LimitReached</code>, <code>Duplicate</code>, <code>MissingManualMetadata</code>, <code>MissingStarhermitTxt</code>, <code>InvalidLaunchPath</code>, <code>InvalidServerScriptPath</code>, <code>InvalidContainerImage</code>, <code>ServerProvisionConflict</code>, <code>RemovedByOwner</code>.</p>
 <p>ত্রুটিগুলি আদর্শ আকৃতি ব্যবহার করে:</p>
@@ -479,7 +502,12 @@ Content-Type: application/json
 সব তার ফেভিকনে ফিরে আসে (<code>GET /api/v1/github-games/{id}/icon</code>) আইকন থেকে সমাধান করা হয়
 গেমের রিপোজিটরি বা গিটহাব পেজ সাইট এবং, যখন প্ল্যাটফর্ম গেমটি হোস্ট করে, তখন এটি কপি থেকে
 এ পরিবেশন করে <code>&lt;uid&gt;.starhermit.com</code> — সুতরাং একটি আপলোড করা বান্ডিল এর ফাইলগুলিতে একটি ফেভিকন সহ এখনও একটি পায়৷
-আইকন অন্য কোনো ঠিকানা থেকে পরিবেশিত একটি গেম একটি ডিফল্ট আইকন পায়।</p>
+আইকন অন্য কোনো ঠিকানা থেকে পরিবেশিত একটি গেম আপনি না হওয়া পর্যন্ত একটি ডিফল্ট আইকন পায় <a href="#icon">একটি আপলোড করুন</a>.</p>
+<h3 id="icon">আইকন</h3>
+<p><code>PUT /api/v1/me/github-games/{id}/icon</code> একই সাথে আপনার মালিকানাধীন যেকোনো গেমের আইকন সেট করে
+<code>{ "imageBase64": "..." }</code> কভার শিল্প হিসাবে শরীর. PNG, JPEG, GIF, WEBP, BMP, ICO বা SVG, পর্যন্ত <strong>1 এমবি</strong>;
+অন্য কিছু সঙ্গে প্রত্যাখ্যান করা হয় <code>400</code>. আপনি যতক্ষণ না প্ল্যাটফর্মটি নিজেই খুঁজে পায় সেটিকে এটি ওভাররাইড করে
+<code>DELETE</code> এটা ক্লাসিক ওয়েব ড্যাশবোর্ডে এটি <em>→ আইকন পরিচালনা করুন...</em>.</p>
 <h3 id="audience-figures-for-your-game">আপনার খেলার জন্য দর্শক পরিসংখ্যান</h3>
 <p><code>GET /api/v1/me/github-games/{id}/stats</code> → <code>GameStatsDto</code></p>
 <p>কত মানুষ একটা খেলা খেলে <strong>আপনি যোগ করেছেন</strong>. গেমের মালিকের জন্য সীমাবদ্ধ - অন্য কেউ পায় <code>404</code>,

@@ -4,7 +4,7 @@ lang: "ar"
 title: "ألعاب جيثب"
 source_url: "/docs/api/github-games.html"
 source_path: "docs/api/github-games.md"
-source_hash: "6f9e27e427856a1fbc96165ce3420f80caec973cbfb12d2c450407e0326306e1"
+source_hash: "ec8dd456dda5642896c239a767441b685d75cc576d32c170fc708a98b3b4e77b"
 translation: "machine"
 permalink: "/ar/docs/api/github-games.html"
 ---
@@ -268,6 +268,24 @@ control.shoot=Space | Shoot
 <td>قم بإسقاط الغلاف الذي تم تحميله، والعودة إلى البيان → <code>204</code></td>
 </tr>
 <tr>
+<td>يضع</td>
+<td><code>/api/v1/me/github-games/{id}/icon</code></td>
+<td>جي دبليو تي (مالك)</td>
+<td><a href="#icon">تحميل أيقونة</a>، متجاوزًا ما تجده المنصة → <code>204</code></td>
+</tr>
+<tr>
+<td>يمسح</td>
+<td><code>/api/v1/me/github-games/{id}/icon</code></td>
+<td>جي دبليو تي (مالك)</td>
+<td>قم بإسقاط الأيقونة التي تم تحميلها → <code>204</code></td>
+</tr>
+<tr>
+<td>يضع</td>
+<td><code>/api/v1/me/github-games/{id}/manifest</code></td>
+<td>جي دبليو تي (مالك)</td>
+<td><a href="#upload-starhermittxt-for-a-game-on-your-own-site">رفع <code>starhermit.txt</code></a> للعبة يتم تقديمها من عنوانها الخاص → <code>204</code></td>
+</tr>
+<tr>
 <td>يحصل</td>
 <td><code>/api/v1/me/github</code></td>
 <td>JWT</td>
@@ -297,45 +315,50 @@ control.shoot=Space | Shoot
 <p>يستضيف StarHermit فقط <code>github.com</code> المستودعات والبنيات التي تم تحميلها. لعبة تمت إضافتها بواسطة عنوان الويب الخاص بها،
 صفحات GitHub المضمنة هي <strong>خدم حيث هو</strong>: المنصة لا تقوم بعمل نسخة منه.</p>
 <ul>
-<li>
-<p><code>hosting.hostingEnabled</code> يكون <code>false</code>, <code>hosting.hostedUrl</code> يكون <code>null</code>، و <code>hosting.externalLaunchUrl</code>
-هو عنوان اللاعبين مفتوحة.</p>
-</li>
-<li>
-<p><code>PUT .../hosting</code> و <code>PUT .../deployment</code> إجابة <code>400</code>.</p>
-</li>
-<li>
-<p>لا تتم قراءة أي شيء من موقع خارج GitHub: لا <code>starhermit.txt</code>أو العنوان أو الرمز أو الغلاف. يرسل
-<code>displayName</code> عند إضافة اللعبة، و <a href="#cover-art">قم بتحميل صورة الغلاف الخاصة به</a>.</p>
-</li>
-<li>
-<p>يقوم الخادم الخاص بك بتعيين التخزين المؤقت للموقع وCORS ورؤوس الأمان.</p>
-</li>
-<li>
-<p>لا يوجد نفس الأصل <code>/api</code> أو <code>/ws</code>، و <code>https://api.starhermit.com</code> يرسل رؤوس CORS فقط إلى
+<li><code>hosting.hostingEnabled</code> يكون <code>false</code>, <code>hosting.hostedUrl</code> يكون <code>null</code>، و <code>hosting.externalLaunchUrl</code>
+هو عنوان اللاعبين مفتوحة.</li>
+<li><code>PUT .../hosting</code> و <code>PUT .../deployment</code> إجابة <code>400</code>.</li>
+<li>لا تتم قراءة أي شيء من موقع خارج GitHub: لا <code>starhermit.txt</code>أو العنوان أو الرمز أو الغلاف. يرسل
+<code>displayName</code> عند إضافة اللعبة، قم بتحميلها <a href="#upload-starhermittxt-for-a-game-on-your-own-site"><code>starhermit.txt</code></a>,
+<a href="#cover-art">فن الغلاف</a> و <a href="#icon">رمز</a>.</li>
+<li>يقوم الخادم الخاص بك بتعيين التخزين المؤقت للموقع وCORS ورؤوس الأمان.</li>
+<li>لا يوجد نفس الأصل <code>/api</code> أو <code>/ws</code>، و <code>https://api.starhermit.com</code> يرسل رؤوس CORS فقط إلى
 <code>&lt;uid&gt;.starhermit.com</code> الصفحات، لذلك لا يمكن لرمز المتصفح الموجود على موقعك الاتصال بـ REST API. لعبة متصفح
-الذي يستخدم واجهات برمجة تطبيقات StarHermit يحتاج إلى استضافة النظام الأساسي.</p>
-</li>
-<li>
-<p>لجعل StarHermit يستضيف اللعبة بدلاً من ذلك، <a href="#push-a-game-bundle">ادفع حزمة</a> إليه، أو
-<a href="#move-a-game-to-a-new-url">انقله إلى مستودع تتحكم فيه</a>.</p>
-</li>
-<li>
-<p><code>displayName</code> و <code>launchPath</code> هي احتياطيات اختيارية. إنها مفيدة لمستودعات الطرف الثالث
-بدون بيانات وصفية موثوقة للبيان؛ عنوان URL المستضاف المباشر هو في حد ذاته موقع الإطلاق.</p>
-</li>
-<li>
-<p>بالنسبة لأصحاب المستودعات الذين تم التحقق منهم، تقوم المنصة بالتحقق من صحتها <code>starhermit.txt</code>.</p>
-</li>
-<li>
-<p>اختياري <code>server=</code> البرنامج النصي أو <code>container.image=</code> توفر الواجهة الخلفية لعبة موثوقة؛ يرى <a href="/ar/docs/api/game-scripts.html">game-scripts.md</a> و <a href="/ar/docs/api/container-games.html">container-games.md</a>. استضافة الحاوية مفتوحة لأي مستخدم مسجل الدخول على starhermit.com؛ يمكن أن يؤدي النشر المستضاف ذاتيًا إلى تقييده بالقائمة المسموح بها للمشغل.</p>
-</li>
-<li>
-<p><strong>تحتاج الواجهة الخلفية للخادم المعلنة إلى مالك مثبت.</strong> تقديم الريبو الذي يعلن <code>server=</code> أو <code>container.image=</code> بدون تسجيل الدخول إلى GitHub أو <code>owner=</code> الدليل هو <code>403</code> (تسمية كلا الدليلين)، وليست قائمة للمتصفح فقط تتظاهر بوجود واجهة خلفية.</p>
-</li>
-<li>
-<p>الحدود: 100 لعبة لكل مستخدم (يمكن تجاوزها بواسطة المشغل لكل حساب). تسجيل عوائد مكررة <code>409</code>.</p>
-</li>
+الذي يستخدم واجهات برمجة تطبيقات StarHermit يحتاج إلى استضافة النظام الأساسي.</li>
+<li>لجعل StarHermit يستضيف اللعبة بدلاً من ذلك، <a href="#push-a-game-bundle">ادفع حزمة</a> إليه، أو
+<a href="#move-a-game-to-a-new-url">انقله إلى مستودع تتحكم فيه</a>.</li>
+</ul>
+<h4 id="upload-starhermittxt-for-a-game-on-your-own-site">رفع <code>starhermit.txt</code> للعبة على موقعك الخاص</h4>
+<pre><code class="language-http">PUT /api/v1/me/github-games/{id}/manifest
+Authorization: Bearer &lt;token&gt;
+Content-Type: application/json
+
+{ "content": "name=Asteroid Garden\ndescription=Tend a garden on a drifting asteroid.\ntags=Puzzle, Relaxing" }
+</code></pre>
+<p>الإجابات <code>204</code>. لوحة تحكم الويب الكلاسيكية (<a href="https://dashboard.starhermit.com/classic/">https://dashboard.starhermit.com/classic/</a>) يفعل الشيء نفسه تحت
+<em>إدارة → starhermit.txt...</em>.</p>
+<ul>
+<li><strong>مُطبَّق:</strong> <code>name</code>, <code>description</code>, <code>release_notes</code>, <code>tags</code>, <code>banner</code>, <code>link.*</code>, <code>cover</code> و
+default <code>control.*</code> خطوط. يرى <a href="/ar/docs/starhermit-txt.html">المرجع الواضح</a>.</li>
+<li><strong>كل تحميل يحل محل الأخير.</strong> يقوم السطر الذي تتركه بمسح تلك القيمة، باستثناء <code>name</code>التي
+يحتفظ بالعنوان الحالي.</li>
+<li><strong>كتابة النص مضمنة.</strong> <code>description.file=</code> و <code>release_notes.file=</code> لا تتم قراءتها.</li>
+<li><strong>الفن يجب أن يكون <code>https://</code> عنوان URL على GitHub أو <code>starhermit.com</code>.</strong> أي شيء آخر <code>cover=</code> أو <code>banner=</code>,
+بما في ذلك المسار النسبي، يتم إسقاطه؛ <a href="#cover-art">تحميل الغلاف</a> بدلاً من.</li>
+<li><code>owner=</code> لا يدعي شيئا هنا.</li>
+<li><strong>رفض مع <code>400</code>:</strong> ملف فارغ يزيد حجمه عن 64 كيلو بايت أ <code>server=</code> أو <code>container.image=</code> الخط، أو أ
+لعبة من <code>starhermit.txt</code> يأتي من مستودعه أو البناء الذي تم تحميله.</li>
+</ul>
+<p>استخدم هذا للعبة التي أضفتها بواسطة عنوان الويب الخاص بها، وليس لتغيير لعبة مستضافة: قم بتحرير الملف في ذلك
+مستودع اللعبة أو البناء.</p>
+<h3 id="registration-rules">قواعد التسجيل</h3>
+<ul>
+<li><code>displayName</code> و <code>launchPath</code> هي احتياطيات اختيارية. إنها مفيدة لمستودعات الطرف الثالث
+بدون بيانات وصفية موثوقة للبيان؛ عنوان URL المستضاف المباشر هو في حد ذاته موقع الإطلاق.</li>
+<li>بالنسبة لأصحاب المستودعات الذين تم التحقق منهم، تقوم المنصة بالتحقق من صحتها <code>starhermit.txt</code>.</li>
+<li>اختياري <code>server=</code> البرنامج النصي أو <code>container.image=</code> توفر الواجهة الخلفية لعبة موثوقة؛ يرى <a href="/ar/docs/api/game-scripts.html">game-scripts.md</a> و <a href="/ar/docs/api/container-games.html">container-games.md</a>. استضافة الحاوية مفتوحة لأي مستخدم مسجل الدخول على starhermit.com؛ يمكن أن يؤدي النشر المستضاف ذاتيًا إلى تقييده بالقائمة المسموح بها للمشغل.</li>
+<li><strong>تحتاج الواجهة الخلفية للخادم المعلنة إلى مالك مثبت.</strong> تقديم الريبو الذي يعلن <code>server=</code> أو <code>container.image=</code> بدون تسجيل الدخول إلى GitHub أو <code>owner=</code> الدليل هو <code>403</code> (تسمية كلا الدليلين)، وليست قائمة للمتصفح فقط تتظاهر بوجود واجهة خلفية.</li>
+<li>الحدود: 100 لعبة لكل مستخدم (يمكن تجاوزها بواسطة المشغل لكل حساب). تسجيل عوائد مكررة <code>409</code>.</li>
 </ul>
 <p>تتضمن حالات التسجيل/النشر ما يلي: <code>InvalidUrl</code>, <code>LimitReached</code>, <code>Duplicate</code>, <code>MissingManualMetadata</code>, <code>MissingStarhermitTxt</code>, <code>InvalidLaunchPath</code>, <code>InvalidServerScriptPath</code>, <code>InvalidContainerImage</code>, <code>ServerProvisionConflict</code>, <code>RemovedByOwner</code>.</p>
 <p>أخطاء تستخدم الشكل القياسي:</p>
@@ -479,7 +502,12 @@ Content-Type: application/json
 يعود كل شيء إلى رمزه المفضل (<code>GET /api/v1/github-games/{id}/icon</code>). يتم حل الرمز من
 مستودع اللعبة أو موقع صفحات GitHub، وعندما تستضيف المنصة اللعبة، قم بنسخها
 يخدم في <code>&lt;uid&gt;.starhermit.com</code> - لذا فإن الحزمة التي تم تحميلها والتي تحتوي على أيقونة مفضلة في ملفاتها لا تزال تحصل على
-أيقونة. تحصل اللعبة التي يتم تقديمها من أي عنوان آخر على أيقونة افتراضية.</p>
+أيقونة. تحصل اللعبة التي يتم تقديمها من أي عنوان آخر على أيقونة افتراضية حتى تقوم بذلك <a href="#icon">تحميل واحد</a>.</p>
+<h3 id="icon">رمز</h3>
+<p><code>PUT /api/v1/me/github-games/{id}/icon</code> يضبط أيقونة أي لعبة تمتلكها بنفس الطريقة
+<code>{ "imageBase64": "..." }</code> الجسم كغطاء فني. PNG أو JPEG أو GIF أو WEBP أو BMP أو ICO أو SVG، حتى <strong>1 ميجا بايت</strong>;
+يتم رفض أي شيء آخر <code>400</code>. إنه يتجاوز الرمز الذي تجده المنصة بنفسها حتى تصل إليك
+<code>DELETE</code> هو - هي. هذا هو الحال في لوحة تحكم الويب الكلاسيكية <em>إدارة → أيقونة…</em>.</p>
 <h3 id="audience-figures-for-your-game">أرقام الجمهور للعبتك</h3>
 <p><code>GET /api/v1/me/github-games/{id}/stats</code> → <code>GameStatsDto</code></p>
 <p>كم من الناس يلعبون لعبة <strong>قمت بإضافة</strong>. يقتصر على مالك اللعبة — أي شخص آخر يحصل عليها <code>404</code>,

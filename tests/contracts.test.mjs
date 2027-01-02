@@ -26,7 +26,7 @@ test('REST contract is valid OpenAPI with complete path parameters and unique op
       assert.ok(Object.keys(operation.responses).some(key => key !== 'default'));
     }
   }
-  assert.equal(ids.size, 281);
+  assert.equal(ids.size, 284);
   assert.ok(!api.paths['/api/v1/game-host/{id}/cache-policy']);
   assert.ok(!api.paths['/api/v1/webhooks/email/resend']);
   assert.ok(!Object.keys(api.paths).some(path => path.startsWith('/api/v1/games/{slug}/webhooks')));

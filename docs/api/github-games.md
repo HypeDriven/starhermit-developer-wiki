@@ -96,6 +96,9 @@ Players can override these defaults per game through the
 | GET | `/api/v1/github-games/{id}/cover` | Anonymous | **Cover art image bytes**, or `404` when the game has none; `ResponseCache` 3600 |
 | PUT | `/api/v1/me/github-games/{id}/cover` | JWT (owner) | Upload cover art, overriding the manifest's `cover=` → `204` |
 | DELETE | `/api/v1/me/github-games/{id}/cover` | JWT (owner) | Drop the uploaded cover, falling back to the manifest → `204` |
+| PUT | `/api/v1/me/github-games/{id}/icon` | JWT (owner) | [Upload an icon](#icon), overriding the one the platform finds → `204` |
+| DELETE | `/api/v1/me/github-games/{id}/icon` | JWT (owner) | Drop the uploaded icon → `204` |
+| PUT | `/api/v1/me/github-games/{id}/manifest` | JWT (owner) | [Upload `starhermit.txt`](#upload-starhermittxt-for-a-game-on-your-own-site) for a game served from its own address → `204` |
 | GET | `/api/v1/me/github` | JWT | GitHub identity link status → `{ linked, login }` |
 
 ### Register a game
@@ -129,7 +132,8 @@ GitHub Pages included, is **served where it is**: the platform makes no copy of 
   is the address players open.
 - `PUT .../hosting` and `PUT .../deployment` answer `400`.
 - Nothing is read from a site outside GitHub: no `starhermit.txt`, title, icon or cover. Send
-  `displayName` when you add the game, and [upload its cover art](#cover-art).
+  `displayName` when you add the game, then upload its [`starhermit.txt`](#upload-starhermittxt-for-a-game-on-your-own-site),
+  [cover art](#cover-art) and [icon](#icon).
 - Your own server sets the site's caching, CORS and security headers.
 - There is no same-origin `/api` or `/ws`, and `https://api.starhermit.com` sends CORS headers only to
   `<uid>.starhermit.com` pages, so browser code on your site cannot call the REST API. A browser game
@@ -137,6 +141,34 @@ GitHub Pages included, is **served where it is**: the platform makes no copy of 
 - To have StarHermit host the game instead, [push a bundle](#push-a-game-bundle) to it, or
   [move it to a repository you control](#move-a-game-to-a-new-url).
 
+#### Upload `starhermit.txt` for a game on your own site
+
+```http
+PUT /api/v1/me/github-games/{id}/manifest
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{ "content": "name=Asteroid Garden\ndescription=Tend a garden on a drifting asteroid.\ntags=Puzzle, Relaxing" }
+```
+
+Answers `204`. The classic web dashboard (<https://dashboard.starhermit.com/classic/>) does the same under
+*Manage → starhermit.txt…*.
+
+- **Applied:** `name`, `description`, `release_notes`, `tags`, `banner`, `link.*`, `cover` and the
+  default `control.*` lines. See [the manifest reference](../starhermit-txt.md).
+- **Each upload replaces the last one.** A line you leave out clears that value, except `name`, which
+  keeps the current title.
+- **Write text inline.** `description.file=` and `release_notes.file=` are not read.
+- **Art must be an `https://` URL on GitHub or `starhermit.com`.** Any other `cover=` or `banner=`,
+  including a relative path, is dropped; [upload the cover](#cover-art) instead.
+- `owner=` claims nothing here.
+- **Refused with `400`:** an empty file, more than 64 KB, a `server=` or `container.image=` line, or a
+  game whose `starhermit.txt` comes from its repository or uploaded build.
+
+Use this for a game you added by its web address, not to change a hosted game: edit the file in that
+game's repository or build.
+
+### Registration rules
 
 - `displayName` and `launchPath` are optional fallbacks. They are useful for a third-party repo
   without trusted manifest metadata; a direct hosted URL is itself the launch location.
@@ -283,7 +315,14 @@ Windows client cannot decode SVG, so that tile shows the favicon instead. A game
 all falls back to its favicon (`GET /api/v1/github-games/{id}/icon`). The icon is resolved from
 the game's repository or GitHub Pages site and, when the platform hosts the game, from the copy it
 serves at `<uid>.starhermit.com` — so an uploaded bundle with a favicon in its files still gets an
-icon. A game served from any other address gets a default icon.
+icon. A game served from any other address gets a default icon until you [upload one](#icon).
+
+### Icon
+
+`PUT /api/v1/me/github-games/{id}/icon` sets the icon of any game you own, with the same
+`{ "imageBase64": "..." }` body as cover art. PNG, JPEG, GIF, WEBP, BMP, ICO or SVG, up to **1 MB**;
+anything else is refused with `400`. It overrides the icon the platform finds by itself until you
+`DELETE` it. In the classic web dashboard this is *Manage → Icon…*.
 
 ### Audience figures for your game
 

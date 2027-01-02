@@ -4,7 +4,7 @@ lang: "id"
 title: "Permainan GitHub"
 source_url: "/docs/api/github-games.html"
 source_path: "docs/api/github-games.md"
-source_hash: "6f9e27e427856a1fbc96165ce3420f80caec973cbfb12d2c450407e0326306e1"
+source_hash: "ec8dd456dda5642896c239a767441b685d75cc576d32c170fc708a98b3b4e77b"
 translation: "machine"
 permalink: "/id/docs/api/github-games.html"
 ---
@@ -268,6 +268,24 @@ dan mengganti bundle push. Langkah demi langkah: <a href="/id/docs/tutorials/gam
 <td>Jatuhkan sampul yang diunggah, kembali ke manifes → <code>204</code></td>
 </tr>
 <tr>
+<td>MELETAKKAN</td>
+<td><code>/api/v1/me/github-games/{id}/icon</code></td>
+<td>JWT (pemilik)</td>
+<td><a href="#icon">Unggah ikon</a>, menggantikan yang ditemukan platform → <code>204</code></td>
+</tr>
+<tr>
+<td>MENGHAPUS</td>
+<td><code>/api/v1/me/github-games/{id}/icon</code></td>
+<td>JWT (pemilik)</td>
+<td>Jatuhkan ikon yang diunggah → <code>204</code></td>
+</tr>
+<tr>
+<td>MELETAKKAN</td>
+<td><code>/api/v1/me/github-games/{id}/manifest</code></td>
+<td>JWT (pemilik)</td>
+<td><a href="#upload-starhermittxt-for-a-game-on-your-own-site">Mengunggah <code>starhermit.txt</code></a> untuk permainan yang dilayani dari alamatnya sendiri → <code>204</code></td>
+</tr>
+<tr>
 <td>MENDAPATKAN</td>
 <td><code>/api/v1/me/github</code></td>
 <td>JWT</td>
@@ -297,45 +315,50 @@ berpartisipasi dalam klaim kepemilikan GitHub.</li>
 <p>Hanya host StarHermit saja <code>github.com</code> repositori dan build yang diunggah. Sebuah game ditambahkan berdasarkan alamat webnya,
 Halaman GitHub disertakan, adalah <strong>disajikan di tempatnya</strong>: platform tidak membuat salinannya.</p>
 <ul>
-<li>
-<p><code>hosting.hostingEnabled</code> adalah <code>false</code>, <code>hosting.hostedUrl</code> adalah <code>null</code>, Dan <code>hosting.externalLaunchUrl</code>
-apakah pemain alamat terbuka.</p>
-</li>
-<li>
-<p><code>PUT .../hosting</code> Dan <code>PUT .../deployment</code> menjawab <code>400</code>.</p>
-</li>
-<li>
-<p>Tidak ada yang dibaca dari situs di luar GitHub: tidak <code>starhermit.txt</code>, judul, ikon, atau sampul. Mengirim
-<code>displayName</code> saat Anda menambahkan game, dan <a href="#cover-art">unggah seni sampulnya</a>.</p>
-</li>
-<li>
-<p>Server Anda sendiri menyetel cache situs, CORS, dan header keamanan.</p>
-</li>
-<li>
-<p>Tidak ada asal usul yang sama <code>/api</code> atau <code>/ws</code>, Dan <code>https://api.starhermit.com</code> mengirimkan header CORS hanya ke
+<li><code>hosting.hostingEnabled</code> adalah <code>false</code>, <code>hosting.hostedUrl</code> adalah <code>null</code>, Dan <code>hosting.externalLaunchUrl</code>
+apakah pemain alamat terbuka.</li>
+<li><code>PUT .../hosting</code> Dan <code>PUT .../deployment</code> menjawab <code>400</code>.</li>
+<li>Tidak ada yang dibaca dari situs di luar GitHub: tidak <code>starhermit.txt</code>, judul, ikon, atau sampul. Mengirim
+<code>displayName</code> ketika Anda menambahkan game, lalu unggah game tersebut <a href="#upload-starhermittxt-for-a-game-on-your-own-site"><code>starhermit.txt</code></a>,
+<a href="#cover-art">sampul seni</a> Dan <a href="#icon">ikon</a>.</li>
+<li>Server Anda sendiri menyetel cache situs, CORS, dan header keamanan.</li>
+<li>Tidak ada asal usul yang sama <code>/api</code> atau <code>/ws</code>, Dan <code>https://api.starhermit.com</code> mengirimkan header CORS hanya ke
 <code>&lt;uid&gt;.starhermit.com</code> halaman, jadi kode browser di situs Anda tidak dapat memanggil REST API. Sebuah permainan peramban
-yang menggunakan API StarHermit memerlukan hosting platform.</p>
-</li>
-<li>
-<p>Agar StarHermit menjadi tuan rumah permainan tersebut, <a href="#push-a-game-bundle">mendorong seikat</a> untuk itu, atau
-<a href="#move-a-game-to-a-new-url">pindahkan ke repositori yang Anda kendalikan</a>.</p>
-</li>
-<li>
-<p><code>displayName</code> Dan <code>launchPath</code> adalah fallback opsional. Mereka berguna untuk repo pihak ketiga
-tanpa metadata manifes tepercaya; URL yang dihosting langsung adalah lokasi peluncurannya.</p>
-</li>
-<li>
-<p>Untuk pemilik repositori terverifikasi, platform akan memvalidasi <code>starhermit.txt</code>.</p>
-</li>
-<li>
-<p>Sebuah opsional <code>server=</code> naskah atau <code>container.image=</code> penyediaan backend permainan yang berwibawa; melihat <a href="/id/docs/api/game-scripts.html">game-scripts.md</a> Dan <a href="/id/docs/api/container-games.html">container-games.md</a>. Hosting kontainer terbuka untuk semua pengguna yang masuk di starhermit.com; penerapan yang dihosting sendiri dapat membatasinya ke daftar yang diizinkan operator.</p>
-</li>
-<li>
-<p><strong>Backend server yang dinyatakan memerlukan pemilik yang terbukti.</strong> Mengirimkan repo yang menyatakan <code>server=</code> atau <code>container.image=</code> tanpa login GitHub atau <code>owner=</code> buktinya adalah <code>403</code> (menyebutkan kedua bukti), bukan daftar khusus browser yang berpura-pura memiliki backend.</p>
-</li>
-<li>
-<p>Batasan: 100 game per pengguna (dapat diganti oleh operator per akun). Mendaftarkan pengembalian duplikat <code>409</code>.</p>
-</li>
+yang menggunakan API StarHermit memerlukan hosting platform.</li>
+<li>Agar StarHermit menjadi tuan rumah permainan tersebut, <a href="#push-a-game-bundle">mendorong seikat</a> untuk itu, atau
+<a href="#move-a-game-to-a-new-url">pindahkan ke repositori yang Anda kendalikan</a>.</li>
+</ul>
+<h4 id="upload-starhermittxt-for-a-game-on-your-own-site">Mengunggah <code>starhermit.txt</code> untuk permainan di situs Anda sendiri</h4>
+<pre><code class="language-http">PUT /api/v1/me/github-games/{id}/manifest
+Authorization: Bearer &lt;token&gt;
+Content-Type: application/json
+
+{ "content": "name=Asteroid Garden\ndescription=Tend a garden on a drifting asteroid.\ntags=Puzzle, Relaxing" }
+</code></pre>
+<p>Jawaban <code>204</code>. Dasbor web klasik (<a href="https://dashboard.starhermit.com/classic/">https://dashboard.starhermit.com/classic/</a>) melakukan hal yang sama di bawah
+<em>Kelola → starhermit.txt…</em>.</p>
+<ul>
+<li><strong>Terapan:</strong> <code>name</code>, <code>description</code>, <code>release_notes</code>, <code>tags</code>, <code>banner</code>, <code>link.*</code>, <code>cover</code> dan itu
+bawaan <code>control.*</code> garis. Melihat <a href="/id/docs/starhermit-txt.html">referensi manifes</a>.</li>
+<li><strong>Setiap unggahan menggantikan yang terakhir.</strong> Garis yang Anda tinggalkan akan menghapus nilai itu, kecuali <code>name</code>, yang mana
+mempertahankan judul saat ini.</li>
+<li><strong>Tulis teks sebaris.</strong> <code>description.file=</code> Dan <code>release_notes.file=</code> tidak dibaca.</li>
+<li><strong>Seni harus menjadi <code>https://</code> URL di GitHub atau <code>starhermit.com</code>.</strong> Ada yang lain <code>cover=</code> atau <code>banner=</code>,
+termasuk jalur relatif, dihilangkan; <a href="#cover-art">unggah sampulnya</a> alih-alih.</li>
+<li><code>owner=</code> tidak mengklaim apa pun di sini.</li>
+<li><strong>Menolak dengan <code>400</code>:</strong> file kosong, lebih dari 64 KB, a <code>server=</code> atau <code>container.image=</code> garis, atau a
+permainan siapa <code>starhermit.txt</code> berasal dari repositorinya atau build yang diunggah.</li>
+</ul>
+<p>Gunakan ini untuk game yang Anda tambahkan berdasarkan alamat webnya, bukan untuk mengubah game yang dihosting: edit file di dalamnya
+repositori atau build game.</p>
+<h3 id="registration-rules">Aturan pendaftaran</h3>
+<ul>
+<li><code>displayName</code> Dan <code>launchPath</code> adalah fallback opsional. Mereka berguna untuk repo pihak ketiga
+tanpa metadata manifes tepercaya; URL yang dihosting langsung adalah lokasi peluncurannya.</li>
+<li>Untuk pemilik repositori terverifikasi, platform akan memvalidasi <code>starhermit.txt</code>.</li>
+<li>Sebuah opsional <code>server=</code> naskah atau <code>container.image=</code> penyediaan backend permainan yang berwibawa; melihat <a href="/id/docs/api/game-scripts.html">game-scripts.md</a> Dan <a href="/id/docs/api/container-games.html">container-games.md</a>. Hosting kontainer terbuka untuk semua pengguna yang masuk di starhermit.com; penerapan yang dihosting sendiri dapat membatasinya ke daftar yang diizinkan operator.</li>
+<li><strong>Backend server yang dinyatakan memerlukan pemilik yang terbukti.</strong> Mengirimkan repo yang menyatakan <code>server=</code> atau <code>container.image=</code> tanpa login GitHub atau <code>owner=</code> buktinya adalah <code>403</code> (menyebutkan kedua bukti), bukan daftar khusus browser yang berpura-pura memiliki backend.</li>
+<li>Batasan: 100 game per pengguna (dapat diganti oleh operator per akun). Mendaftarkan pengembalian duplikat <code>409</code>.</li>
 </ul>
 <p>Status pendaftaran/penempatan meliputi: <code>InvalidUrl</code>, <code>LimitReached</code>, <code>Duplicate</code>, <code>MissingManualMetadata</code>, <code>MissingStarhermitTxt</code>, <code>InvalidLaunchPath</code>, <code>InvalidServerScriptPath</code>, <code>InvalidContainerImage</code>, <code>ServerProvisionConflict</code>, <code>RemovedByOwner</code>.</p>
 <p>Kesalahan menggunakan bentuk standar:</p>
@@ -479,7 +502,12 @@ Klien Windows tidak dapat memecahkan kode SVG, sehingga ubin malah menampilkan f
 semua kembali ke faviconnya (<code>GET /api/v1/github-games/{id}/icon</code>). Ikon teratasi dari
 repositori game atau situs Halaman GitHub dan, saat platform menghosting game, dari salinannya
 melayani di <code>&lt;uid&gt;.starhermit.com</code> — jadi bundel yang diunggah dengan favicon di filenya masih mendapat
-ikon. Game yang ditayangkan dari alamat lain mana pun akan mendapat ikon default.</p>
+ikon. Game yang ditayangkan dari alamat lain mana pun akan mendapatkan ikon default hingga Anda <a href="#icon">unggah satu</a>.</p>
+<h3 id="icon">Ikon</h3>
+<p><code>PUT /api/v1/me/github-games/{id}/icon</code> mengatur ikon game apa pun yang Anda miliki, dengan yang sama
+<code>{ "imageBase64": "..." }</code> tubuh sebagai seni sampul. PNG, JPEG, GIF, WEBP, BMP, ICO atau SVG, hingga <strong>1 MB</strong>;
+hal lain ditolak <code>400</code>. Ini mengesampingkan ikon yang ditemukan platform dengan sendirinya sampai Anda
+<code>DELETE</code> dia. Di dasbor web klasik, inilah yang terjadi <em>Kelola → Ikon…</em>.</p>
 <h3 id="audience-figures-for-your-game">Angka penonton untuk game Anda</h3>
 <p><code>GET /api/v1/me/github-games/{id}/stats</code> → <code>GameStatsDto</code></p>
 <p>Berapa banyak orang yang memainkan permainan <strong>kamu menambahkan</strong>. Terbatas untuk pemilik game — siapa pun bisa <code>404</code>,

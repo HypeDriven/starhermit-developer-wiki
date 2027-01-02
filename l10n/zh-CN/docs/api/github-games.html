@@ -4,7 +4,7 @@ lang: "zh-CN"
 title: "GitHub 游戏"
 source_url: "/docs/api/github-games.html"
 source_path: "docs/api/github-games.md"
-source_hash: "6f9e27e427856a1fbc96165ce3420f80caec973cbfb12d2c450407e0326306e1"
+source_hash: "ec8dd456dda5642896c239a767441b685d75cc576d32c170fc708a98b3b4e77b"
 translation: "machine"
 permalink: "/zh-CN/docs/api/github-games.html"
 ---
@@ -268,6 +268,24 @@ control.shoot=Space | Shoot
 <td>放下上传的封面，回到清单→ <code>204</code></td>
 </tr>
 <tr>
+<td>放</td>
+<td><code>/api/v1/me/github-games/{id}/icon</code></td>
+<td>智威汤逊（所有者）</td>
+<td><a href="#icon">上传图标</a>，覆盖平台找到的→ <code>204</code></td>
+</tr>
+<tr>
+<td>删除</td>
+<td><code>/api/v1/me/github-games/{id}/icon</code></td>
+<td>智威汤逊（所有者）</td>
+<td>删除上传的图标 → <code>204</code></td>
+</tr>
+<tr>
+<td>放</td>
+<td><code>/api/v1/me/github-games/{id}/manifest</code></td>
+<td>智威汤逊（所有者）</td>
+<td><a href="#upload-starhermittxt-for-a-game-on-your-own-site">上传 <code>starhermit.txt</code></a> 对于从其自己的地址提供服务的游戏 → <code>204</code></td>
+</tr>
+<tr>
 <td>得到</td>
 <td><code>/api/v1/me/github</code></td>
 <td>智威汤逊</td>
@@ -297,45 +315,50 @@ control.shoot=Space | Shoot
 <p>仅 StarHermit 房东 <code>github.com</code> 存储库和上传的版本。通过其网址添加的游戏，
 包括 GitHub Pages，是 <strong>就地服务</strong>：平台不会复制它。</p>
 <ul>
-<li>
-<p><code>hosting.hostingEnabled</code> 是 <code>false</code>, <code>hosting.hostedUrl</code> 是 <code>null</code>， 和 <code>hosting.externalLaunchUrl</code>
-是玩家开放的地址。</p>
-</li>
-<li>
-<p><code>PUT .../hosting</code> 和 <code>PUT .../deployment</code> 回答 <code>400</code>.</p>
-</li>
-<li>
-<p>没有从 GitHub 之外的网站读取任何内容：否 <code>starhermit.txt</code>、标题、图标或封面。发送
-<code>displayName</code> 当您添加游戏时，并且 <a href="#cover-art">上传其封面艺术</a>.</p>
-</li>
-<li>
-<p>您自己的服务器设置站点的缓存、CORS 和安全标头。</p>
-</li>
-<li>
-<p>没有同源 <code>/api</code> 或者 <code>/ws</code>， 和 <code>https://api.starhermit.com</code> 仅将 CORS 标头发送至
+<li><code>hosting.hostingEnabled</code> 是 <code>false</code>, <code>hosting.hostedUrl</code> 是 <code>null</code>， 和 <code>hosting.externalLaunchUrl</code>
+是玩家开放的地址。</li>
+<li><code>PUT .../hosting</code> 和 <code>PUT .../deployment</code> 回答 <code>400</code>.</li>
+<li>没有从 GitHub 之外的网站读取任何内容：否 <code>starhermit.txt</code>、标题、图标或封面。发送
+<code>displayName</code> 当您添加游戏时，然后上传其 <a href="#upload-starhermittxt-for-a-game-on-your-own-site"><code>starhermit.txt</code></a>,
+<a href="#cover-art">封面艺术</a> 和 <a href="#icon">图标</a>.</li>
+<li>您自己的服务器设置站点的缓存、CORS 和安全标头。</li>
+<li>没有同源 <code>/api</code> 或者 <code>/ws</code>， 和 <code>https://api.starhermit.com</code> 仅将 CORS 标头发送至
 <code>&lt;uid&gt;.starhermit.com</code> 页面，因此您站点上的浏览器代码无法调用 REST API。一款浏览器游戏
-使用 StarHermit API 需要平台托管。</p>
-</li>
-<li>
-<p>要让 StarHermit 主持比赛， <a href="#push-a-game-bundle">推一束</a> 到它，或者
-<a href="#move-a-game-to-a-new-url">将其移至您控制的存储库</a>.</p>
-</li>
-<li>
-<p><code>displayName</code> 和 <code>launchPath</code> 是可选的后备方案。它们对于第三方存储库很有用
-没有可信的清单元数据；直接托管 URL 本身就是启动位置。</p>
-</li>
-<li>
-<p>对于经过验证的存储库所有者，平台会进行验证 <code>starhermit.txt</code>.</p>
-</li>
-<li>
-<p>可选的 <code>server=</code> 脚本或 <code>container.image=</code> 后台提供权威游戏；看 <a href="/zh-CN/docs/api/game-scripts.html">game-scripts.md</a> 和 <a href="/zh-CN/docs/api/container-games.html">container-games.md</a>。容器托管对 starhermit.com 上的任何登录用户开放；自托管部署可以将其限制在操作员允许列表中。</p>
-</li>
-<li>
-<p><strong>声明的服务器后端需要经过验证的所有者。</strong> 提交一个声明的存储库 <code>server=</code> 或者 <code>container.image=</code> 没有 GitHub 登录或 <code>owner=</code> 证明是 <code>403</code> （命名两个证明），而不是假装有后端的仅浏览器列表。</p>
-</li>
-<li>
-<p>限制：每个用户 100 场游戏（每个帐户可由操作员覆盖）。登记重复申报表 <code>409</code>.</p>
-</li>
+使用 StarHermit API 需要平台托管。</li>
+<li>要让 StarHermit 主持比赛， <a href="#push-a-game-bundle">推一束</a> 到它，或者
+<a href="#move-a-game-to-a-new-url">将其移至您控制的存储库</a>.</li>
+</ul>
+<h4 id="upload-starhermittxt-for-a-game-on-your-own-site">上传 <code>starhermit.txt</code> 在您自己的网站上玩游戏</h4>
+<pre><code class="language-http">PUT /api/v1/me/github-games/{id}/manifest
+Authorization: Bearer &lt;token&gt;
+Content-Type: application/json
+
+{ "content": "name=Asteroid Garden\ndescription=Tend a garden on a drifting asteroid.\ntags=Puzzle, Relaxing" }
+</code></pre>
+<p>答案 <code>204</code>。经典的网络仪表板（<a href="https://dashboard.starhermit.com/classic/">https://dashboard.starhermit.com/classic/</a>）在下面做同样的事情
+<em>管理 → starhermit.txt...</em>.</p>
+<ul>
+<li><strong>应用：</strong> <code>name</code>, <code>description</code>, <code>release_notes</code>, <code>tags</code>, <code>banner</code>, <code>link.*</code>, <code>cover</code> 和
+默认 <code>control.*</code> 线。看 <a href="/zh-CN/docs/starhermit-txt.html">明显参考</a>.</li>
+<li><strong>每次上传都会替换上一个。</strong> 您省略的行会清除该值，除了 <code>name</code>，其中
+保留当前标题。</li>
+<li><strong>内嵌写入文本。</strong> <code>description.file=</code> 和 <code>release_notes.file=</code> 没有读过。</li>
+<li><strong>艺术必须是一种 <code>https://</code> GitHub 上的 URL 或 <code>starhermit.com</code>.</strong> 任何其他 <code>cover=</code> 或者 <code>banner=</code>,
+包括相对路径，被删除； <a href="#cover-art">上传封面</a> 反而。</li>
+<li><code>owner=</code> 这里没有声明任何内容。</li>
+<li><strong>拒绝与 <code>400</code>:</strong> 一个空文件，超过 64 KB， <code>server=</code> 或者 <code>container.image=</code> 线，或
+游戏谁的 <code>starhermit.txt</code> 来自其存储库或上传的版本。</li>
+</ul>
+<p>将此用于您通过其网址添加的游戏，而不是更改托管游戏：编辑该文件
+游戏的存储库或构建。</p>
+<h3 id="registration-rules">报名规则</h3>
+<ul>
+<li><code>displayName</code> 和 <code>launchPath</code> 是可选的后备方案。它们对于第三方存储库很有用
+没有可信的清单元数据；直接托管 URL 本身就是启动位置。</li>
+<li>对于经过验证的存储库所有者，平台会进行验证 <code>starhermit.txt</code>.</li>
+<li>可选的 <code>server=</code> 脚本或 <code>container.image=</code> 后台提供权威游戏；看 <a href="/zh-CN/docs/api/game-scripts.html">game-scripts.md</a> 和 <a href="/zh-CN/docs/api/container-games.html">container-games.md</a>。容器托管对 starhermit.com 上的任何登录用户开放；自托管部署可以将其限制在操作员允许列表中。</li>
+<li><strong>声明的服务器后端需要经过验证的所有者。</strong> 提交一个声明的存储库 <code>server=</code> 或者 <code>container.image=</code> 没有 GitHub 登录或 <code>owner=</code> 证明是 <code>403</code> （命名两个证明），而不是假装有后端的仅浏览器列表。</li>
+<li>限制：每个用户 100 场游戏（每个帐户可由操作员覆盖）。登记重复申报表 <code>409</code>.</li>
 </ul>
 <p>注册/部署状态包括： <code>InvalidUrl</code>, <code>LimitReached</code>, <code>Duplicate</code>, <code>MissingManualMetadata</code>, <code>MissingStarhermitTxt</code>, <code>InvalidLaunchPath</code>, <code>InvalidServerScriptPath</code>, <code>InvalidContainerImage</code>, <code>ServerProvisionConflict</code>, <code>RemovedByOwner</code>.</p>
 <p>错误使用标准形状：</p>
@@ -479,7 +502,12 @@ Windows 客户端无法解码 SVG，因此该图块显示的是网站图标。�
 一切都回到它的图标（<code>GET /api/v1/github-games/{id}/icon</code>）。该图标是从
 游戏的存储库或 GitHub Pages 站点，当平台托管游戏时，从副本中复制
 服务于 <code>&lt;uid&gt;.starhermit.com</code> - 因此，文件中包含网站图标的上传包仍然会获得
-图标。从任何其他地址提供的游戏都会获得默认图标。</p>
+图标。从任何其他地址提供的游戏都会获得默认图标，直到您 <a href="#icon">上传一个</a>.</p>
+<h3 id="icon">图标</h3>
+<p><code>PUT /api/v1/me/github-games/{id}/icon</code> 设置您拥有的任何游戏的图标，具有相同的
+<code>{ "imageBase64": "..." }</code> 身体作为封面艺术。 PNG、JPEG、GIF、WEBP、BMP、ICO 或 SVG，最多 <strong>1MB</strong>;
+其他任何事情都被拒绝 <code>400</code>。它会覆盖平台自行找到的图标，直到您
+<code>DELETE</code> 它。在经典的网络仪表板中，这是 <em>管理 → 图标...</em>.</p>
 <h3 id="audience-figures-for-your-game">您的游戏的观众人数</h3>
 <p><code>GET /api/v1/me/github-games/{id}/stats</code> → <code>GameStatsDto</code></p>
 <p>一个游戏有多少人玩 <strong>你添加了</strong>。仅限游戏所有者 - 其他任何人都可以获得 <code>404</code>,
