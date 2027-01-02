@@ -151,8 +151,8 @@ Content-Type: application/json
 { "content": "name=Asteroid Garden\ndescription=Tend a garden on a drifting asteroid.\ntags=Puzzle, Relaxing" }
 ```
 
-Answers `204`. The classic web dashboard (<https://dashboard.starhermit.com/classic/>) does the same under
-*Manage → starhermit.txt…*.
+Answers `204`. You can also do this at <https://dashboard.starhermit.com>: choose *starhermit.txt...* in the
+game's owner menu, or *Manage → starhermit.txt…* in the [classic dashboard](https://dashboard.starhermit.com/classic/).
 
 - **Applied:** `name`, `description`, `release_notes`, `tags`, `banner`, `link.*`, `cover` and the
   default `control.*` lines. See [the manifest reference](../starhermit-txt.md).
@@ -322,7 +322,8 @@ icon. A game served from any other address gets a default icon until you [upload
 `PUT /api/v1/me/github-games/{id}/icon` sets the icon of any game you own, with the same
 `{ "imageBase64": "..." }` body as cover art. PNG, JPEG, GIF, WEBP, BMP, ICO or SVG, up to **1 MB**;
 anything else is refused with `400`. It overrides the icon the platform finds by itself until you
-`DELETE` it. In the classic web dashboard this is *Manage → Icon…*.
+`DELETE` it. On the web, choose *Icon…* in the game's owner menu, or *Manage → Icon…* in the classic
+dashboard.
 
 ### Audience figures for your game
 
