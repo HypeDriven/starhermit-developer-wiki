@@ -101,7 +101,7 @@ launch=index.html
 |---|---|---|
 | `name` | — | The display name players see. Required unless you pass a display name in the upload form. |
 | `launch` | `launch_path`, `html` | Path to the entry `.html`, relative to the manifest. Defaults to `index.html` when a file by that name sits at the root. |
-| `cover` | `cover_art`, `coverart` | Artwork on the game's library tile. A path relative to the launch file (`cover.png`, `art/box.jpg`) or an absolute `https://` URL. Optional — without one the tile shows the favicon. A bad value is dropped rather than refusing the game. |
+| `cover` | `cover_art`, `coverart` | Artwork on the game's library tile. A path relative to the launch file (`cover.png`, `art/box.jpg`) or an `https://` URL on GitHub (`github.com`, `*.githubusercontent.com`, `*.github.io`) or `starhermit.com`; art on other hosts is not fetched. Optional — without one the tile shows the favicon. A bad value is dropped rather than refusing the game. |
 | `banner` | `banner_art`, `bannerart`, `hero` | The wide image across the top of your game's details page. Same rules as `cover`. Optional — without one the page shows the cover art. See [Details page](#details-page-banner-tags-and-links). |
 | `tags` | — | Comma-separated labels shown as chips on the banner, e.g. `tags=Multiplayer, Co-op, Puzzle`. At most 8, each at most 24 characters. |
 | `link.<label>` | — | A button on the details page: `link.Discord=https://discord.gg/...`. `_` in the label reads as a space (`link.Patch_Notes=`). At most 6, `https://` only. |
@@ -196,8 +196,7 @@ directory), and match whole folders including descendants. `audio` does not matc
 A trailing slash is optional; the most-specific folder wins, and the last duplicate wins. Use `.`
 only for the root default; absolute paths, empty segments, `.`/`..` segments, backslashes, `%`, `?`,
 `#`, `:` and control characters are refused. Without a matching rule there is no explicit static
-`Cache-Control` header. API calls, WebSockets and externally streamed missing-asset fallbacks are
-unaffected.
+`Cache-Control` header. API calls and WebSockets are unaffected.
 
 ### Allowing another website to access your hosted game
 
@@ -222,7 +221,7 @@ subdomains are not implicitly included. Repeated `cors.origins` lines combine, w
 entries across the manifest (duplicates also count). Omit the key to allow no additional origins;
 an empty value is invalid.
 
-This applies to static assets, missing-asset fallbacks and `/api/` requests on **your game's host**.
+This applies to static assets and `/api/` requests on **your game's host**.
 Allowed origins receive credentialed CORS headers; OPTIONS preflights permit GET, HEAD, POST, PUT,
 PATCH, DELETE and OPTIONS with the requested headers. API authentication and authorization still
 apply. This does not configure CORS on `api.starhermit.com`, change WebSocket origin rules, or widen
@@ -384,7 +383,7 @@ cover=art/cover.png
 
 A relative path is resolved against the launch file (no `..`, no leading `/`, no query string) and
 must end in `.png`, `.jpg`/`.jpeg`, `.gif`, `.webp` or `.svg`. An absolute URL must be `https://` —
-`http://` is dropped — and the bytes are sniffed, so the URL itself needs no image extension.
+`http://` is dropped — and on GitHub or `starhermit.com`, as no other host is contacted. The bytes are sniffed, so the URL itself needs no image extension.
 
 The line is re-read on every deploy, so changing it changes the cover and removing it removes the
 cover. An image set from **Manage → Cover art** in the web dashboard (or by a StarHermit operator)
@@ -527,7 +526,7 @@ for its directory prefix, so shorten very long folder chains.
 | "A launch path is required" | No `launch=` line and no `index.html` at the folder root. |
 | "The upload's files do not contain the launch file" | `launch=` names a file that is not in the folder. Check the spelling and that it is relative to the manifest, not absolute. |
 | Your game published but is missing files | Those files were not adjacent to the manifest. The upload starts at the folder holding `starhermit.txt`; nothing above it is included. |
-| The library tile shows the favicon, not your cover | `cover=` is missing, is not a usable image path/`https://` URL, or the file is not beside the launch file. Bad values are dropped silently — the game still publishes. SVG appears on the web library only; the Windows tile falls back to the favicon. An image from **Manage → Cover art** overrides the manifest until you remove it there. |
+| The library tile shows the favicon, not your cover | `cover=` is missing, is not a usable image path/`https://` URL, names a host other than GitHub or `starhermit.com`, or the file is not beside the launch file. Bad values are dropped silently — the game still publishes. SVG appears on the web library only; the Windows tile falls back to the favicon. An image from **Manage → Cover art** overrides the manifest until you remove it there. |
 | Your description or release notes did not appear | The key is misspelled (unknown keys are ignored), the `*.file` path is not a `.md`/`.markdown`/`.txt` file relative to `starhermit.txt`, or the file was not in what you published. A missing file keeps the previous text. |
 | Your release notes show `\n` literally | Only the inline form turns `\n` into a line break. Text read from a `*.file` is used exactly as written. |
 | `container.image` refused | It is not digest-pinned. Use `name@sha256:<64 hex>`, not a tag. |

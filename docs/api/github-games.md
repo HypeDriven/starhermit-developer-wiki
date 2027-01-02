@@ -1,6 +1,6 @@
 # GitHub Games
 
-Publish a game from a GitHub repository onto [StarHermit](https://starhermit.com), or register an already-hosted web game. For repository games, the platform reads `starhermit.txt`, clones the repo, and serves it at `<slug>.starhermit.com`. Because `/api` and `/ws` are proxied same-origin from that subdomain, a platform-hosted game needs **no CORS or API-base configuration**. A pinned commit controls which repository version is live. The [chess reference implementation](../tutorials/chess-walkthrough.md) is published this way and serves as the reference example of the model.
+Publish a game from a GitHub repository onto [StarHermit](https://starhermit.com), or list a web game you already host elsewhere. For repository games, the platform reads `starhermit.txt`, clones the repo, and serves it at `<slug>.starhermit.com`. Because `/api` and `/ws` are proxied same-origin from that subdomain, a platform-hosted game needs **no CORS or API-base configuration**. A pinned commit controls which repository version is live. The [chess reference implementation](../tutorials/chess-walkthrough.md) is published this way and serves as the reference example of the model.
 
 Base URL: `https://api.starhermit.com`. All routes are under `api/v1/...` and require a JWT unless noted.
 
@@ -20,7 +20,7 @@ name=Your Game
 # it, so two games can never contend for a name. Your client reads its own slug
 # from the launch token's game_scope claim.)
 launch=index.html        # repo-relative HTML entry
-cover=art/cover.png      # optional cover art for the library tile; or an https:// URL
+cover=art/cover.png      # optional cover art for the library tile; or a GitHub-hosted https:// URL
 description=One-line pitch\nSecond line   # optional; or description.file=DESCRIPTION.md
 release_notes.file=CHANGELOG.md          # optional; or release_notes=inline text
 owner=<starhermit user id>  # UUID from GET /api/v1/me; do not use username/nickname
@@ -114,13 +114,29 @@ Despite its historical name, `repoUrl` accepts three launch sources:
 
 1. A `github.com/<owner>/<repo>` repository. The backend reads its manifest and can deploy it
    to StarHermit hosting.
-2. An already-hosted GitHub Pages URL such as `https://owner.github.io/game/`. Repository
-   identity is inferred from the URL; the URL itself is launched, with no clone or install.
-3. Any other public `http://` or `https://` hosted web-game URL. It is launched directly and
-   does not participate in GitHub ownership claiming.
+2. A GitHub Pages URL such as `https://owner.github.io/game/`. Players open that address. The
+   repository is inferred from the URL, so its `starhermit.txt` can still supply the name, cover,
+   description and release notes, and its owner can claim the listing.
+3. Any other public `http://` or `https://` web-game URL. Players open that address. It does not
+   participate in GitHub ownership claiming.
 
-The platform reads hosted URLs on ports 80 and 443 only; a site on any other port counts as not
-answering.
+#### Games served from their own address
+
+StarHermit hosts only `github.com` repositories and uploaded builds. A game added by its web address,
+GitHub Pages included, is **served where it is**: the platform makes no copy of it.
+
+- `hosting.hostingEnabled` is `false`, `hosting.hostedUrl` is `null`, and `hosting.externalLaunchUrl`
+  is the address players open.
+- `PUT .../hosting` and `PUT .../deployment` answer `400`.
+- Nothing is read from a site outside GitHub: no `starhermit.txt`, title, icon or cover. Send
+  `displayName` when you add the game, and [upload its cover art](#cover-art).
+- Your own server sets the site's caching, CORS and security headers.
+- There is no same-origin `/api` or `/ws`, and `https://api.starhermit.com` sends CORS headers only to
+  `<uid>.starhermit.com` pages, so browser code on your site cannot call the REST API. A browser game
+  that uses StarHermit APIs needs platform hosting.
+- To have StarHermit host the game instead, [push a bundle](#push-a-game-bundle) to it, or
+  [move it to a repository you control](#move-a-game-to-a-new-url).
+
 
 - `displayName` and `launchPath` are optional fallbacks. They are useful for a third-party repo
   without trusted manifest metadata; a direct hosted URL is itself the launch location.
@@ -230,7 +246,9 @@ The image shown on your game's tile in the library. Set it either way — whiche
 anonymous `GET /api/v1/github-games/{id}/cover` is what serves it:
 
 - **In your build** — a `cover=` line in `starhermit.txt`, naming an image relative to the launch
-  file or an absolute `https://` URL. Re-read on every deploy, so your repository stays the source of truth.
+  file, or an `https://` URL on GitHub (`github.com`, `*.githubusercontent.com`, `*.github.io`) or
+  `starhermit.com`. Art on any other host is not fetched. Re-read on every deploy, so your repository
+  stays the source of truth.
 - **Uploaded** — `PUT /api/v1/me/github-games/{id}/cover` with the image base64-encoded. This is
   what the web dashboard's *Manage → Cover art* does, and what a StarHermit operator can do for you.
 
@@ -262,9 +280,10 @@ not fit. The tiles are not the same shape.
 
 Keep the subject in the centre so both crops look right. SVG covers show on the web library; the
 Windows client cannot decode SVG, so that tile shows the favicon instead. A game with no cover at
-all falls back to its favicon (`GET /api/v1/github-games/{id}/icon`). The icon is resolved from the
-URL you submitted and, when the platform hosts the game, from the copy it serves at
-`<uid>.starhermit.com` — so an uploaded bundle with a favicon in its files still gets an icon.
+all falls back to its favicon (`GET /api/v1/github-games/{id}/icon`). The icon is resolved from
+the game's repository or GitHub Pages site and, when the platform hosts the game, from the copy it
+serves at `<uid>.starhermit.com` — so an uploaded bundle with a favicon in its files still gets an
+icon. A game served from any other address gets a default icon.
 
 ### Audience figures for your game
 
@@ -577,6 +596,9 @@ operator can raise it for one account.
 { "enabled": true }
 ```
 
+A game [served from its own address](#games-served-from-their-own-address) cannot be hosted this way
+(`400`).
+
 ### Pin a deployment
 
 `PUT /api/v1/me/github-games/{id}/deployment` → `GameHostingView`
@@ -600,7 +622,8 @@ verifies the files still on the volume rather than fetching github.com.
 ```
 
 The row survives — uid, `<uid>.starhermit.com`, playtime, ratings — and is redeployed from the
-destination. A github destination must be one the caller can prove they control (`403` otherwise),
+destination. Moving to a web address instead of a repository stops platform hosting: players are sent
+to [that address](#games-served-from-their-own-address). A github destination must be one the caller can prove they control (`403` otherwise),
 and its `starhermit.txt` must not name a *different* `owner=` (`403`). A scripted or container
 backend is disabled unless the destination declares one.
 
@@ -689,11 +712,14 @@ Authorization: Bearer <token>
   "pinnedCommitSha": "...",
   "deployedCommitSha": "...",
   "deployError": null,
-  "deployedAt": "..."
+  "deployedAt": "...",
+  "externalLaunchUrl": null
 }
 ```
 
 `hostedUrl`, `pinnedCommitSha`, `deployedCommitSha`, `deployError`, and `deployedAt` are optional.
+`externalLaunchUrl` is set only for a game [served from its own address](#games-served-from-their-own-address);
+open it when `hostedUrl` is `null`.
 
 ```json
 // GameStatsDto  (GET /api/v1/me/github-games/{id}/stats — owner only)
@@ -715,12 +741,12 @@ If it is just a folder on your machine, one call does all of it:
 files, and leaves it live — no hosting toggle and no commit pin, because there is no repository to
 track.
 
-1. **Choose a source**: push a repo containing `starhermit.txt` at the root (optionally declaring either a `server.js` script or container image), or prepare the public URL of an already-hosted browser game.
+1. **Choose a source**: push a repo containing `starhermit.txt` at the root (optionally declaring either a `server.js` script or container image), or have the public URL of a browser game you host yourself.
 2. **Link your GitHub identity** via the OAuth flow (see [auth.md](auth.md)); verify with `GET /api/v1/me/github`.
 3. **Register the game**: `POST /api/v1/me/github-games` with the repository or hosted-game URL in `repoUrl`.
 4. **Repository games only — enable hosting**: `PUT /api/v1/me/github-games/{id}/hosting` with `{ "enabled": true }`.
 5. **Repository games only — pin a commit**: `PUT /api/v1/me/github-games/{id}/deployment` with `{ "commit": "<sha>" }`. The pinned commit controls the live version.
-6. **Players launch the game**: a deployed repository game is served at `<slug>.starhermit.com`; a direct hosted game opens its submitted URL. Every game with a `gameSlug` — backend or not — receives a launch token from `POST /api/v1/games/<slug>/launch-token` in the URL fragment (optionally with `&session_id=<guid>` for invite deep-links).
+6. **Players launch the game**: a deployed repository game is served at `<slug>.starhermit.com`; a game added by its web address opens at that address. Every game with a `gameSlug` — backend or not — receives a launch token from `POST /api/v1/games/<slug>/launch-token` in the URL fragment (optionally with `&session_id=<guid>` for invite deep-links).
 
 For the full client-side contract — how the game reads the launch token and talks to the API — see the [chess walkthrough](../tutorials/chess-walkthrough.md) of the reference implementation.
 

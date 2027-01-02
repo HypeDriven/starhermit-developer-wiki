@@ -193,7 +193,8 @@ For a normal cloned repository game, claiming requires:
 - a valid optional `server=` path ending in `.js`/`.mjs`, or a valid `container.image=` declaration;
 - never both server runtimes at once.
 
-A GitHub Pages listing keeps its hosted URL as the launch target and does not require a manifest
+A GitHub Pages listing keeps its own address as the launch target
+([it is not hosted by StarHermit](../api/github-games.md#games-served-from-their-own-address)) and does not require a manifest
 when personal GitHub ownership is proven, although a valid manifest name can still update its
 display name.
 
@@ -255,7 +256,7 @@ curl -sS \
   -H "Authorization: Bearer $ACCESS_TOKEN"
 ```
 
-A claim commonly queues a deployment, so `pending` immediately after the claim is normal. Poll with
+For a repository game, a claim commonly queues a deployment, so `pending` immediately after the claim is normal. Poll with
 backoff until it reaches the environment's live/success state or exposes `deployError`.
 
 After takeover, management endpoints available to you include:

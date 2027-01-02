@@ -4,13 +4,13 @@ lang: "pt"
 title: "Jogos GitHub"
 source_url: "/docs/api/github-games.html"
 source_path: "docs/api/github-games.md"
-source_hash: "b9f91ae8bc2d2898a4f0853912331e95c6680e64c1d7fc212df1b307333d45ee"
+source_hash: "6f9e27e427856a1fbc96165ce3420f80caec973cbfb12d2c450407e0326306e1"
 translation: "machine"
 permalink: "/pt/docs/api/github-games.html"
 ---
 {% raw %}
 <h1 id="github-games">Jogos GitHub</h1>
-<p>Publique um jogo de um repositório GitHub em <a href="https://starhermit.com">Eremita Estelar</a>ou registre um jogo da web já hospedado. Para jogos de repositório, a plataforma lê <code>starhermit.txt</code>, clona o repositório e o veicula em <code>&lt;slug&gt;.starhermit.com</code>. Porque <code>/api</code> e <code>/ws</code> são proxy da mesma origem desse subdomínio, um jogo hospedado na plataforma precisa <strong>sem configuração baseada em CORS ou API</strong>. Um commit fixado controla qual versão do repositório está ativa. O <a href="/pt/docs/tutorials/chess-walkthrough.html">implementação de referência de xadrez</a> é publicado desta forma e serve como exemplo de referência do modelo.</p>
+<p>Publique um jogo de um repositório GitHub em <a href="https://starhermit.com">Eremita Estelar</a>ou liste um jogo da web que você já hospeda em outro lugar. Para jogos de repositório, a plataforma lê <code>starhermit.txt</code>, clona o repositório e o veicula em <code>&lt;slug&gt;.starhermit.com</code>. Porque <code>/api</code> e <code>/ws</code> são proxy da mesma origem desse subdomínio, um jogo hospedado na plataforma precisa <strong>sem configuração baseada em CORS ou API</strong>. Um commit fixado controla qual versão do repositório está ativa. O <a href="/pt/docs/tutorials/chess-walkthrough.html">implementação de referência de xadrez</a> é publicado desta forma e serve como exemplo de referência do modelo.</p>
 <p>URL base: <code>https://api.starhermit.com</code>. Todas as rotas estão sob <code>api/v1/...</code> e exigem um JWT, salvo indicação em contrário.</p>
 <p>Os arquivos do cliente hospedado podem declarar <a href="/pt/docs/starhermit-txt.html#browser-asset-caching">vida útil do cache de pasta</a>
 e <a href="/pt/docs/starhermit-txt.html#allowing-another-website-to-access-your-hosted-game">origens CORS adicionais</a>
@@ -24,7 +24,7 @@ configurações existentes, enquanto um manifesto fornecido as substitui.</p>
 # it, so two games can never contend for a name. Your client reads its own slug
 # from the launch token's game_scope claim.)
 launch=index.html        # repo-relative HTML entry
-cover=art/cover.png      # optional cover art for the library tile; or an https:// URL
+cover=art/cover.png      # optional cover art for the library tile; or a GitHub-hosted https:// URL
 description=One-line pitch\nSecond line   # optional; or description.file=DESCRIPTION.md
 release_notes.file=CHANGELOG.md          # optional; or release_notes=inline text
 owner=&lt;starhermit user id&gt;  # UUID from GET /api/v1/me; do not use username/nickname
@@ -287,20 +287,55 @@ e substituindo o push do pacote. Passo a passo: <a href="/pt/docs/tutorials/game
 <ol>
 <li>A <code>github.com/&lt;owner&gt;/&lt;repo&gt;</code> repositório. O backend lê seu manifesto e pode implantá-lo
 para hospedagem StarHermit.</li>
-<li>Um URL de páginas do GitHub já hospedado, como <code>https://owner.github.io/game/</code>. Repositório
-a identidade é inferida do URL; o próprio URL é iniciado, sem clonagem ou instalação.</li>
-<li>Qualquer outro público <code>http://</code> ou <code>https://</code> URL do jogo web hospedado. É lançado diretamente e
-não participa da reivindicação de propriedade do GitHub.</li>
+<li>Um URL de páginas do GitHub, como <code>https://owner.github.io/game/</code>. Os jogadores abrem esse endereço. O
+repositório é inferido a partir da URL, então seu <code>starhermit.txt</code> ainda pode fornecer o nome, capa,
+descrição e notas de lançamento, e seu proprietário pode reivindicar a listagem.</li>
+<li>Qualquer outro público <code>http://</code> ou <code>https://</code> URL do jogo na web. Os jogadores abrem esse endereço. Não
+participar da reivindicação de propriedade do GitHub.</li>
 </ol>
-<p>A plataforma lê URLs hospedadas apenas nas portas 80 e 443; um site em qualquer outra porta conta como não
-respondendo.</p>
+<h4 id="games-served-from-their-own-address">Jogos servidos em seu próprio endereço</h4>
+<p>Somente hosts StarHermit <code>github.com</code> repositórios e compilações carregadas. Um jogo adicionado pelo seu endereço web,
+Páginas do GitHub incluídas, é <strong>servido onde está</strong>: a plataforma não faz nenhuma cópia dele.</p>
 <ul>
-<li><code>displayName</code> e <code>launchPath</code> são substitutos opcionais. Eles são úteis para um repositório de terceiros
-sem metadados de manifesto confiáveis; um URL hospedado direto é o próprio local de lançamento.</li>
-<li>Para proprietários de repositórios verificados, a plataforma valida <code>starhermit.txt</code>.</li>
-<li>Um opcional <code>server=</code> roteiro ou <code>container.image=</code> backend fornece um jogo oficial; ver <a href="/pt/docs/api/game-scripts.html">game-scripts.md</a> e <a href="/pt/docs/api/container-games.html">container-games.md</a>. A hospedagem em contêiner está aberta a qualquer usuário conectado em starhermit.com; uma implantação auto-hospedada pode restringi-la a uma lista de permissões do operador.</li>
-<li><strong>Um back-end de servidor declarado precisa de um proprietário comprovado.</strong> Enviando um repositório que declara <code>server=</code> ou <code>container.image=</code> sem login do GitHub ou <code>owner=</code> a prova é <code>403</code> (nomeando ambas as provas), não uma listagem apenas para navegador que finge ter um back-end.</li>
-<li>Limites: 100 jogos por usuário (substituíveis pelo operador por conta). Registrando devoluções duplicadas <code>409</code>.</li>
+<li>
+<p><code>hosting.hostingEnabled</code> é <code>false</code>, <code>hosting.hostedUrl</code> é <code>null</code>, e <code>hosting.externalLaunchUrl</code>
+é o endereço que os jogadores abrem.</p>
+</li>
+<li>
+<p><code>PUT .../hosting</code> e <code>PUT .../deployment</code> responder <code>400</code>.</p>
+</li>
+<li>
+<p>Nada é lido de um site fora do GitHub: não <code>starhermit.txt</code>, título, ícone ou capa. Enviar
+<code>displayName</code> quando você adiciona o jogo, e <a href="#cover-art">faça upload da arte da capa</a>.</p>
+</li>
+<li>
+<p>Seu próprio servidor define o cache, o CORS e os cabeçalhos de segurança do site.</p>
+</li>
+<li>
+<p>Não existe a mesma origem <code>/api</code> ou <code>/ws</code>, e <code>https://api.starhermit.com</code> envia cabeçalhos CORS apenas para
+<code>&lt;uid&gt;.starhermit.com</code> páginas, portanto o código do navegador em seu site não pode chamar a API REST. Um jogo de navegador
+que usa APIs StarHermit precisa de hospedagem de plataforma.</p>
+</li>
+<li>
+<p>Para que o StarHermit hospede o jogo, <a href="#push-a-game-bundle">empurrar um pacote</a> para isso, ou
+<a href="#move-a-game-to-a-new-url">mova-o para um repositório que você controla</a>.</p>
+</li>
+<li>
+<p><code>displayName</code> e <code>launchPath</code> são substitutos opcionais. Eles são úteis para um repositório de terceiros
+sem metadados de manifesto confiáveis; um URL hospedado direto é o próprio local de lançamento.</p>
+</li>
+<li>
+<p>Para proprietários de repositórios verificados, a plataforma valida <code>starhermit.txt</code>.</p>
+</li>
+<li>
+<p>Um opcional <code>server=</code> roteiro ou <code>container.image=</code> backend fornece um jogo oficial; ver <a href="/pt/docs/api/game-scripts.html">game-scripts.md</a> e <a href="/pt/docs/api/container-games.html">container-games.md</a>. A hospedagem em contêiner está aberta a qualquer usuário conectado em starhermit.com; uma implantação auto-hospedada pode restringi-la a uma lista de permissões do operador.</p>
+</li>
+<li>
+<p><strong>Um back-end de servidor declarado precisa de um proprietário comprovado.</strong> Enviando um repositório que declara <code>server=</code> ou <code>container.image=</code> sem login do GitHub ou <code>owner=</code> a prova é <code>403</code> (nomeando ambas as provas), não uma listagem apenas para navegador que finge ter um back-end.</p>
+</li>
+<li>
+<p>Limites: 100 jogos por usuário (substituíveis pelo operador por conta). Registrando devoluções duplicadas <code>409</code>.</p>
+</li>
 </ul>
 <p>Os status de registro/implantação incluem: <code>InvalidUrl</code>, <code>LimitReached</code>, <code>Duplicate</code>, <code>MissingManualMetadata</code>, <code>MissingStarhermitTxt</code>, <code>InvalidLaunchPath</code>, <code>InvalidServerScriptPath</code>, <code>InvalidContainerImage</code>, <code>ServerProvisionConflict</code>, <code>RemovedByOwner</code>.</p>
 <p>Os erros usam o formato padrão:</p>
@@ -396,7 +431,9 @@ estilo; declarar ambos é recusado.</p>
 anônimo <code>GET /api/v1/github-games/{id}/cover</code> é o que serve:</p>
 <ul>
 <li><strong>Na sua construção</strong> — a <code>cover=</code> linha em <code>starhermit.txt</code>, nomeando uma imagem relativa ao lançamento
-arquivo ou um absoluto <code>https://</code> URL. Releia a cada implantação, para que seu repositório continue sendo a fonte da verdade.</li>
+arquivo ou um <code>https://</code> URL no GitHub (<code>github.com</code>, <code>*.githubusercontent.com</code>, <code>*.github.io</code>) ou
+<code>starhermit.com</code>. A arte em qualquer outro host não é obtida. Releia a cada implantação, para que seu repositório
+permanece a fonte da verdade.</li>
 <li><strong>Enviado</strong> — <code>PUT /api/v1/me/github-games/{id}/cover</code> com a imagem codificada em base64. Isto é
 o que é o painel da web <em>Gerenciar → Capa</em> faz e o que um operador StarHermit pode fazer por você.</li>
 </ul>
@@ -439,9 +476,10 @@ não cabe. Os ladrilhos não têm o mesmo formato.</p>
 </table>
 <p>Mantenha o assunto no centro para que ambos os cortes pareçam corretos. Capas SVG são exibidas na biblioteca da web; o
 O cliente Windows não pode decodificar SVG, então esse bloco mostra o favicon. Um jogo sem cobertura em
-tudo volta ao seu favicon (<code>GET /api/v1/github-games/{id}/icon</code>). O ícone é resolvido a partir do
-URL que você enviou e, quando a plataforma hospeda o jogo, a partir da cópia em que ele veicula
-<code>&lt;uid&gt;.starhermit.com</code> - então, um pacote carregado com um favicon em seus arquivos ainda recebe um ícone.</p>
+tudo volta ao seu favicon (<code>GET /api/v1/github-games/{id}/icon</code>). O ícone é resolvido de
+o repositório do jogo ou site GitHub Pages e, quando a plataforma hospeda o jogo, a partir da cópia
+serve em <code>&lt;uid&gt;.starhermit.com</code> — então, um pacote enviado com um favicon em seus arquivos ainda recebe um
+ícone. Um jogo servido de qualquer outro endereço recebe um ícone padrão.</p>
 <h3 id="audience-figures-for-your-game">Números de audiência para o seu jogo</h3>
 <p><code>GET /api/v1/me/github-games/{id}/stats</code> → <code>GameStatsDto</code></p>
 <p>Quantas pessoas jogam um jogo <strong>você adicionou</strong>. Restrito ao dono do jogo — qualquer outra pessoa recebe <code>404</code>,
@@ -777,6 +815,8 @@ o operador pode aumentá-lo para uma conta.</p>
 <p><code>PUT /api/v1/me/github-games/{id}/hosting</code> → <code>GameHostingView</code> ("Implantar para Starhermit")</p>
 <pre><code class="language-json">{ "enabled": true }
 </code></pre>
+<p>Um jogo <a href="#games-served-from-their-own-address">atendido em seu próprio endereço</a> não pode ser hospedado desta forma
+(<code>400</code>).</p>
 <h3 id="pin-a-deployment">Fixar uma implantação</h3>
 <p><code>PUT /api/v1/me/github-games/{id}/deployment</code> → <code>GameHostingView</code></p>
 <pre><code class="language-json">{ "commit": "&lt;sha or branch&gt;" }
@@ -790,7 +830,8 @@ verifica os arquivos que ainda estão no volume em vez de buscar github.com.</p>
 <pre><code class="language-json">{ "repoUrl": "https://github.com/you/new-repo", "displayName": "optional for a hosted URL" }
 </code></pre>
 <p>A linha sobrevive - uid, <code>&lt;uid&gt;.starhermit.com</code>, tempo de reprodução, classificações — e é reimplantado a partir do
-destino. Um destino do github deve ser aquele que o chamador possa provar que controla (<code>403</code> caso contrário),
+destino. Mudar para um endereço da web em vez de um repositório interrompe a hospedagem da plataforma: os jogadores são enviados
+para <a href="#games-served-from-their-own-address">esse endereço</a>. Um destino do github deve ser aquele que o chamador possa provar que controla (<code>403</code> caso contrário),
 e seu <code>starhermit.txt</code> não deve nomear um <em>diferente</em> <code>owner=</code> (<code>403</code>). Um script ou contêiner
 backend está desabilitado, a menos que o destino declare um.</p>
 <h3 id="live-sessions-owner">Sessões ao vivo (proprietário)</h3>
@@ -866,10 +907,13 @@ a escolha do cliente e deve ser tratada como entrada não confiável como qualqu
   "pinnedCommitSha": "...",
   "deployedCommitSha": "...",
   "deployError": null,
-  "deployedAt": "..."
+  "deployedAt": "...",
+  "externalLaunchUrl": null
 }
 </code></pre>
-<p><code>hostedUrl</code>, <code>pinnedCommitSha</code>, <code>deployedCommitSha</code>, <code>deployError</code>, e <code>deployedAt</code> são opcionais.</p>
+<p><code>hostedUrl</code>, <code>pinnedCommitSha</code>, <code>deployedCommitSha</code>, <code>deployError</code>, e <code>deployedAt</code> são opcionais.
+<code>externalLaunchUrl</code> está definido apenas para um jogo <a href="#games-served-from-their-own-address">atendido em seu próprio endereço</a>;
+abra-o quando <code>hostedUrl</code> é <code>null</code>.</p>
 <pre><code class="language-json">// GameStatsDto  (GET /api/v1/me/github-games/{id}/stats — owner only)
 {
   "totalPlayers": 42,
@@ -887,12 +931,12 @@ Se for apenas uma pasta na sua máquina, uma chamada faz tudo:
 arquivos e deixa-o ativo - sem alternância de hospedagem e sem pin de commit, porque não há repositório para
 pista.</p>
 <ol>
-<li><strong>Escolha uma fonte</strong>: envie um repositório contendo <code>starhermit.txt</code> na raiz (opcionalmente declarando um <code>server.js</code> script ou imagem de contêiner) ou prepare o URL público de um jogo de navegador já hospedado.</li>
+<li><strong>Escolha uma fonte</strong>: envie um repositório contendo <code>starhermit.txt</code> na raiz (opcionalmente declarando um <code>server.js</code> script ou imagem de contêiner) ou ter o URL público de um jogo de navegador que você mesmo hospeda.</li>
 <li><strong>Vincule sua identidade GitHub</strong> por meio do fluxo OAuth (consulte <a href="/pt/docs/api/auth.html">auth.md</a>); verifique com <code>GET /api/v1/me/github</code>.</li>
 <li><strong>Registre o jogo</strong>: <code>POST /api/v1/me/github-games</code> com o repositório ou URL do jogo hospedado em <code>repoUrl</code>.</li>
 <li><strong>Somente jogos de repositório – habilite hospedagem</strong>: <code>PUT /api/v1/me/github-games/{id}/hosting</code> com <code>{ "enabled": true }</code>.</li>
 <li><strong>Somente jogos de repositório — fixe um commit</strong>: <code>PUT /api/v1/me/github-games/{id}/deployment</code> com <code>{ "commit": "&lt;sha&gt;" }</code>. O commit fixado controla a versão ao vivo.</li>
-<li><strong>Os jogadores iniciam o jogo</strong>: um jogo de repositório implantado é servido em <code>&lt;slug&gt;.starhermit.com</code>; um jogo hospedado diretamente abre o URL enviado. Cada jogo com um <code>gameSlug</code> — backend ou não — recebe um token de lançamento de <code>POST /api/v1/games/&lt;slug&gt;/launch-token</code> no fragmento de URL (opcionalmente com <code>&amp;session_id=&lt;guid&gt;</code> para links diretos de convite).</li>
+<li><strong>Os jogadores iniciam o jogo</strong>: um jogo de repositório implantado é servido em <code>&lt;slug&gt;.starhermit.com</code>; um jogo adicionado por seu endereço da web é aberto nesse endereço. Cada jogo com um <code>gameSlug</code> — backend ou não — recebe um token de lançamento de <code>POST /api/v1/games/&lt;slug&gt;/launch-token</code> no fragmento de URL (opcionalmente com <code>&amp;session_id=&lt;guid&gt;</code> para links diretos de convite).</li>
 </ol>
 <p>Para o contrato completo do lado do cliente — como o jogo lê o token de lançamento e se comunica com a API — consulte o <a href="/pt/docs/tutorials/chess-walkthrough.html">passo a passo de xadrez</a> da implementação de referência.</p>
 <h2 id="see-also">Veja também</h2>
